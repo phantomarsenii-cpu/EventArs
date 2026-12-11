@@ -1,8 +1,9 @@
 import { api, getAuth } from './api';
 import { prefs } from './prefs';
 import type { Perm, Role } from './roles';
+import type { Billing } from './billing';
 
-export interface Company { id: string; name: string; currency?: string | null; role: Role; perms: Perm[]; personal: boolean; members: number; owner: { email: string; name: string } }
+export interface Company { id: string; name: string; currency?: string | null; role: Role; perms: Perm[]; personal: boolean; members: number; owner: { email: string; name: string }; billing?: Billing }
 export interface Member { id: string; role: Role; perms: Perm[]; email: string; name: string; me: boolean; created: number }
 export interface Invite { id: string; role: Role; perms: Perm[]; created: number; expires: number }
 export interface NewInvite extends Invite { token: string; url: string }

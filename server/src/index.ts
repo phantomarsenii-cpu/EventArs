@@ -4,8 +4,9 @@ import { bad, HttpError, isNum, isStr, randomToken, sha256 } from './util';
 import { canChange, PERMS } from './roles';
 import { putTransfer, takeTransfer } from './transfer';
 import * as teams from './teams';
+import * as billing from './billing';
 
-export interface Env {
+export interface Env extends billing.BillEnv {
   DB: D1Database;
   APP_URL: string;
   APP_ORIGINS: string;
@@ -134,7 +135,10 @@ async function sync(req: Request, env: Env) {
   const uid = await userOf(req, env, true);
   const b = await body<{ company?: string; since?: number; changes?: Change[] }>(req);
   const company = isStr(b.company, 100) ? b.company : uid; // без company — личная компания (старые версии приложения)
-  const { role, perms } = await teams.accessIn(env, uid, company);
+  const { role, perms: access } = await teams.accessIn(env, uid, company);
+  // подписка закончилась — данные видны, но изменения не принимаются (как у «просмотра»)
+  const bill = await billing.billingOf(env, company);
+  const perms = billing.writable(bill) ? access : [];
   const since = isNum(b.since) && b.since >= 0 ? b.since : 0;
   const changes = Array.isArray(b.changes) ? b.changes : [];
   if (changes.length > 500) throw bad('too many changes');
@@ -198,7 +202,7 @@ async function sync(req: Request, env: Env) {
     out.push({ kind: r.kind, id: r.id, data: r.deleted ? null : JSON.parse(r.data || 'null'), updated: r.updated });
     cursor = r.seq;
   }
-  return json({ cursor, more, changes: out, restore, role, perms });
+  return json({ cursor, more, changes: out, restore, role, perms: access, billing: bill });
 }
 
 // ---------- push ----------
@@ -293,6 +297,7 @@ async function cleanup(env: Env, now = Date.now()) {
     env.DB.prepare('DELETE FROM logins WHERE created<?').bind(now - 2 * LOGIN_TTL),
     env.DB.prepare('DELETE FROM sessions WHERE used<?').bind(now - 400 * 864e5),
     env.DB.prepare('DELETE FROM transfers WHERE expires<?').bind(now),
+    env.DB.prepare('DELETE FROM webhook_events WHERE received<?').bind(now - 30 * 864e5),
   ]);
 }
 
@@ -305,7 +310,7 @@ async function me(req: Request, env: Env) {
   const u = await env.DB.prepare('SELECT id, email, name FROM users WHERE id=?').bind(uid).first();
   const c = await env.DB.prepare('SELECT kind, count(*) AS n FROM records WHERE company_id=? AND deleted=0 GROUP BY kind').bind(company).all<{ kind: string; n: number }>();
   const counts = Object.fromEntries(c.results.map((r) => [r.kind, r.n]));
-  return json({ user: u, cloud: { venues: counts.venue || 0, bookings: counts.booking || 0 } });
+  return json({ user: u, cloud: { venues: counts.venue || 0, bookings: counts.booking || 0 }, ...((await billing.isAdmin(env, uid)) ? { admin: true } : {}) });
 }
 async function logout(req: Request, env: Env) {
   const m = /^Bearer (.+)$/.exec(req.headers.get('Authorization') || '');
@@ -356,6 +361,8 @@ async function route(req: Request, env: Env): Promise<Response> {
     case 'PUT /push/schedule': return schedule(req, env);
     case 'DELETE /push': return unregister(req, env);
     case 'POST /push/test': return testPush(req, env);
+    case 'GET /billing/plans': return json({ enabled: billing.on(env), plans: billing.on(env) ? await billing.plans(env) : [] });
+    case 'POST /billing/polar': return json(await billing.webhook(req, env));
   }
   // команды: /companies, /companies/:id[/members[/:uid]|/invites[/:id]], /invites/:token[/accept]
   const p = pathname.split('/').filter(Boolean).map(decodeURIComponent);
@@ -376,6 +383,9 @@ async function route(req: Request, env: Env): Promise<Response> {
       if (b.name !== undefined || b.currency === undefined) await teams.renameCompany(env, uid, c, b.name);
       return json({ ok: true });
     }
+    else if (p.length === 3 && p[2] === 'checkout' && req.method === 'POST') return json(await billing.checkout(env, uid, c, (await body<{ plan?: string }>(req)).plan));
+    else if (p.length === 3 && p[2] === 'portal' && req.method === 'POST') return json(await billing.portal(env, uid, c));
+    else if (p.length === 3 && p[2] === 'billing' && req.method === 'GET') { await teams.accessIn(env, uid, c); return json(await billing.billingOf(env, c)); }
     else if (p[2] === 'members') {
       if (p.length === 3 && req.method === 'GET') return json(await teams.listMembers(env, uid, c));
       if (p.length === 4 && req.method === 'PUT') { const b = await body<{ role?: string; perms?: unknown }>(req); return json(await teams.setAccess(env, uid, c, p[3], b.role, b.perms)); }
@@ -385,6 +395,18 @@ async function route(req: Request, env: Env): Promise<Response> {
       if (p.length === 3 && req.method === 'POST') { const b = await body<{ role?: string; perms?: unknown }>(req); return json(await teams.createInvite(env, uid, c, b.role, b.perms)); }
       if (p.length === 4 && req.method === 'DELETE') return json(await teams.revokeInvite(env, uid, c, p[3]));
     }
+  }
+  // админка разработчика: только для ADMIN_EMAILS, остальным — 404
+  if (p[0] === 'admin') {
+    const uid = await userOf(req, env, true);
+    await billing.requireAdmin(env, uid);
+    if (k === 'GET /admin/overview') return json(await billing.adminOverview(env));
+    if (k === 'GET /admin/payments') {
+      const q = new URL(req.url).searchParams;
+      return json(await billing.adminPayments(env, Number(q.get('from')) || 0, Number(q.get('to')) || Date.now() + 864e5));
+    }
+    if (k === 'PUT /admin/settings') return json(await billing.adminSettings(env, await body(req)));
+    if (p[1] === 'companies' && p[2] && p[3] === 'extend' && req.method === 'POST') return json(await billing.adminExtend(env, p[2], await body(req)));
   }
   return json({ error: 'not found' }, 404);
 }

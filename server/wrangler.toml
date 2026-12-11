@@ -23,4 +23,8 @@ APP_ORIGINS = "https://apstudiomobile.pl,https://phantomarsenii-cpu.github.io"
 GOOGLE_CLIENT_ID = "239191956320-q79vaq7b2p836nottqsl0vq30osqn474.apps.googleusercontent.com"
 VAPID_PUBLIC = "BKV77FuKLIOPrcj_gYfWxtnY3Z-4kFB_pIiJZOkTvQumfUbFMi595LxAce0JLwMAHiKRFNzR_zBBXeEb0qNhqks"
 VAPID_SUBJECT = "https://apstudiomobile.pl/eventars/"
-# Секрет (не в этом файле): VAPID_PRIVATE — ключ JWK, ставится через `wrangler secret put`.
+# Секреты (не в этом файле, ставятся через `wrangler secret put`): VAPID_PRIVATE — ключ JWK;
+# для подписок: POLAR_TOKEN, POLAR_WEBHOOK_SECRET, ADMIN_EMAILS (email разработчика для админки).
+# Подписки: пока BILLING не "on", у всех полный доступ. Песочница Polar: POLAR_API = "https://sandbox-api.polar.sh/v1".
+BILLING = "off"
+TRIAL_DAYS = "14"

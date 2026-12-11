@@ -9,6 +9,8 @@ import { Tour } from './components/Tour';
 import { Calendar } from './views/Calendar';
 import { Clients, Settings, Stats, Venues } from './views/Pages';
 import { Account } from './views/Account';
+import { Admin, adminTitle } from './views/Admin';
+import { BillingBanner } from './components/Subscription';
 import { JoinSheet, Team } from './views/Team';
 import { clearTransfer, transferOnStart } from './lib/moved';
 import { fetchTransfer } from './lib/transfer';
@@ -56,7 +58,7 @@ export function App() {
   }, [app.ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const newB = () => {
-    if (!app.can.create) return app.toast(t('noRights'));
+    if (!app.can.create) return app.deny();
     if (!data.venues.some((v) => v.on)) { app.toast(t('needVenue')); app.go('venues'); return; }
     app.openSheet(<BookingForm />, 'form-new');
   };
@@ -66,7 +68,7 @@ export function App() {
   const yn = data.bookings.filter((b) => b.status !== 'cancelled' && b.date === ymd(addD(app.now, -1))).length, df = tn - yn;
   const bkText = t('lastBackup', { d: app.lastBackup ? fmtDay(new Date(app.lastBackup)) : t('never') });
 
-  const page = { cal: <Calendar />, stats: <Stats />, venues: <Venues />, clients: <Clients />, settings: <Settings />, account: <Account />, team: <Team /> }[view];
+  const page = { cal: <Calendar />, stats: <Stats />, venues: <Venues />, clients: <Clients />, settings: <Settings />, account: <Account />, team: <Team />, admin: <Admin /> }[view];
 
   return (
     <>
@@ -110,7 +112,7 @@ export function App() {
           <header className="top">
             <button className="ib" id="menuB" aria-label={t('nav_more')} onClick={more}><Icon n="menu" /></button>
             <div className="logo"><img src="logo.png" alt="" /><span>Event<em>Ars</em></span></div>
-            <h1 id="ttl">{t(view === 'cal' ? 'calTitle' : ('nav_' + view) as 'nav_stats')}</h1>
+            <h1 id="ttl">{view === 'admin' ? adminTitle(app.lang) : t(view === 'cal' ? 'calTitle' : ('nav_' + view) as 'nav_stats')}</h1>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
               <LangMenu />
               <button className="ib bx" id="bell" aria-label={t('reminders')} onClick={() => app.openSheet(<BellSheet />, 'bell')}>
@@ -119,6 +121,7 @@ export function App() {
             </div>
           </header>
           <main id="main">
+            {app.ready && <BillingBanner />}
             <section className="view on" id={'v-' + view} key={view} ref={viewRef}>{app.ready ? page : null}</section>
           </main>
           <nav className="tabs" id="tabs">

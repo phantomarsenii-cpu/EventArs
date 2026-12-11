@@ -1,7 +1,8 @@
 import { canManage, cleanPerms, grantablePerms, isRole, permsOf, PRESET, STAFF, subset, type Perm, type Role } from './roles';
 import { bad, HttpError, isStr, randomToken, sha256 } from './util';
+import { billingOf } from './billing';
 
-export interface TeamEnv { DB: D1Database; APP_URL: string }
+export interface TeamEnv { DB: D1Database; APP_URL: string; BILLING?: string; TRIAL_DAYS?: string }
 export interface Access { role: Role; perms: Perm[] }
 const INVITE_TTL = 7 * 864e5;
 const forbidden = () => new HttpError(403, 'forbidden');
@@ -40,9 +41,10 @@ export async function listCompanies(env: TeamEnv, uid: string) {
      FROM members m JOIN companies c ON c.id=m.company_id LEFT JOIN users u ON u.id=c.owner_id
      WHERE m.user_id=? ORDER BY (c.id=?) DESC, c.created`,
   ).bind(uid, uid).all<{ id: string; name: string; currency: string | null; role: Role; perms: string | null; owner_id: string; owner_email: string; owner_name: string; members: number }>();
-  return r.results.map((c) => ({
+  const bill = await Promise.all(r.results.map((c) => billingOf(env, c.id)));
+  return r.results.map((c, i) => ({
     id: c.id, name: c.name, currency: c.currency || null, role: c.role, perms: permsOf(c.role, c.perms), personal: c.id === uid, members: c.members,
-    owner: { email: c.owner_email || '', name: c.owner_name || '' },
+    owner: { email: c.owner_email || '', name: c.owner_name || '' }, billing: bill[i],
   }));
 }
 

@@ -98,3 +98,14 @@
 - Ссылка/QR `#invite=…` сразу открывает окно `JoinSheet` (`#tm-join`): без входа сначала окно входа `#gate` с текстом о приглашении, после входа — «Принять»/«Отклонить». Принять можно только с аккаунтом: так владелец управляет доступом, а брони приходят из облака.
 - Роль выбирается кнопками `.seg.tm-role` (`[data-role]`), не системным `<select>`.
 - Название компании по умолчанию — имя владельца из Google; в карточке компании подсказка и кнопка `#tm-rename`, в «Аккаунте» строка `#acc-company`.
+
+## Подписки (Polar)
+- Сервер: `server/src/billing.ts`, миграция `0006_billing.sql`. Выключатель — переменная `BILLING` в `wrangler.toml` (`"off"`: у всех статус `free`, полный доступ, планы не показываются, админка отдаёт 404).
+- Секреты (`wrangler secret put`): `POLAR_TOKEN` (Organization Access Token), `POLAR_WEBHOOK_SECRET`, `ADMIN_EMAILS` (через запятую). `POLAR_API` — для песочницы `https://sandbox-api.polar.sh/v1`. `TRIAL_DAYS` — пробный период (14).
+- Цены не зашиты: `GET /billing/plans` берёт из Polar активные регулярные продукты, в названии которых есть «EventArs» (месяц/год), кэш 1 ч в `kv`. Налоги и валюту считает Polar.
+- Пробный период ставится при первой проверке после включения, один на владельца (другие его компании берут тот же срок). Статусы: free / trial / active / grace (3 дня после `paid_until` при `past_due`) / expired.
+- `expired`: чтение работает, а изменения сервер в `/sync` отклоняет (perms `[]`), клиент показывает `sub_readOnly`. Данные не удаляются никогда.
+- Webhook Polar: `https://eventars-api.eventars.workers.dev/billing/polar` (Standard Webhooks, подпись проверяется, повторы отбрасываются через `webhook_events`). `order.paid` пишет в `payments` — журнал для учёта (CSV в админке).
+- Клиент: `src/lib/billing.ts`, `src/components/Subscription.tsx` (баннер, карточка в «Аккаунте», выбор плана). Возврат с оплаты — `#billing=ok`.
+- Админка `#admin` (`src/views/Admin.tsx`): компании, ручное продление, платежи, сумма за квартал против лимита. Её тексты RU/EN лежат в самом файле, не в словарях.
+- Тесты: `server/test/billing.mjs` (мок Polar на :8797). Сервер для них запускается с `--var BILLING:on --var POLAR_API:http://127.0.0.1:8797/v1 --var POLAR_TOKEN:tok_test --var POLAR_WEBHOOK_SECRET:polar_whs_test --var ADMIN_EMAILS:...`.

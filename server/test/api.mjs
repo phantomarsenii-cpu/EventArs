@@ -179,6 +179,9 @@ ok(r.restore.length === 0, 'админ может менять помещени�
 // --- валюта компании: общая для команды, меняет владелец (или с правом «Команда») ---
 const nm0 = (await get('/companies', A)).companies.find((c) => c.id === CO).name;
 ok((await get('/companies', A)).companies.find((c) => c.id === CO).currency === null, 'валюта по умолчанию не задана');
+ok((await get('/companies', A)).companies.every((c) => c.billing.status === 'free'), 'подписки выключены — у всех полный доступ');
+ok((await (await fetch(API + '/billing/plans')).json()).enabled === false, 'подписки выключены — цены не запрашиваются');
+ok((await fetch(API + '/admin/overview', { headers: A })).status === 404, 'админка без ADMIN_EMAILS закрыта');
 ok((await post(`/companies/${CO}`, { currency: 'PLN' }, A, 'PUT')).status === 200, 'владелец задал валюту PLN');
 let co = (await get('/companies', C)).companies.find((c) => c.id === CO);
 ok(co.currency === 'PLN' && co.name === nm0, 'участник видит PLN, название не изменилось');

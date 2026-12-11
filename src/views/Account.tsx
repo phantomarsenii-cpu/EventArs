@@ -7,6 +7,7 @@ import { privacyHref } from '../lib/contacts';
 import { GoogleButton } from '../components/GoogleButton';
 import { db } from '../db/db';
 import { cloudCounts, reloadFromCloud } from '../lib/sync';
+import { SubscriptionCard } from '../components/Subscription';
 
 /** Раздел «Аккаунт»: вход через Google и всё про синхронизацию с облаком. */
 export function Account() {
@@ -80,6 +81,8 @@ function SignedIn() {
         </button>
       )}
 
+      <SubscriptionCard />
+
       <h3 className="sec" id="acc"><Icon n="sync" /> {t('acc_sync')}</h3>
       <div className="kpi" style={{ marginBottom: 10 }}>
         <small id="acc-status" style={{ fontSize: 15, color: sync.status === 'offline' ? 'var(--warn)' : sync.status === 'ok' ? 'var(--ok)' : undefined }}>{status}</small>
@@ -102,6 +105,7 @@ function SignedIn() {
       <p className="empty">{t('acc_reloadS')}</p>
 
       <h3 className="sec"><Icon n="account" /> {t('acc_manage')}</h3>
+      {app.admin && <button className="btn ghost" id="acc-admin" style={{ marginBottom: 6, width: '100%' }} onClick={() => app.go('admin')}><Icon n="shield" />Admin</button>}
       <button className="btn ghost" style={{ marginBottom: 6, width: '100%' }} onClick={() => app.logout().then(() => app.setAuth(null))}>
         <Icon n="logout" />{t('acc_out')}
       </button>

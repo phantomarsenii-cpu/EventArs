@@ -37,8 +37,10 @@
 <p>После входа на сервере хранится копия ваших помещений и броней — всё, что вы вводите, включая имена и телефоны клиентов, суммы, заметки и фото чеков. Копия нужна, чтобы данные были на всех ваших устройствах и не пропали при потере телефона. Данные также хранятся в браузере вашего устройства, чтобы приложение работало без интернета; при выходе из аккаунта они с устройства не удаляются.</p>
 <h2>Где хранятся данные</h2>
 <p>На инфраструктуре Cloudflare (Workers, D1), база данных — в Европейском союзе. Все соединения зашифрованы (HTTPS). Уведомления доставляются через сервисы push Apple, Google или Mozilla (в зависимости от устройства) в зашифрованном виде.</p>
+<h2>Оплата подписки</h2>
+<p>Если вы оформляете платную подписку, платёж принимает Polar (polar.sh). Он выступает продавцом (Merchant of Record): рассчитывает налоги, выставляет счета и обрабатывает карту через Stripe. Данные карты мы не получаем и не храним. Чтобы оформить подписку, мы передаём Polar идентификатор компании и адрес электронной почты владельца. От Polar мы получаем статус подписки, срок оплаты, сумму и валюту платежа. Эти сведения, а также название компании и почта владельца, видны разработчику для поддержки и учёта продаж. Записи о платежах (дата, сумма, валюта) хранятся и после удаления аккаунта, как того требует бухгалтерский учёт.</p>
 <h2>Чего мы не делаем</h2>
-<p>Не продаём данные, не показываем рекламу, не передаём данные третьим лицам, кроме перечисленных сервисов инфраструктуры.</p>
+<p>Не продаём данные, не показываем рекламу, не передаём данные третьим лицам, кроме перечисленных сервисов инфраструктуры и оплаты.</p>
 <h2>Удаление</h2>
 <p>«Настройки» → «Аккаунт и облако» → «Удалить данные из облака»: облачная копия и аккаунт EventArs удаляются сразу. Данные на устройстве при этом остаются — их можно удалить в разделе «Данные». Неиспользуемые входы удаляются через 400 дней.</p>
 <h2>Данные ваших клиентов</h2>
@@ -65,8 +67,10 @@
 <p>Po zalogowaniu na serwerze przechowywana jest kopia Twoich sal i rezerwacji — wszystko, co wpisujesz, w tym imiona i telefony klientów, kwoty, notatki i zdjęcia potwierdzeń. Kopia pozwala mieć dane na wszystkich urządzeniach i nie stracić ich po zgubieniu telefonu. Dane są też zapisane w przeglądarce Twojego urządzenia, aby aplikacja działała bez internetu; po wylogowaniu nie są usuwane z urządzenia.</p>
 <h2>Gdzie są dane</h2>
 <p>W infrastrukturze Cloudflare (Workers, D1), baza danych w Unii Europejskiej. Wszystkie połączenia są szyfrowane (HTTPS). Powiadomienia dostarczają usługi push Apple, Google lub Mozilla (zależnie od urządzenia) w postaci zaszyfrowanej.</p>
+<h2>Płatność za subskrypcję</h2>
+<p>Jeśli wykupisz płatną subskrypcję, płatność przyjmuje Polar (polar.sh). Działa on jako sprzedawca (Merchant of Record): nalicza podatki, wystawia faktury i obsługuje kartę przez Stripe. Nie otrzymujemy ani nie przechowujemy danych karty. Aby założyć subskrypcję, przekazujemy Polar identyfikator firmy i adres e-mail właściciela. Od Polar otrzymujemy status subskrypcji, okres opłacenia, kwotę i walutę płatności. Te informacje, a także nazwa firmy i e-mail właściciela, są widoczne dla dewelopera w celu wsparcia i ewidencji sprzedaży. Zapisy płatności (data, kwota, waluta) są przechowywane także po usunięciu konta, jak wymaga tego rachunkowość.</p>
 <h2>Czego nie robimy</h2>
-<p>Nie sprzedajemy danych, nie wyświetlamy reklam, nie przekazujemy danych osobom trzecim poza wymienionymi usługami infrastruktury.</p>
+<p>Nie sprzedajemy danych, nie wyświetlamy reklam, nie przekazujemy danych osobom trzecim poza wymienionymi usługami infrastruktury i płatności.</p>
 <h2>Usuwanie</h2>
 <p>„Ustawienia” → „Konto i chmura” → „Usuń dane z chmury”: kopia w chmurze i konto EventArs są usuwane natychmiast. Dane na urządzeniu zostają — można je usunąć w sekcji „Dane”. Nieużywane logowania są usuwane po 400 dniach.</p>
 <h2>Dane Twoich klientów</h2>
@@ -92,8 +96,10 @@
 <p>After sign-in, the server keeps a copy of your venues and bookings — everything you enter, including client names and phone numbers, amounts, notes and receipt photos. The copy lets you have your data on all your devices and not lose it if you lose your phone. The data is also stored in your device’s browser so the app works offline; it is not deleted from the device when you sign out.</p>
 <h2>Where the data is</h2>
 <p>On Cloudflare infrastructure (Workers, D1), with the database in the European Union. All connections are encrypted (HTTPS). Notifications are delivered in encrypted form by the Apple, Google or Mozilla push services (depending on the device).</p>
+<h2>Subscription payments</h2>
+<p>If you buy a paid subscription, the payment is taken by Polar (polar.sh). Polar acts as the seller (Merchant of Record): it calculates taxes, issues invoices and processes the card through Stripe. We do not receive or store card details. To set up a subscription we pass Polar the company ID and the owner’s email address. From Polar we receive the subscription status, the paid-until date, and the payment amount and currency. This information, together with the company name and the owner’s email, is visible to the developer for support and sales records. Payment records (date, amount, currency) are kept after account deletion, as accounting rules require.</p>
 <h2>What we don’t do</h2>
-<p>We do not sell data, show ads or pass data to third parties other than the infrastructure services listed above.</p>
+<p>We do not sell data, show ads or pass data to third parties other than the infrastructure and payment services listed above.</p>
 <h2>Deletion</h2>
 <p>“Settings” → “Account and cloud” → “Delete data from the cloud”: the cloud copy and the EventArs account are deleted immediately. The data on the device stays — you can delete it in the “Data” section. Unused sign-ins are deleted after 400 days.</p>
 <h2>Your clients’ data</h2>

@@ -14,9 +14,10 @@ import { accessLost, completeLogin, deleteCloud as deleteCloud_, dropCompany, lo
 import { bookingNeeds, can as canOf, isPerm, isRole, PERMS, type Perm, type Role } from './lib/roles';
 import { clearInvite, inviteOnStart, listCompanies, setCompanyCurrency, type Company } from './lib/teams';
 import { disablePush, enablePush, getDevice, pushSupported, uploadSchedule } from './lib/pushsub';
+import { billingOnStart, isAdmin, type Billing } from './lib/billing';
 
-export type View = 'cal' | 'stats' | 'venues' | 'clients' | 'settings' | 'account' | 'team';
-export const HASH: Record<View, string> = { cal: 'calendar', stats: 'stats', venues: 'venues', clients: 'clients', settings: 'settings', account: 'account', team: 'team' };
+export type View = 'cal' | 'stats' | 'venues' | 'clients' | 'settings' | 'account' | 'team' | 'admin';
+export const HASH: Record<View, string> = { cal: 'calendar', stats: 'stats', venues: 'venues', clients: 'clients', settings: 'settings', account: 'account', team: 'team', admin: 'admin' };
 /** Открытая компания: null — своя (база «eventars»), иначе id компании, куда пригласили (или вторая своя). */
 const ACTIVE = store.activeCompanyPref();
 const fromHash = (): View => (Object.keys(HASH) as View[]).find((k) => HASH[k] === location.hash.slice(1)) || 'cal';
@@ -145,10 +146,11 @@ function useApp_() {
   const [sheet, setSheet] = useState<{ node: ReactNode; key: string; open: boolean }>({ node: null, key: '', open: false });
   const canRef = useRef(canOf('owner', PERMS));
   const toastRef = useRef<(m: string) => void>(() => {});
+  const denyRef = useRef<'noRights' | 'sub_readOnly'>('noRights');
   const openSheet = useCallback((node: ReactNode, key = '') => {
     // формы редактирования открываются только при наличии прав
     const c = canRef.current;
-    if ((key === 'form-new' && !c.create) || (key === 'form' && !c.edit) || (key === 'venue' && !c.venues)) return toastRef.current('noRights');
+    if ((key === 'form-new' && !c.create) || (key === 'form' && !c.edit) || (key === 'venue' && !c.venues)) return toastRef.current(denyRef.current);
     afterBack(() => {
       // панель — отдельная запись в истории: «Назад» закрывает её, а не приложение
       if (!navSt().sheet) history.pushState({ ...navSt(), sheet: 1 }, '', location.href);
@@ -223,8 +225,28 @@ function useApp_() {
   const role: Role = !ACTIVE ? 'owner' : isRole(sync.role) ? sync.role : company?.role || 'viewer';
   const permsKey = (!ACTIVE ? PERMS : sync.perms ?? company?.perms ?? []).filter(isPerm).join(',');
   const perms = useMemo(() => (permsKey ? permsKey.split(',') as Perm[] : []), [permsKey]);
-  const can = useMemo(() => canOf(role, perms), [role, perms]);
+  // ---- подписка ----
+  // последняя известная (с сервера при синхронизации, иначе из списка компаний)
+  const [billing, setBilling] = useState<Billing | null>(() => company?.billing ?? null);
+  useEffect(() => { if (sync.billing) setBilling(sync.billing); }, [sync.billing]);
+  useEffect(() => { if (company?.billing) setBilling(company.billing); }, [company?.billing]);
+  /** Подписка закончилась: всё видно, но менять нельзя (сервер изменения тоже не примет). Команду и подписку — можно. */
+  const readOnly = billing?.status === 'expired';
+  const can = useMemo(() => {
+    const c = canOf(role, perms);
+    return readOnly ? { ...c, create: false, edit: false, cancel: false, delete: false, venues: false, data: false } : c;
+  }, [role, perms, readOnly]);
   canRef.current = can;
+  denyRef.current = readOnly ? 'sub_readOnly' : 'noRights';
+  const [admin, setAdmin] = useState(false);
+  useEffect(() => { if (auth) isAdmin().then(setAdmin, () => {}); else setAdmin(false); }, [auth]);
+  // вернулись со страницы оплаты: подписка включается уведомлением от Polar — проверяем несколько раз
+  useEffect(() => {
+    if (!auth || !billingOnStart) return;
+    toast(i18n.t('sub_thanks'));
+    const ids = [2, 6, 15, 30].map((s) => window.setTimeout(() => { refreshCompanies(); syncNow(); }, s * 1000));
+    return () => ids.forEach(clearTimeout);
+  }, [auth]); // eslint-disable-line react-hooks/exhaustive-deps
   const openCompany = useCallback((id: string | null) => switchCompany(id, personal?.id), [personal]);
   // ---- валюта компании ----
   const companyCurrency = cleanCurrency(company?.currency) ?? (company ? null : cleanCurrency(prefs.get('currency')));
@@ -350,7 +372,7 @@ function useApp_() {
   // ---- действия с данными ----
   // Права проверяются и здесь, и на сервере (он не примет правку, на которую у роли нет прав).
   const actions = useMemo(() => {
-    const no = (): Promise<never> => { toastRef.current('noRights'); return Promise.reject(new Error('noRights')); };
+    const no = (): Promise<never> => { toastRef.current(denyRef.current); return Promise.reject(new Error('noRights')); };
     return {
       saveBooking: async (b: Booking) => {
         const old = (await store.db.bookings.get(b.id)) || null;
@@ -390,6 +412,7 @@ function useApp_() {
     dismissed, dismiss, needBk, bkRem, lastBackup, markBackup, notify, setNotify, pushOn,
     auth, authKnown, setAuth, sync, syncAuto, setSyncAuto, loginBusy, setLoginBusy, completeLogin, logout, deleteCloud, syncNow,
     companies, refreshCompanies, company, activeCompany: ACTIVE, personal, role, perms, can, openCompany, invite, dropInvite,
+    billing, readOnly, admin, deny: () => toast(i18n.t(denyRef.current)),
     tourOn, setTourOn, flashRef, ...actions,
   };
 }
