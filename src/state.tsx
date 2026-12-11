@@ -154,11 +154,13 @@ function useApp_() {
 
   // ---- аккаунт и облако ----
   const [auth, setAuth] = useState<Auth | null>(null);
+  /** Вход прочитан из базы устройства. До этого неизвестно, вошёл ли человек, — окно входа не показываем. */
+  const [authKnown, setAuthKnown] = useState(false);
   const [sync, setSync] = useState<SyncState>(syncState());
   const [loginBusy, setLoginBusy] = useState(!!loginOnStart.code);
   const [syncAuto, setSyncAutoS] = useState(true);
   useEffect(() => {
-    getAuth().then(setAuth);
+    getAuth().then(setAuth, () => {}).finally(() => setAuthKnown(true));
     store.getMeta('syncAuto', true).then(setSyncAutoS);
     store.getMeta(syncKeys.at, 0).then((at) => { if (at) setSync((s) => (s.at ? s : { status: 'ok', at })); });
   }, []);
@@ -351,7 +353,7 @@ function useApp_() {
     view, go, cur, setCur, dir, wk, setWk, mode, setMode, selD, setSelD, sel, setSel, toggleSel,
     sheet, openSheet, closeSheet, toastS, toast, setToast,
     dismissed, dismiss, needBk, bkRem, lastBackup, markBackup, notify, setNotify, pushOn,
-    auth, setAuth, sync, syncAuto, setSyncAuto, loginBusy, setLoginBusy, completeLogin, logout, deleteCloud, syncNow,
+    auth, authKnown, setAuth, sync, syncAuto, setSyncAuto, loginBusy, setLoginBusy, completeLogin, logout, deleteCloud, syncNow,
     companies, refreshCompanies, company, activeCompany: ACTIVE, personal, role, perms, can, openCompany, invite, dropInvite,
     tourOn, setTourOn, flashRef, ...actions,
   };

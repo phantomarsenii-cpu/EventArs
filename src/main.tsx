@@ -17,7 +17,9 @@ import { cloudOn } from './lib/api';
 /** Без входа через Google приложением не пользуются: сначала окно входа. */
 function Gate() {
   const app = useApp();
-  return cloudOn() && !app.auth ? <LoginGate /> : <App />;
+  if (!cloudOn()) return <App />;
+  if (!app.authKnown) return null; // доли секунды, пока читается вход: только фон, без мелькания окна входа
+  return app.auth ? <App /> : <LoginGate />;
 }
 
 createRoot(document.getElementById('root')!).render(
