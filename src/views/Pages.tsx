@@ -17,6 +17,7 @@ import { isIOS, notifySupported, showNow, standalone } from '../lib/notifier';
 import { cloudOn } from '../lib/api';
 import { testPush } from '../lib/pushsub';
 import { isDemoId } from '../db/db';
+import { ContactLinks } from '../components/Contacts';
 
 /** Статистика месяца: суммы, загрузка помещений. */
 export function Stats() {
@@ -193,6 +194,9 @@ export function Settings() {
       <button className="btn ghost" style={{ marginBottom: 8 }} onClick={() => app.setTourOn(true)}><Icon n="tour" />{t('tourAgain')}</button>
       <h3 className="sec"><Icon n="globe" /> {t('langTitle')}</h3>
       {opt('auto', t('auto'), t('autoNote', { l: LNAME[browserLang()] }))}{opt('ru', 'Русский')}{opt('pl', 'Polski')}
+      <h3 className="sec" id="ct"><Icon n="mail" /> {t('ct_title')}</h3>
+      <p className="empty">{t('ct_info')}</p>
+      <ContactLinks />
       <h3 className="sec">{t('calTitle2')}</h3>
       <p className="empty">{t('calInfo', { a: app.R.y0 - 1, b: app.R.y0 + 10 })}</p>
       {app.can.data && <>

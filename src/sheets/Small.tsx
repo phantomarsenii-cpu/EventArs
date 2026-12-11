@@ -10,6 +10,7 @@ import type { Data } from '../lib/types';
 import { BookingForm } from './BookingForm';
 import { installNow } from '../components/InstallHelp';
 import { installed } from '../lib/install';
+import { ContactsSheet } from '../components/Contacts';
 
 /** Все брони дня (на компьютере открывается по клику на дату). */
 export function DaySheet({ ds }: { ds: string }) {
@@ -86,6 +87,7 @@ export function MoreSheet() {
       {it('backup', 'backupTitle', () => { app.closeSheet(); goBackup(app); })}
       {it('settings', 'nav_settings', () => { app.closeSheet(); app.go('settings'); })}
       {it('tour', 'tourAgain', () => { app.closeSheet(); setTimeout(() => app.setTourOn(true), 300); })}
+      <button className="li" id="more-ct" onClick={() => { app.closeSheet(); setTimeout(() => app.openSheet(<ContactsSheet />, 'contacts'), 300); }}><span className="av"><Icon n="mail" /></span><span><b>{t('ct_title')}</b></span><Icon n="r" /></button>
     </>
   );
 }
