@@ -39,8 +39,9 @@ export function App() {
   }, [app.ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const newB = () => {
+    if (!app.can.create) return app.toast(t('noRights'));
     if (!data.venues.some((v) => v.on)) { app.toast(t('needVenue')); app.go('venues'); return; }
-    app.openSheet(<BookingForm />, 'form');
+    app.openSheet(<BookingForm />, 'form-new');
   };
   const more = () => app.openSheet(<MoreSheet />, 'more');
   const badge = reminders(data.bookings, Date.now(), app.dismissed).length + (app.bkRem ? 1 : 0);

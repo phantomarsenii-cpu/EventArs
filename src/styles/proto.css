@@ -385,3 +385,4 @@ main{overflow-x:hidden}
 .fld input::-webkit-date-and-time-value{text-align:left;margin:0}
 .fld input::-webkit-datetime-edit{padding:0}
 .qr svg{width:100%;height:auto;display:block}
+.seg input:disabled+span{opacity:.35;cursor:not-allowed}

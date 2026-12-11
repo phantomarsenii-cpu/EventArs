@@ -150,7 +150,8 @@ const s4 = await (await post('/auth/exchange', { code: (await login('g4', 'N4'))
 const AD = { Authorization: 'Bearer ' + s4.token };
 inv = await (await post(`/companies/${CO}/invites`, { role: 'admin' }, A)).json();
 await post('/invites/' + inv.token + '/accept', {}, AD);
-ok((await post(`/companies/${CO}/invites`, { role: 'admin' }, AD)).status === 403, 'админ не может назначать админов');
+ok((await post(`/companies/${CO}/invites`, { role: 'admin', perms: ['create', 'team'] }, AD)).status === 403, 'право «Команда» выдаёт только владелец');
+ok((await post(`/companies/${CO}/invites`, { role: 'manager', perms: ['create', 'oops'] }, A)).status === 400, 'неизвестное разрешение — ошибка');
 ok((await post(`/companies/${CO}/invites`, { role: 'manager' }, AD)).status === 200, 'админ приглашает менеджера');
 const owner = (await get(`/companies/${CO}/members`, AD)).members.find((m) => m.role === 'owner').id;
 ok((await post(`/companies/${CO}/members/${owner}`, undefined, AD, 'DELETE')).status === 403, 'админ не может удалить владельца');
@@ -165,6 +166,31 @@ ok((await get(`/companies/${CO}/invites`, A)).invites.length === 1, 'актив�
 const created = await (await post('/companies', { name: 'Второй бизнес' }, A)).json();
 ok((await get('/companies', A)).companies.length === 2 && created.id, 'можно завести вторую компанию');
 ok((await post('/sync', { company: created.id, since: 0, changes: [] }, C)).status === 403, 'чужой не видит вторую компанию');
+// --- разрешения галочками ---
+const s5 = await (await post('/auth/exchange', { code: (await login('g5', 'N5')).split('#login=')[1], nonce: 'N5' })).json();
+const E = { Authorization: 'Bearer ' + s5.token };
+inv = await (await post(`/companies/${CO}/invites`, { role: 'manager', perms: ['create'] }, A)).json();
+ok(JSON.stringify(inv.perms) === '["create"]', 'приглашение с выбранными разрешениями');
+ok(JSON.stringify((await get('/invites/' + inv.token, {})).perms) === '["create"]', 'разрешения видны в превью приглашения');
+await post('/invites/' + inv.token + '/accept', {}, E);
+const eid = (await get(`/companies/${CO}/members`, A)).members.find((m) => m.email === 'g5@gmail.com').id;
+ok(JSON.stringify((await get(`/companies/${CO}/members`, A)).members.find((m) => m.id === eid).perms) === '["create"]', 'у участника только «создавать»');
+r = await (await post('/sync', { company: CO, since: 0, changes: [bk('e1', 9300)] }, E)).json();
+ok(r.restore.length === 0, 'создавать: новая бронь принята');
+r = await (await post('/sync', { company: CO, since: 0, changes: [bk('e1', 9301, { client: 'Другой' })] }, E)).json();
+ok(r.restore.length === 1 && r.restore[0].data.client === 'Anna', 'без «изменять»: правка брони отклонена');
+r = await (await post('/sync', { company: CO, since: 0, changes: [bk('e1', 9302, { status: 'cancelled' })] }, E)).json();
+ok(r.restore.length === 1, 'без «отменять»: отмена отклонена');
+ok((await post(`/companies/${CO}/members/${eid}`, { role: 'manager', perms: ['create', 'cancel'] }, A, 'PUT')).status === 200, 'владелец добавил «отменять»');
+r = await (await post('/sync', { company: CO, since: 0, changes: [bk('e1', 9303, { status: 'cancelled' })] }, E)).json();
+ok(r.restore.length === 0, 'с «отменять»: отмена принята сразу');
+r = await (await post('/sync', { company: CO, since: 0, changes: [bk('e1', 9304, { status: 'cancelled', client: 'Хитрый' })] }, E)).json();
+ok(r.restore.length === 1, 'отмена вместе с правкой — нужна и «изменять»');
+r = await (await post('/sync', { company: CO, since: 0, changes: [bk('e1', 9305, { status: 'cancelled', updatedAt: 1 })] }, E)).json();
+ok(r.restore.length === 0, 'другое время изменения — не правка');
+ok((await post(`/companies/${CO}/members/${eid}`, { role: 'manager', perms: [] }, A, 'PUT')).status === 200, 'владелец снял все галочки');
+r = await (await post('/sync', { company: CO, since: 0, changes: [bk('e2', 9400)] }, E)).json();
+ok(r.restore.length === 1 && r.perms.length === 0, 'без разрешений — только просмотр');
 // удаление аккаунта
 ok((await post('/account', undefined, A, 'DELETE')).status === 200, 'account deleted');
 ok((await post('/sync', { since: 0, changes: [] }, B)).status === 401, 'sessions gone');

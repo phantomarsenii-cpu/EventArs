@@ -26,7 +26,7 @@ export function VenueForm({ id, hint }: { id?: string; hint?: string }) {
     const name = v.name.trim();
     if (!name) return setErr(t('needVname'));
     const nv: Venue = { ...v, name, cap: Math.max(1, +cap || 1), desc: v.desc.trim(), id: v.id || newId('v') };
-    app.saveVenue(nv).then(() => { app.closeSheet(); app.toast(t('venueSaved')); }, () => app.toast(t('noSave')));
+    app.saveVenue(nv).then(() => { app.closeSheet(); app.toast(t('venueSaved')); }, (e) => { if ((e as Error)?.message !== 'noRights') app.toast(t('noSave')); });
   };
   const del = () => {
     if (!arm) return setArm(true);

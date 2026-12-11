@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { db, deleteBooking, deleteVenue, putBooking, putVenue, removeDemo, replaceAll, setMeta } from '../db/db';
 import { accessLost, applyRemote, syncNow, syncState } from './sync';
-import { can, canChange, canManage, grantable } from './roles';
+import { bookingNeeds, can, canChange, canManage, cleanPerms, grantablePerms, PERMS, permsOf, PRESET } from './roles';
 import type { Booking, Venue } from './types';
 
 const V = (id: string, o: Partial<Venue> = {}): Venue => ({ id, name: 'Sala ' + id, cap: 50, color: '#7B6CF6', icon: 'venues', feat: [], desc: '', photo: '', on: true, ...o });
@@ -138,20 +138,37 @@ describe('роли', () => {
     expect(await db.bookings.count()).toBe(1);
     expect(await db.meta.get('auth')).toBeDefined();
   });
-  it('права ролей', () => {
-    expect(can('owner')).toEqual({ editBookings: true, deleteBookings: true, editVenues: true, manageTeam: true, manageData: true });
-    expect(can('admin')).toMatchObject({ editVenues: true, manageTeam: true, manageData: false });
-    expect(can('manager')).toEqual({ editBookings: true, deleteBookings: false, editVenues: false, manageTeam: false, manageData: false });
-    expect(can('viewer')).toEqual({ editBookings: false, deleteBookings: false, editVenues: false, manageTeam: false, manageData: false });
-    expect(grantable('owner')).toEqual(['admin', 'manager', 'viewer']);
-    expect(grantable('admin')).toEqual(['manager', 'viewer']);
-    expect(grantable('manager')).toEqual([]);
-    expect(canManage('admin', 'admin')).toBe(false);
-    expect(canManage('owner', 'admin')).toBe(true);
-    expect(canManage('owner', 'owner')).toBe(false);
-    expect(canChange('manager', 'booking', false)).toBe(true);
-    expect(canChange('manager', 'booking', true)).toBe(false);
-    expect(canChange('manager', 'venue', false)).toBe(false);
+  it('разрешения: что нужно для изменения брони', () => {
+    const b = { id: 'b', client: 'Anna', status: 'confirmed', total: 100, updatedAt: 1 };
+    expect(bookingNeeds(null, b)).toEqual(['create']);
+    expect(bookingNeeds(b, null)).toEqual(['delete']);
+    expect(bookingNeeds(b, { ...b, updatedAt: 5 })).toEqual([]);
+    expect(bookingNeeds(b, { ...b, status: 'cancelled' })).toEqual(['cancel']);
+    expect(bookingNeeds({ ...b, status: 'cancelled' }, b)).toEqual(['cancel']);
+    expect(bookingNeeds(b, { ...b, status: 'pending' })).toEqual(['edit']);
+    expect(bookingNeeds(b, { ...b, total: 200 })).toEqual(['edit']);
+    expect(bookingNeeds(b, { ...b, total: '100' })).toEqual([]); // 100 и "100" — одно и то же
+    expect(bookingNeeds(b, { ...b, note: '' })).toEqual([]); // пустое поле = нет поля
+    expect(bookingNeeds(b, { ...b, status: 'cancelled', client: 'X' })).toEqual(['cancel', 'edit']);
+    expect(canChange(['create'], 'venue', null, { id: 'v' })).toBe(false);
+    expect(canChange(['venues'], 'venue', null, null)).toBe(true);
+  });
+  it('разрешения: кто кому что выдаёт', () => {
+    expect(can('owner', [])).toMatchObject({ create: true, delete: true, team: true, data: true });
+    expect(can('admin', PRESET.admin)).toMatchObject({ venues: true, team: true, data: false });
+    expect(can('manager', ['create'])).toEqual({ create: true, edit: false, cancel: false, delete: false, venues: false, team: false, data: false });
+    expect(permsOf('manager', null)).toEqual(['create', 'edit', 'cancel']); // старые участники — права по роли
+    expect(permsOf('manager', '')).toEqual([]);
+    expect(permsOf('viewer', 'delete,create')).toEqual(['create', 'delete']);
+    expect(grantablePerms('owner', [])).toContain('team');
+    expect(grantablePerms('admin', ['create', 'team'])).toEqual(['create']); // «Команда» — только от владельца
+    expect(grantablePerms('manager', ['create'])).toEqual([]);
+    expect(canManage('admin', ['create', 'edit', 'team'], 'manager', ['create'])).toBe(true);
+    expect(canManage('admin', ['create', 'team'], 'manager', ['create', 'delete'])).toBe(false);
+    expect(canManage('admin', PRESET.admin, 'admin', PRESET.admin)).toBe(false);
+    expect(canManage('owner', PERMS, 'owner', PERMS)).toBe(false);
+    expect(cleanPerms(['team', 'create'])).toEqual(['create', 'team']);
+    expect(cleanPerms(['x'])).toBeNull();
   });
 });
 

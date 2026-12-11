@@ -61,7 +61,7 @@ export function Venues() {
   const mb = monthBookings(data.bookings, Math.floor(cur / 12), cur % 12);
   return (
     <>
-      <div className="hd"><h2>{t('nav_venues')}</h2>{app.can.editVenues && <button className="btn pri" onClick={() => app.openSheet(<VenueForm />, 'venue')}><Icon n="plus" />{t('addVenue')}</button>}</div>
+      <div className="hd"><h2>{t('nav_venues')}</h2>{app.can.venues && <button className="btn pri" onClick={() => app.openSheet(<VenueForm />, 'venue')}><Icon n="plus" />{t('addVenue')}</button>}</div>
       {!data.venues.length && <p className="empty">{t('emptyVenues')}</p>}
       <div className="vgrid">
         {data.venues.map((v) => (
@@ -169,7 +169,7 @@ export function Settings() {
       </div>
       <div className="acts" style={{ marginBottom: 10, gridTemplateColumns: '1fr' }}>
         <button className="btn pri" onClick={backup}><Icon n="backup" />{t('backupNow')}</button>
-        {app.can.manageData && <label className="btn ghost" style={{ cursor: 'pointer' }}><Icon n="restoreI" />{t('restoreFile')}
+        {app.can.data && <label className="btn ghost" style={{ cursor: 'pointer' }}><Icon n="restoreI" />{t('restoreFile')}
           <input type="file" ref={file} accept=".json,application/json" hidden onChange={(e) => { restore(e.target.files?.[0]); e.target.value = ''; }} />
         </label>}
       </div>
@@ -183,7 +183,7 @@ export function Settings() {
       {opt('auto', t('auto'), t('autoNote', { l: LNAME[browserLang()] }))}{opt('ru', 'Русский')}{opt('pl', 'Polski')}
       <h3 className="sec">{t('calTitle2')}</h3>
       <p className="empty">{t('calInfo', { a: app.R.y0 - 1, b: app.R.y0 + 10 })}</p>
-      {app.can.manageData && <>
+      {app.can.data && <>
       <h3 className="sec">{t('dataTitle')}</h3>
       <p className="empty">{demo ? t('demoNow') : t('demo')}</p>
       {demo && <button className="btn ghost" onClick={() => app.removeDemo().then(() => { app.setSel(new Set()); app.toast(t('demoDeleted')); })}><Icon n="trash" />{t('demoDel')}</button>}

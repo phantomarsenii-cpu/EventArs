@@ -11,7 +11,7 @@ import { BookingForm } from './BookingForm';
 
 /** Все брони дня (на компьютере открывается по клику на дату). */
 export function DaySheet({ ds }: { ds: string }) {
-  const { data, openSheet } = useApp();
+  const { data, openSheet, can } = useApp();
   const { t, fmtLong } = useI18n();
   const own = data.bookings.filter((b) => b.date === ds).sort(byStart);
   const cont = data.bookings.filter((b) => covers(b, ds) && b.status !== 'cancelled');
@@ -21,7 +21,7 @@ export function DaySheet({ ds }: { ds: string }) {
       {!own.length && !cont.length && <p className="empty">{t('freeDay')}</p>}
       {cont.map((b) => <EvCard key={'c' + b.id} b={b} cont />)}
       {own.map((b) => <EvCard key={b.id} b={b} />)}
-      <button className="btn pri" style={{ marginTop: 8 }} onClick={() => openSheet(<BookingForm date={ds} />, 'form')}><Icon n="plus" />{t('newBooking')}</button>
+      {can.create && <button className="btn pri" style={{ marginTop: 8 }} onClick={() => openSheet(<BookingForm date={ds} />, 'form-new')}><Icon n="plus" />{t('newBooking')}</button>}
     </>
   );
 }

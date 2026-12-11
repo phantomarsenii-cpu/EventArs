@@ -98,7 +98,7 @@ export function BookingForm({ id, date, copyOf, startT }: { id?: string; date?: 
       if (app.view !== 'cal') app.go('cal');
       app.toast(t('saved'));
       setTimeout(() => flash(nb.id, nb.date), 300);
-    }, () => app.toast(t('noSave')));
+    }, (e) => { if ((e as Error)?.message !== 'noRights') app.toast(t('noSave')); });
   };
 
   const pickV = (vid: string) => {
@@ -166,7 +166,8 @@ export function BookingForm({ id, date, copyOf, startT }: { id?: string; date?: 
         <div className="bal"><span>{t('balance')}</span><b id="f-bal">{money(Math.max(0, (+b.total || 0) - (+b.paid || 0)))}</b></div>
         <div className="fld"><span>{t('status')}</span><div className="seg">
           {(['pending', 'confirmed', 'cancelled'] as const).map((s) => (
-            <label key={s}><input type="radio" name="f-status" value={s} checked={f.status === s} onChange={() => set('status', s)} /><span>{t(s)}</span></label>
+            <label key={s}><input type="radio" name="f-status" value={s} checked={f.status === s} onChange={() => set('status', s)}
+              disabled={!!ex && !app.can.cancel && (s === 'cancelled') !== (ex.status === 'cancelled')} /><span>{t(s)}</span></label>
           ))}
         </div></div>
         <label className="fld"><span>{t('receipt')}</span>

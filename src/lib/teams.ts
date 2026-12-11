@@ -1,10 +1,10 @@
 import { api, getAuth } from './api';
 import { prefs } from './prefs';
-import type { Role } from './roles';
+import type { Perm, Role } from './roles';
 
-export interface Company { id: string; name: string; role: Role; personal: boolean; members: number; owner: { email: string; name: string } }
-export interface Member { id: string; role: Role; email: string; name: string; me: boolean; created: number }
-export interface Invite { id: string; role: Role; created: number; expires: number }
+export interface Company { id: string; name: string; role: Role; perms: Perm[]; personal: boolean; members: number; owner: { email: string; name: string } }
+export interface Member { id: string; role: Role; perms: Perm[]; email: string; name: string; me: boolean; created: number }
+export interface Invite { id: string; role: Role; perms: Perm[]; created: number; expires: number }
 export interface NewInvite extends Invite { token: string; url: string }
 
 const authed = async () => {
@@ -18,13 +18,13 @@ export const listCompanies = async () => (await api<{ companies: Company[] }>('/
 export const createCompany = async (name: string) => api<{ id: string }>('/companies', { body: { name }, auth: await authed() });
 export const renameCompany = async (c: string, name: string) => api(`/companies/${e(c)}`, { method: 'PUT', body: { name }, auth: await authed() });
 export const listMembers = async (c: string) => (await api<{ members: Member[] }>(`/companies/${e(c)}/members`, { auth: await authed() })).members;
-export const setRole = async (c: string, u: string, role: Role) => api(`/companies/${e(c)}/members/${e(u)}`, { method: 'PUT', body: { role }, auth: await authed() });
+export const setAccess = async (c: string, u: string, role: Role, perms: Perm[]) => api(`/companies/${e(c)}/members/${e(u)}`, { method: 'PUT', body: { role, perms }, auth: await authed() });
 export const removeMember = async (c: string, u: string) => api(`/companies/${e(c)}/members/${e(u)}`, { method: 'DELETE', auth: await authed() });
 export const listInvites = async (c: string) => (await api<{ invites: Invite[] }>(`/companies/${e(c)}/invites`, { auth: await authed() })).invites;
-export const createInvite = async (c: string, role: Role) => api<NewInvite>(`/companies/${e(c)}/invites`, { body: { role }, auth: await authed() });
+export const createInvite = async (c: string, role: Role, perms: Perm[]) => api<NewInvite>(`/companies/${e(c)}/invites`, { body: { role, perms }, auth: await authed() });
 export const revokeInvite = async (c: string, id: string) => api(`/companies/${e(c)}/invites/${e(id)}`, { method: 'DELETE', auth: await authed() });
-export const previewInvite = (token: string) => api<{ company: string; role: Role; by: string }>(`/invites/${e(token)}`);
-export const acceptInvite = async (token: string) => api<{ company: string; name: string; role: Role }>(`/invites/${e(token)}/accept`, { body: {}, auth: await authed() });
+export const previewInvite = (token: string) => api<{ company: string; role: Role; perms: Perm[]; by: string }>(`/invites/${e(token)}`);
+export const acceptInvite = async (token: string) => api<{ company: string; name: string; role: Role; perms: Perm[] }>(`/invites/${e(token)}/accept`, { body: {}, auth: await authed() });
 
 /** Ссылка-приглашение: …#invite=ТОКЕН. Запоминаем токен (он нужен и после входа через Google). */
 export function takeInviteFromUrl(): string | null {

@@ -1,7 +1,7 @@
 import { verifyGoogle } from './google';
 import { sendPush, type Sub } from './push';
 import { bad, HttpError, isNum, isStr, randomToken, sha256 } from './util';
-import { canChange } from './roles';
+import { canChange, PERMS } from './roles';
 import * as teams from './teams';
 
 export interface Env {
@@ -132,7 +132,7 @@ async function sync(req: Request, env: Env) {
   const uid = await userOf(req, env, true);
   const b = await body<{ company?: string; since?: number; changes?: Change[] }>(req);
   const company = isStr(b.company, 100) ? b.company : uid; // без company — личная компания (старые версии приложения)
-  const role = await teams.roleIn(env, uid, company);
+  const { role, perms } = await teams.accessIn(env, uid, company);
   const since = isNum(b.since) && b.since >= 0 ? b.since : 0;
   const changes = Array.isArray(b.changes) ? b.changes : [];
   if (changes.length > 500) throw bad('too many changes');
@@ -143,8 +143,23 @@ async function sync(req: Request, env: Env) {
     if (!c || !KINDS.has(c.kind) || !isStr(c.id, 100) || !isNum(c.updated)) throw bad('invalid change');
     const data = c.data == null ? null : JSON.stringify(c.data);
     if (data && (data.length > MAX_RECORD || typeof c.data !== 'object' || (c.data as { id?: unknown }).id !== c.id)) throw bad('invalid record');
-    // права роли: недопустимое не сохраняем, а возвращаем устройству серверную версию
-    if (!canChange(role, c.kind, data == null)) { rejected.push({ kind: c.kind, id: c.id }); continue; }
+  }
+  // Права участника: что именно меняется в брони (новая, изменение, отмена, удаление) — сравниваем с версией на сервере.
+  const full = PERMS.every((p) => perms.includes(p));
+  const old = new Map<string, Record<string, unknown>>();
+  if (!full) {
+    const ids = [...new Set(changes.filter((c) => c.kind === 'booking').map((c) => c.id))];
+    for (let i = 0; i < ids.length; i += 90) {
+      const part = ids.slice(i, i + 90);
+      const res = await env.DB.prepare(`SELECT id, data FROM records WHERE company_id=? AND kind='booking' AND deleted=0 AND id IN (${part.map(() => '?').join(',')})`)
+        .bind(company, ...part).all<{ id: string; data: string }>();
+      for (const x of res.results) old.set(x.id, JSON.parse(x.data));
+    }
+  }
+  for (const c of changes) {
+    const data = c.data == null ? null : JSON.stringify(c.data);
+    // недопустимое не сохраняем, а возвращаем устройству серверную версию
+    if (!full && !canChange(perms, c.kind, old.get(c.id) ?? null, (c.data as Record<string, unknown> | null) ?? null)) { rejected.push({ kind: c.kind, id: c.id }); continue; }
     rows.push({ kind: c.kind, id: c.id, data, updated: Math.round(c.updated) });
   }
   if (rows.length) {
@@ -181,7 +196,7 @@ async function sync(req: Request, env: Env) {
     out.push({ kind: r.kind, id: r.id, data: r.deleted ? null : JSON.parse(r.data || 'null'), updated: r.updated });
     cursor = r.seq;
   }
-  return json({ cursor, more, changes: out, restore, role });
+  return json({ cursor, more, changes: out, restore, role, perms });
 }
 
 // ---------- push ----------
@@ -353,11 +368,11 @@ async function route(req: Request, env: Env): Promise<Response> {
     } else if (p.length === 2 && req.method === 'PUT') return json(await teams.renameCompany(env, uid, c, (await body<{ name?: string }>(req)).name));
     else if (p[2] === 'members') {
       if (p.length === 3 && req.method === 'GET') return json(await teams.listMembers(env, uid, c));
-      if (p.length === 4 && req.method === 'PUT') return json(await teams.setRole(env, uid, c, p[3], (await body<{ role?: string }>(req)).role));
+      if (p.length === 4 && req.method === 'PUT') { const b = await body<{ role?: string; perms?: unknown }>(req); return json(await teams.setAccess(env, uid, c, p[3], b.role, b.perms)); }
       if (p.length === 4 && req.method === 'DELETE') return json(await teams.removeMember(env, uid, c, p[3]));
     } else if (p[2] === 'invites') {
       if (p.length === 3 && req.method === 'GET') return json(await teams.listInvites(env, uid, c));
-      if (p.length === 3 && req.method === 'POST') return json(await teams.createInvite(env, uid, c, (await body<{ role?: string }>(req)).role));
+      if (p.length === 3 && req.method === 'POST') { const b = await body<{ role?: string; perms?: unknown }>(req); return json(await teams.createInvite(env, uid, c, b.role, b.perms)); }
       if (p.length === 4 && req.method === 'DELETE') return json(await teams.revokeInvite(env, uid, c, p[3]));
     }
   }

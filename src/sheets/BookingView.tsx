@@ -23,11 +23,11 @@ export function BookingView({ id }: { id: string }) {
   const pct = +b.total > 0 ? Math.round((Math.min(+b.paid, +b.deposit || +b.paid) / +b.total) * 100) : 0;
   const rc = b.receipt && /^data:image\//.test(b.receipt);
 
-  const cancel = () => { if (!armCancel) return setArmCancel(true); app.saveBooking({ ...b, status: 'cancelled' }); setArmCancel(false); };
+  const cancel = () => { if (!armCancel) return setArmCancel(true); app.saveBooking({ ...b, status: 'cancelled' }).catch(() => {}); setArmCancel(false); };
   const restore = () => {
     const nb = { ...b, status: 'confirmed' as const };
     if (conflicts(nb, app.data.bookings).length) return app.toast(t('busyRestore'));
-    app.saveBooking(nb);
+    app.saveBooking(nb).catch(() => {});
   };
   const del = () => {
     if (!armDel) return setArmDel(true);
@@ -78,14 +78,12 @@ export function BookingView({ id }: { id: string }) {
         <div className="rows"><div className="r"><Icon n="clip" /><span className="mute">{t('receiptNone')}</span><span /></div></div>
       )}
       <div className="acts">
-        {app.can.editBookings && <>
-          <button className="btn pri full" onClick={() => app.openSheet(<BookingForm id={b.id} />, 'form')}><Icon n="edit" />{t('edit')}</button>
-          <button className="btn ghost" onClick={() => app.openSheet(<BookingForm copyOf={b.id} />, 'form')}><Icon n="copy" />{t('copy')}</button>
-          {b.status === 'cancelled'
-            ? <button className="btn ghost" onClick={restore}>{t('restore')}</button>
-            : <button className="btn soft" onClick={cancel}>{armCancel ? t('confirmCancel') : t('cancelBooking')}</button>}
-        </>}
-        {app.can.deleteBookings && <button className="btn danger full" onClick={del}><Icon n="trash" />{armDel ? t('confirmDel') : t('del')}</button>}
+        {app.can.edit && <button className="btn pri full" onClick={() => app.openSheet(<BookingForm id={b.id} />, 'form')}><Icon n="edit" />{t('edit')}</button>}
+        {app.can.create && <button className="btn ghost" onClick={() => app.openSheet(<BookingForm copyOf={b.id} />, 'form-new')}><Icon n="copy" />{t('copy')}</button>}
+        {app.can.cancel && (b.status === 'cancelled'
+          ? <button className="btn ghost" onClick={restore}>{t('restore')}</button>
+          : <button className="btn soft" onClick={cancel}>{armCancel ? t('confirmCancel') : t('cancelBooking')}</button>)}
+        {app.can.delete && <button className="btn danger full" onClick={del}><Icon n="trash" />{armDel ? t('confirmDel') : t('del')}</button>}
       </div>
     </>
   );

@@ -92,7 +92,7 @@ export function Calendar() {
     </>
   );
   const dim = new Date(y, m + 1, 0).getDate();
-  const newB = () => app.openSheet(<BookingForm />, 'form');
+  const newB = () => app.openSheet(<BookingForm />, 'form-new');
 
   // ---- месяц ----
   const monthGrid = () => {
@@ -153,7 +153,7 @@ export function Calendar() {
               <div className="dcol" key={ds} data-wd={ds} onClick={(e) => {
                 if (e.target !== e.currentTarget) return;
                 const mm = H0 + Math.floor((e.nativeEvent.offsetY / HH) * 2) * 30;
-                app.openSheet(<BookingForm date={ds} startT={pad(Math.floor(mm / 60) % 24) + ':' + pad(mm % 60)} />, 'form');
+                app.openSheet(<BookingForm date={ds} startT={pad(Math.floor(mm / 60) % 24) + ':' + pad(mm % 60)} />, 'form-new');
               }}>
                 {pos.map(({ b, a, z, c, L }) => {
                   const v = V(b.venue);

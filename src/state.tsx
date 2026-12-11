@@ -10,7 +10,7 @@ import { nextAt, NOTIFY_DEFAULT, type NotifySettings } from './lib/notify';
 import { checkNow, enableNotifications, notifySupported, registerBackground, unregisterBackground } from './lib/notifier';
 import { getAuth, type Auth } from './lib/api';
 import { accessLost, completeLogin, deleteCloud as deleteCloud_, dropCompany, loginOnStart, logout as logout_, switchCompany, syncEvents, syncKeys, syncNow, syncState, type SyncState } from './lib/sync';
-import { can as canOf, isRole, type Role } from './lib/roles';
+import { bookingNeeds, can as canOf, isPerm, isRole, PERMS, type Perm, type Role } from './lib/roles';
 import { clearInvite, inviteOnStart, listCompanies, type Company } from './lib/teams';
 import { disablePush, enablePush, getDevice, pushSupported, uploadSchedule } from './lib/pushsub';
 
@@ -80,11 +80,12 @@ function useApp_() {
 
   // ---- нижняя панель (sheet) ----
   const [sheet, setSheet] = useState<{ node: ReactNode; key: string; open: boolean }>({ node: null, key: '', open: false });
-  const canRef = useRef(canOf('owner'));
+  const canRef = useRef(canOf('owner', PERMS));
   const toastRef = useRef<(m: string) => void>(() => {});
   const openSheet = useCallback((node: ReactNode, key = '') => {
     // формы редактирования открываются только при наличии прав
-    if ((key === 'form' && !canRef.current.editBookings) || (key === 'venue' && !canRef.current.editVenues)) return toastRef.current('noRights');
+    const c = canRef.current;
+    if ((key === 'form-new' && !c.create) || (key === 'form' && !c.edit) || (key === 'venue' && !c.venues)) return toastRef.current('noRights');
     setSheet({ node, key, open: true });
   }, []);
   const closeSheet = useCallback(() => setSheet((s) => ({ ...s, open: false })), []);
@@ -148,7 +149,9 @@ function useApp_() {
   const company = (ACTIVE ? companies.find((c) => c.id === ACTIVE) : personal) || null;
   // в своей компании (и без входа) — владелец; в чужой — роль с сервера (последняя известная)
   const role: Role = !ACTIVE ? 'owner' : isRole(sync.role) ? sync.role : company?.role || 'viewer';
-  const can = useMemo(() => canOf(role), [role]);
+  const permsKey = (!ACTIVE ? PERMS : sync.perms ?? company?.perms ?? []).filter(isPerm).join(',');
+  const perms = useMemo(() => (permsKey ? permsKey.split(',') as Perm[] : []), [permsKey]);
+  const can = useMemo(() => canOf(role, perms), [role, perms]);
   canRef.current = can;
   const openCompany = useCallback((id: string | null) => switchCompany(id, personal?.id), [personal]);
   // приглашение по ссылке ждёт, пока его примут на странице «Команда»
@@ -255,14 +258,17 @@ function useApp_() {
   const actions = useMemo(() => {
     const no = (): Promise<never> => { toastRef.current('noRights'); return Promise.reject(new Error('noRights')); };
     return {
-      saveBooking: (b: Booking) => (can.editBookings ? store.putBooking(b) : no()),
-      removeBooking: (id: string) => (can.deleteBookings ? store.deleteBooking(id) : no()),
-      saveVenue: (v: Venue) => (can.editVenues ? store.putVenue(v) : no()),
-      removeVenue: (id: string) => (can.editVenues ? store.deleteVenue(id) : no()),
-      replace: (d: Data) => (can.manageData ? store.replaceAll(d) : no()),
-      loadDemo: () => (can.manageData ? store.replaceAll(demoData(new Date())) : no()),
-      removeDemo: () => (can.manageData ? store.removeDemo() : no()),
-      clearAll: () => (can.manageData ? store.replaceAll({ venues: [], bookings: [] }) : no()),
+      saveBooking: async (b: Booking) => {
+        const old = (await store.db.bookings.get(b.id)) || null;
+        return bookingNeeds(old as Record<string, unknown> | null, b as unknown as Record<string, unknown>).every((p) => can[p]) ? store.putBooking(b) : no();
+      },
+      removeBooking: (id: string) => (can.delete ? store.deleteBooking(id) : no()),
+      saveVenue: (v: Venue) => (can.venues ? store.putVenue(v) : no()),
+      removeVenue: (id: string) => (can.venues ? store.deleteVenue(id) : no()),
+      replace: (d: Data) => (can.data ? store.replaceAll(d) : no()),
+      loadDemo: () => (can.data ? store.replaceAll(demoData(new Date())) : no()),
+      removeDemo: () => (can.data ? store.removeDemo() : no()),
+      clearAll: () => (can.data ? store.replaceAll({ venues: [], bookings: [] }) : no()),
     };
   }, [can]);
 
@@ -288,7 +294,7 @@ function useApp_() {
     sheet, openSheet, closeSheet, toastS, toast, setToast,
     dismissed, dismiss, needBk, bkRem, lastBackup, markBackup, notify, setNotify, pushOn,
     auth, setAuth, sync, syncAuto, setSyncAuto, loginBusy, setLoginBusy, completeLogin, logout, deleteCloud, syncNow,
-    companies, refreshCompanies, company, activeCompany: ACTIVE, personal, role, can, openCompany, invite, dropInvite,
+    companies, refreshCompanies, company, activeCompany: ACTIVE, personal, role, perms, can, openCompany, invite, dropInvite,
     tourOn, setTourOn, flashRef, ...actions,
   };
 }

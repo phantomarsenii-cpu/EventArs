@@ -20,7 +20,7 @@ export const syncKeys = K;
 /** Сервер сообщил, что доступа к компании больше нет (удалили из команды). */
 export const accessLost = new EventTarget();
 
-export type SyncState = { status: 'idle' | 'syncing' | 'ok' | 'offline' | 'expired' | 'denied'; at: number; role?: string };
+export type SyncState = { status: 'idle' | 'syncing' | 'ok' | 'offline' | 'expired' | 'denied'; at: number; role?: string; perms?: string[] };
 export const syncEvents = new EventTarget();
 let state: SyncState = { status: 'idle', at: 0 };
 const setState = (s: SyncState) => { state = s; syncEvents.dispatchEvent(new Event('state')); };
@@ -49,7 +49,7 @@ async function round() {
   setState({ status: 'syncing', at: state.at });
   try {
     let cursor = await getMeta<number>(K.cursor, 0);
-    let role: string | undefined;
+    let role: string | undefined, perms: string[] | undefined;
     for (let guard = 0; guard < 100; guard++) {
       const out = await db.outbox.limit(BATCH).toArray();
       const changes: Change[] = [];
@@ -62,8 +62,8 @@ async function round() {
         changes.push(c);
       }
       const sent = out.slice(0, changes.length);
-      const r = await api<{ cursor: number; more: boolean; changes: Change[]; restore?: Change[]; role?: string }>('/sync', { body: { company: company || undefined, since: cursor, changes }, auth });
-      role = r.role;
+      const r = await api<{ cursor: number; more: boolean; changes: Change[]; restore?: Change[]; role?: string; perms?: string[] }>('/sync', { body: { company: company || undefined, since: cursor, changes }, auth });
+      role = r.role; perms = r.perms;
       // убираем из очереди только то, что не менялось, пока шёл запрос
       await db.transaction('rw', db.outbox, async () => {
         for (const o of sent) { const cur = await db.outbox.get(o.key); if (cur && cur.at === o.at) await db.outbox.delete(o.key); }
@@ -77,7 +77,7 @@ async function round() {
     }
     const at = Date.now();
     await setMeta(K.at, at);
-    setState({ status: 'ok', at, role });
+    setState({ status: 'ok', at, role, perms });
   } catch (e) {
     if (e instanceof ApiError && e.status === 403) {
       setState({ status: 'denied', at: state.at });
