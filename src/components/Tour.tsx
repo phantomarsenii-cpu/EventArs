@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../state';
 import { LANGS, browserLang, useI18n, type Key } from '../i18n';
 import { prefs } from '../lib/prefs';
@@ -6,10 +6,13 @@ import { isDemo } from '../lib/demo';
 import { EZ, motion } from '../lib/motion';
 import { VenueForm } from '../sheets/VenueForm';
 import { cloudOn } from '../lib/api';
+import { installed } from '../lib/install';
+import { InstallHelp } from './InstallHelp';
 
-type Step = { k: string; sel?: string[]; cal?: boolean };
-const STEPS: Step[] = [
+type Step = { k: string; sel?: string[]; cal?: boolean; when?: () => boolean };
+const ALL_STEPS: Step[] = [
   { k: 'welcome' },
+  { k: 'install', when: () => !installed() }, // сразу: на iPhone у приложения на главном экране своё хранилище
   { k: 'venues', sel: ['#v-cal .vcards'], cal: true },
   { k: 'cal', sel: ['#v-cal .calbox'], cal: true },
   { k: 'day', sel: ['#v-cal .dayp', '#v-cal .calbox'], cal: true },
@@ -17,7 +20,9 @@ const STEPS: Step[] = [
   { k: 'lang', sel: ['#lngB'] },
   { k: 'bell', sel: ['#bell'] },
   { k: 'nav', sel: ['#tabs', '#snav'] },
-  { k: 'backup', sel: ['#tabs [data-act=more]', '.side .user'] },
+  { k: 'account', sel: ['#tabs [data-act=more]', '#snav [data-v=account]'], when: cloudOn },
+  { k: 'team', sel: ['#tabs [data-act=more]', '#snav [data-v=team]'], when: cloudOn },
+  { k: 'backup', sel: ['#tabs [data-act=more]', '.side .user'], when: () => !cloudOn() },
   { k: 'final' },
 ];
 const shown = (el: Element | null): el is HTMLElement => {
@@ -50,6 +55,8 @@ export function Tour() {
   const target = useRef<HTMLElement | null>(null);
   const prev = useRef(0);
   const focusBack = useRef<Element | null>(null);
+  // шаги выбираются при запуске: установка — если ещё не установлено, облако — если оно подключено
+  const STEPS = useMemo(() => ALL_STEPS.filter((s) => !s.when || s.when()), [mounted]); // eslint-disable-line react-hooks/exhaustive-deps
   const empty = !app.data.venues.length && !app.data.bookings.length;
   const last = i === STEPS.length - 1;
 
@@ -194,6 +201,7 @@ export function Tour() {
               </div>
             </>
           )}
+          {s.k === 'install' && <InstallHelp compact />}
           {last && empty && (
             <>
               <span className="tr-small">{t('tr_how')}</span>

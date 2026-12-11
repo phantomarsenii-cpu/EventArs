@@ -63,7 +63,7 @@ export function App() {
         <aside className="side">
           <div className="brand"><img src="logo.png" alt="" /><b>EventArs</b><small>{t('tagline')}</small></div>
           <nav id="snav">
-            {VIEWS_D.map(([k, i, l]) => <button key={k} aria-current={view === k ? 'page' : undefined} onClick={() => app.go(k)}><Icon n={i} /><span>{t(l)}</span></button>)}
+            {VIEWS_D.map(([k, i, l]) => <button key={k} data-v={k} aria-current={view === k ? 'page' : undefined} onClick={() => app.go(k)}><Icon n={i} /><span>{t(l)}</span></button>)}
           </nav>
           <svg className="beams" viewBox="0 0 236 220" preserveAspectRatio="none" aria-hidden="true">
             <defs>

@@ -1,6 +1,7 @@
 import { useRef, useState, type CSSProperties } from 'react';
 import { useApp } from '../state';
 import { LNAME, browserLang, useI18n } from '../i18n';
+import { InstallHelp } from '../components/InstallHelp';
 import { Icon } from '../components/Icon';
 import { Hall } from '../components/Hall';
 import { EvCard } from '../components/EvCard';
@@ -174,7 +175,9 @@ export function Settings() {
         </label>}
       </div>
       <p className="empty">{t('backupHow')} {t('importHint')}</p>
+      <h3 className="sec" id="inst">{t('in_title')}</h3>
       <p className="empty">{t('installHint')}</p>
+      <InstallHelp />
       <NotifySection />
       <h3 className="sec">{t('tourTitle')}</h3>
       <p className="empty">{t('tourInfo')}</p>

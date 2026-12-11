@@ -386,3 +386,8 @@ main{overflow-x:hidden}
 .fld input::-webkit-datetime-edit{padding:0}
 .qr svg{width:100%;height:auto;display:block}
 .seg input:disabled+span{opacity:.35;cursor:not-allowed}
+.inst-ol{margin:8px 0 0;padding-left:22px;line-height:1.45;color:var(--ink)}
+.inst-ol li{margin-bottom:6px}
+.inst-ol.sm{font-size:14px;color:var(--mute)}
+.inst-ol.sm li{margin-bottom:4px}
+.tr-card{max-height:calc(100dvh - 24px - var(--sat,0px) - var(--sab,0px));overflow:auto}

@@ -5,6 +5,7 @@ import '@fontsource/manrope/600.css';
 import '@fontsource/manrope/700.css';
 import '@fontsource/manrope/800.css';
 import './styles/index.css';
+import './lib/install'; // ловим предложение установки до запуска приложения
 import { AppProvider } from './state';
 import { App } from './App';
 

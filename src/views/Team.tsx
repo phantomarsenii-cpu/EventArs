@@ -5,7 +5,7 @@ import { useI18n } from '../i18n';
 import { Icon } from '../components/Icon';
 import { GoogleButton } from '../components/GoogleButton';
 import { ApiError } from '../lib/api';
-import { canManage, grantablePerms, PERMS, PRESET, STAFF, type Perm, type Role } from '../lib/roles';
+import { canManage, grantablePerms, PERMS, STAFF, type Perm, type Role } from '../lib/roles';
 import { dropCompany, switchCompany } from '../lib/sync';
 import {
   acceptInvite, createCompany, createInvite, listInvites, listMembers, previewInvite, removeMember, renameCompany, revokeInvite, setAccess,
@@ -28,7 +28,7 @@ function AccessEditor({ role, perms, allowed, onChange }: { role: Staff; perms: 
   return (
     <div className="acc-ed">
       <label className="fld"><span>{t('tm_roleLabel')}</span>
-        <select className="tm-role" value={role} onChange={(e) => { const r = e.target.value as Staff; onChange(r, PRESET[r].filter((p) => allowed.includes(p))); }}>
+        <select className="tm-role" value={role} onChange={(e) => onChange(e.target.value as Staff, perms)}>
           {STAFF.map((r) => <option key={r} value={r}>{roleName(t, r)}</option>)}
         </select>
       </label>
@@ -203,13 +203,13 @@ function InviteBlock({ cid, onDone }: { cid: string; onDone: () => void }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [role, setRoleS] = useState<Staff>('manager');
-  const [perms, setPerms] = useState<Perm[]>(() => PRESET.manager.filter((p) => allowed.includes(p)));
+  const [perms, setPerms] = useState<Perm[]>([]); // по умолчанию ничего: владелец отмечает сам
   const make = async () => {
     setBusy(true);
     try {
       const inv = await createInvite(cid, role, perms);
       app.openSheet(<InviteSheet inv={inv} />, 'invite');
-      setOpen(false);
+      setOpen(false); setPerms([]); setRoleS('manager');
       onDone();
     } catch { app.toast(t('tm_err')); }
     setBusy(false);
