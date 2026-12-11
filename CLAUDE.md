@@ -76,6 +76,7 @@
 ## Контакты
 - Ссылки разработчика — только в `src/lib/contacts.ts` (почта студии apstudiomobile@gmail.com, Instagram, сайт apstudiomobile.pl, «Все проекты» = apstudiomobile.pl/#projects). Пустая ссылка (например `FACEBOOK = ''`) — пункт скрыт.
 - Facebook: https://www.facebook.com/share/155GZUDuysJ/.
+- Политика конфиденциальности (`public/privacy.html`, есть в кэше приложения — открывается и без интернета): меню «Ещё» `#more-privacy`, «Контакты»/Настройки `#ct-privacy`, низ «Аккаунта». Ссылка с якорем языка (`privacyHref`: `#ru`/`#pl`).
 - Показываются в Настройках (`#ct`) и в меню «Ещё» (`#more-ct` → лист «Контакты»). Это обычные ссылки: ничего не отправляют сами.
 - Карточка EventArs на сайте студии лежит в репозитории AP-STUDIO (`index.html`, иконка `eventars/icon.png`).
 

@@ -54,6 +54,7 @@ export const pl: Partial<Record<Key, string>> = {
  "ct_mail": "Napisz e-mail",
  "ct_all": "Wszystkie projekty twórcy",
  "ct_allS": "Inne aplikacje AP Studio",
+ "ct_privacyS": "Jakie dane są przechowywane i gdzie — zawsze pod ręką",
  "ct_site": "Strona studia",
  "nav_more": "Więcej",
  "calTitle": "Kalendarz rezerwacji",

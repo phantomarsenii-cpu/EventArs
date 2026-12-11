@@ -11,6 +11,7 @@ import { BookingForm } from './BookingForm';
 import { installNow } from '../components/InstallHelp';
 import { installed } from '../lib/install';
 import { ContactsSheet } from '../components/Contacts';
+import { privacyHref } from '../lib/contacts';
 
 /** Все брони дня (на компьютере открывается по клику на дату). */
 export function DaySheet({ ds }: { ds: string }) {
@@ -61,7 +62,7 @@ export function MonthPicker() {
 /** Меню «Ещё» на телефоне. */
 export function MoreSheet() {
   const app = useApp();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const it = (i: Parameters<typeof Icon>[0]['n'], l: Parameters<typeof t>[0], f: () => void) => (
     <button className="li" onClick={f}><span className="av"><Icon n={i} /></span><span><b>{t(l)}</b></span><Icon n="r" /></button>
   );
@@ -87,6 +88,7 @@ export function MoreSheet() {
       {it('backup', 'backupTitle', () => { app.closeSheet(); goBackup(app); })}
       {it('settings', 'nav_settings', () => { app.closeSheet(); app.go('settings'); })}
       {it('tour', 'tourAgain', () => { app.closeSheet(); setTimeout(() => app.setTourOn(true), 300); })}
+      <a className="li" id="more-privacy" href={privacyHref(lang)} target="_blank" rel="noopener" style={{ color: 'inherit', textDecoration: 'none' }}><span className="av"><Icon n="shield" /></span><span><b>{t('acc_privacy')}</b></span><Icon n="ext" /></a>
       <button className="li" id="more-ct" onClick={() => { app.closeSheet(); setTimeout(() => app.openSheet(<ContactsSheet />, 'contacts'), 300); }}><span className="av"><Icon n="mail" /></span><span><b>{t('ct_title')}</b></span><Icon n="r" /></button>
     </>
   );

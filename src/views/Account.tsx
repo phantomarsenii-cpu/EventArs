@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useApp } from '../state';
 import { useI18n } from '../i18n';
 import { Icon } from '../components/Icon';
+import { privacyHref } from '../lib/contacts';
 import { GoogleButton } from '../components/GoogleButton';
 import { db } from '../db/db';
 import { cloudCounts, reloadFromCloud } from '../lib/sync';
@@ -15,7 +16,7 @@ export function Account() {
     <>
       <div className="hd"><h2>{t('nav_account')}</h2></div>
       {app.auth ? <SignedIn /> : <SignedOut />}
-      <p className="empty" style={{ marginTop: 18 }}><a href="privacy.html" target="_blank" rel="noopener" style={{ color: 'inherit' }}>{t('acc_privacy')}</a></p>
+      <p className="empty" style={{ marginTop: 18 }}><a href={privacyHref(app.i18n.lang)} target="_blank" rel="noopener" style={{ color: 'inherit' }}>{t('acc_privacy')}</a></p>
     </>
   );
 }
