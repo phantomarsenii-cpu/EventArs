@@ -8,6 +8,8 @@ import { Toast } from './components/Toast';
 import { Tour } from './components/Tour';
 import { Calendar } from './views/Calendar';
 import { Clients, Settings, Stats, Venues } from './views/Pages';
+import { Account } from './views/Account';
+import { cloudOn } from './lib/api';
 import { BookingForm } from './sheets/BookingForm';
 import { BellSheet } from './sheets/BellSheet';
 import { MoreSheet } from './sheets/Small';
@@ -17,7 +19,7 @@ import { prefs } from './lib/prefs';
 import { enter, motion } from './lib/motion';
 
 const VIEWS_D: [View, IconName, Parameters<ReturnType<typeof useI18n>['t']>[0]][] = [
-  ['cal', 'cal', 'nav_cal'], ['venues', 'venues', 'nav_venues'], ['clients', 'clients', 'nav_clients'], ['stats', 'stats', 'nav_stats'], ['settings', 'settings', 'nav_settings'],
+  ['cal', 'cal', 'nav_cal'], ['venues', 'venues', 'nav_venues'], ['clients', 'clients', 'nav_clients'], ['stats', 'stats', 'nav_stats'], ['settings', 'settings', 'nav_settings'], ...(cloudOn() ? [['account', 'account', 'nav_account'] as [View, IconName, 'nav_account']] : []),
 ];
 
 export function App() {
@@ -45,7 +47,7 @@ export function App() {
   const yn = data.bookings.filter((b) => b.status !== 'cancelled' && b.date === ymd(addD(app.now, -1))).length, df = tn - yn;
   const bkText = t('lastBackup', { d: app.lastBackup ? fmtDay(new Date(app.lastBackup)) : t('never') });
 
-  const page = { cal: <Calendar />, stats: <Stats />, venues: <Venues />, clients: <Clients />, settings: <Settings /> }[view];
+  const page = { cal: <Calendar />, stats: <Stats />, venues: <Venues />, clients: <Clients />, settings: <Settings />, account: <Account /> }[view];
 
   return (
     <>
@@ -69,9 +71,21 @@ export function App() {
             <path d="M60 0h6l50 220H20z" fill="url(#bm)" /><path d="M170 0h6l40 220h-90z" fill="url(#bm2)" /><path d="M118 0h4l30 220H90z" fill="url(#bm)" opacity=".6" />
           </svg>
           <div className="tcard" id="tcard"><Icon n="trend" /><span className="mute">{t('today')}</span><b>{plural(tn, 'booking')}</b><small>{t('vsYesterday', { s: (df >= 0 ? '+' : '−') + Math.abs(df) })}</small></div>
-          <button className="user" style={{ width: '100%', textAlign: 'left' }} onClick={() => app.go('settings')}>
-            <span className="av" id="uav"><Icon n="backup" /></span><div><b>{t('deviceData')}</b><small id="ubk">{bkText}</small></div>
-          </button>
+          {app.auth ? (
+            <button className="user" style={{ width: '100%', textAlign: 'left' }} onClick={() => app.go('account')}>
+              <span className="av" id="uav" style={{ background: 'var(--grad)', color: '#fff', fontWeight: 800 }}>{(app.auth.name || app.auth.email).trim().charAt(0).toUpperCase()}</span>
+              <div style={{ minWidth: 0 }}><b style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{app.auth.name || app.auth.email}</b>
+                <small id="ubk" style={{ color: app.sync.status === 'offline' ? 'var(--warn)' : undefined }}>{app.sync.status === 'offline' ? t('acc_offline').split(' — ')[0] : app.sync.status === 'syncing' ? t('acc_syncing') : t('acc_synced', { t: app.sync.at ? new Date(app.sync.at).toLocaleTimeString(app.i18n.loc, { hour: '2-digit', minute: '2-digit' }) : '' }).replace(/ · $/, '')}</small></div>
+            </button>
+          ) : cloudOn() ? (
+            <button className="user" style={{ width: '100%', textAlign: 'left' }} onClick={() => app.go('account')}>
+              <span className="av" id="uav"><Icon n="account" /></span><div><b>{t('acc_signin')}</b><small id="ubk">{t('acc_onlyHere')}</small></div>
+            </button>
+          ) : (
+            <button className="user" style={{ width: '100%', textAlign: 'left' }} onClick={() => app.go('settings')}>
+              <span className="av" id="uav"><Icon n="backup" /></span><div><b>{t('deviceData')}</b><small id="ubk">{bkText}</small></div>
+            </button>
+          )}
         </aside>
         <div className="col">
           <header className="top">
@@ -93,7 +107,7 @@ export function App() {
             <button aria-current={view === 'clients' ? 'page' : undefined} onClick={() => app.go('clients')}><Icon n="clients" /><span>{t('nav_clients')}</span></button>
             <button className="tadd" aria-label={t('newBooking')} onClick={newB}><span className="pl"><Icon n="plus" /></span><span>{t('add')}</span></button>
             <button aria-current={view === 'venues' ? 'page' : undefined} onClick={() => app.go('venues')}><Icon n="venues" /><span>{t('nav_venues')}</span></button>
-            <button data-act="more" aria-current={view === 'settings' ? 'page' : undefined} onClick={more}><Icon n="more" /><span>{t('nav_more')}</span></button>
+            <button data-act="more" aria-current={view === 'settings' || view === 'account' ? 'page' : undefined} onClick={more}><Icon n="more" /><span>{t('nav_more')}</span></button>
           </nav>
         </div>
       </div>

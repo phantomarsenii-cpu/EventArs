@@ -267,7 +267,9 @@ async function cleanup(env: Env, now = Date.now()) {
 async function me(req: Request, env: Env) {
   const uid = await userOf(req, env, true);
   const u = await env.DB.prepare('SELECT email, name FROM users WHERE id=?').bind(uid).first();
-  return json({ user: u });
+  const c = await env.DB.prepare('SELECT kind, count(*) AS n FROM records WHERE user_id=? AND deleted=0 GROUP BY kind').bind(uid).all<{ kind: string; n: number }>();
+  const counts = Object.fromEntries(c.results.map((r) => [r.kind, r.n]));
+  return json({ user: u, cloud: { venues: counts.venue || 0, bookings: counts.booking || 0 } });
 }
 async function logout(req: Request, env: Env) {
   const m = /^Bearer (.+)$/.exec(req.headers.get('Authorization') || '');

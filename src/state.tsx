@@ -12,8 +12,8 @@ import { getAuth, type Auth } from './lib/api';
 import { completeLogin, deleteCloud, loginOnStart, logout, syncEvents, syncNow, syncState, type SyncState } from './lib/sync';
 import { disablePush, enablePush, getDevice, pushSupported, uploadSchedule } from './lib/pushsub';
 
-export type View = 'cal' | 'stats' | 'venues' | 'clients' | 'settings';
-export const HASH: Record<View, string> = { cal: 'calendar', stats: 'stats', venues: 'venues', clients: 'clients', settings: 'settings' };
+export type View = 'cal' | 'stats' | 'venues' | 'clients' | 'settings' | 'account';
+export const HASH: Record<View, string> = { cal: 'calendar', stats: 'stats', venues: 'venues', clients: 'clients', settings: 'settings', account: 'account' };
 const fromHash = (): View => (Object.keys(HASH) as View[]).find((k) => HASH[k] === location.hash.slice(1)) || 'cal';
 
 export interface ToastState { msg: string; undo?: () => void; n: number }
@@ -87,7 +87,13 @@ function useApp_() {
   const [auth, setAuth] = useState<Auth | null>(null);
   const [sync, setSync] = useState<SyncState>(syncState());
   const [loginBusy, setLoginBusy] = useState(!!loginOnStart.code);
-  useEffect(() => { getAuth().then(setAuth); }, []);
+  const [syncAuto, setSyncAutoS] = useState(true);
+  useEffect(() => {
+    getAuth().then(setAuth);
+    store.getMeta('syncAuto', true).then(setSyncAutoS);
+    store.getMeta('syncAt', 0).then((at) => { if (at) setSync((s) => (s.at ? s : { status: 'ok', at })); });
+  }, []);
+  const setSyncAuto = useCallback((on: boolean) => { store.setMeta('syncAuto', on); setSyncAutoS(on); }, []);
   useEffect(() => {
     const f = () => {
       const st = syncState();
@@ -99,7 +105,7 @@ function useApp_() {
   }, []);
   // Синхронизация: при изменениях на устройстве, раз в 30 секунд, при возвращении в приложение и появлении сети.
   useEffect(() => {
-    if (!auth) return;
+    if (!auth || !syncAuto) return;
     let tm = 0;
     const soon = () => { clearTimeout(tm); tm = window.setTimeout(() => syncNow(), 800); };
     syncNow();
@@ -114,7 +120,7 @@ function useApp_() {
       document.removeEventListener('visibilitychange', vis);
       removeEventListener('online', vis);
     };
-  }, [auth]);
+  }, [auth, syncAuto]);
 
   // ---- напоминания и бэкап ----
   const [dismissed, setDismissed] = useState<Set<string>>(() => new Set(prefs.json<string[]>('dismissed', [])));
@@ -210,9 +216,9 @@ function useApp_() {
   useEffect(() => {
     if (!ready || loginDone.current) return;
     loginDone.current = true;
-    if (loginOnStart.error) { go('settings'); toast(i18n.t('acc_err')); }
+    if (loginOnStart.error) { go('account'); toast(i18n.t('acc_err')); }
     if (!loginOnStart.code) return;
-    go('settings');
+    go('account');
     completeLogin(loginOnStart.code)
       .then((a) => { setAuth(a); toast(i18n.t('acc_in')); })
       .catch(() => toast(i18n.t('acc_err')))
@@ -224,7 +230,7 @@ function useApp_() {
     view, go, cur, setCur, dir, wk, setWk, mode, setMode, selD, setSelD, sel, setSel, toggleSel,
     sheet, openSheet, closeSheet, toastS, toast, setToast,
     dismissed, dismiss, needBk, bkRem, lastBackup, markBackup, notify, setNotify, pushOn,
-    auth, setAuth, sync, loginBusy, setLoginBusy, completeLogin, logout, deleteCloud, syncNow,
+    auth, setAuth, sync, syncAuto, setSyncAuto, loginBusy, setLoginBusy, completeLogin, logout, deleteCloud, syncNow,
     tourOn, setTourOn, flashRef, ...actions,
   };
 }

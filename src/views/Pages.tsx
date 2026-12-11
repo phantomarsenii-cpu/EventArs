@@ -15,7 +15,6 @@ import { isIOS, notifySupported, showNow, standalone } from '../lib/notifier';
 import { cloudOn } from '../lib/api';
 import { testPush } from '../lib/pushsub';
 import { isDemoId } from '../db/db';
-import { GoogleButton } from '../components/GoogleButton';
 
 /** Статистика месяца: суммы, загрузка помещений. */
 export function Stats() {
@@ -162,7 +161,6 @@ export function Settings() {
   return (
     <>
       <div className="hd"><h2>{t('nav_settings')}</h2></div>
-      {cloudOn() && <AccountSection />}
       <h3 className="sec" id="bk">{t('backupTitle')}</h3>
       <div className="kpi" style={{ marginBottom: 10 }}>
         <small>{t('lastBackup', { d: '' }).replace(/[:\s]+$/, '')}</small>
@@ -245,41 +243,3 @@ function NotifySection() {
   );
 }
 
-function AccountSection() {
-  const app = useApp();
-  const { t } = useI18n();
-  const [armDel, setArmDel] = useState(false);
-  const { auth, sync } = app;
-  const time = (ms: number) => new Date(ms).toLocaleTimeString(app.i18n.loc, { hour: '2-digit', minute: '2-digit' });
-  return (
-    <>
-      <h3 className="sec" id="acc"><Icon n="backup" /> {t('acc_title')}</h3>
-      {!auth ? (
-        <>
-          <p className="empty">{t('acc_info')} {t('acc_local')}</p>
-          {app.loginBusy ? <p className="empty" id="acc-busy">{t('acc_logging')}</p> : <GoogleButton />}
-        </>
-      ) : (
-        <>
-          <div className="kpi" style={{ marginBottom: 10 }} id="acc-card">
-            <small>{t('acc_as', { e: '' }).replace(/[:\s]+$/, '')}</small>
-            <b style={{ fontSize: 18, overflowWrap: 'anywhere' }}>{auth.email}</b>
-            <small id="acc-status" style={{ marginTop: 6, color: sync.status === 'offline' ? 'var(--warn)' : sync.status === 'ok' ? 'var(--ok)' : undefined }}>
-              {sync.status === 'offline' ? t('acc_offline') : sync.status === 'ok' ? t('acc_synced', { t: time(sync.at) }) : t('acc_syncing')}
-            </small>
-          </div>
-          <div className="acts" style={{ marginBottom: 10, gridTemplateColumns: '1fr' }}>
-            <button className="btn ghost" onClick={() => app.syncNow()}><Icon n="restoreI" />{t('acc_syncNow')}</button>
-            <button className="btn ghost" onClick={() => app.logout().then(() => app.setAuth(null))}>{t('acc_out')}</button>
-          </div>
-          <p className="empty">{t('acc_outInfo')}</p>
-          <button className="btn danger" style={{ marginBottom: 8 }} onClick={() => {
-            if (!armDel) return setArmDel(true);
-            app.deleteCloud().then(() => { app.setAuth(null); setArmDel(false); app.toast(t('acc_deleted')); }).catch(() => app.toast(t('acc_offline')));
-          }}><Icon n="trash" />{armDel ? t('acc_delAsk') : t('acc_del')}</button>
-        </>
-      )}
-      <p className="empty"><a href="privacy.html" target="_blank" rel="noopener" style={{ color: 'inherit' }}>{t('acc_privacy')}</a></p>
-    </>
-  );
-}

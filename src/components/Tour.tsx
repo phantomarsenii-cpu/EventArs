@@ -138,8 +138,7 @@ export function Tour() {
       return;
     }
     if (atEnd && empty && choice === 'login') {
-      app.go('settings');
-      setTimeout(() => document.getElementById('acc')?.scrollIntoView({ block: 'start', behavior: motion() ? 'smooth' : 'auto' }), 300);
+      app.go('account');
       return;
     }
     if (atEnd && empty && choice === 'demo') { app.loadDemo().then(() => app.toast(t('resetDone'))); return; }

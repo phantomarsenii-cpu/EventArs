@@ -128,7 +128,7 @@ export function takeLoginFromUrl(): { code?: string; error?: boolean } {
   if (typeof location === 'undefined') return {};
   const m = /^#login=([\w-]+)$/.exec(location.hash);
   const e = location.hash === '#loginError=1';
-  if (m || e) history.replaceState(null, '', location.pathname + location.search + '#settings');
+  if (m || e) history.replaceState(null, '', location.pathname + location.search + '#account');
   return m ? { code: m[1] } : e ? { error: true } : {};
 }
 
@@ -159,4 +159,17 @@ export async function deleteCloud() {
   await delMeta('auth');
   await db.outbox.clear();
   setState({ status: 'idle', at: 0 });
+}
+
+/** Забрать из облака всё заново (свежие правки на устройстве не затираются). */
+export async function reloadFromCloud() {
+  await setMeta('syncCursor', 0);
+  await syncNow();
+}
+
+/** Сколько помещений и броней лежит в облаке. */
+export async function cloudCounts(): Promise<{ venues: number; bookings: number } | null> {
+  const auth = await getAuth();
+  if (!auth) return null;
+  try { return (await api<{ cloud: { venues: number; bookings: number } }>('/me', { auth })).cloud; } catch { return null; }
 }

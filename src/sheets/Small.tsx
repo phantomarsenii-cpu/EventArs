@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useApp } from '../state';
+import { cloudOn } from '../lib/api';
 import { useI18n } from '../i18n';
 import { Icon } from '../components/Icon';
 import { EvCard } from '../components/EvCard';
@@ -64,6 +65,13 @@ export function MoreSheet() {
   return (
     <>
       <h2>{t('nav_more')}</h2>
+      {cloudOn() && (
+        <button className="li" id="more-acc" onClick={() => { app.closeSheet(); app.go('account'); }}>
+          <span className="av">{app.auth ? (app.auth.name || app.auth.email).trim().charAt(0).toUpperCase() : <Icon n="account" />}</span>
+          <span style={{ minWidth: 0 }}><b>{t('nav_account')}</b><small style={{ display: 'block', color: 'var(--mute)', fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{app.auth ? app.auth.email : t('acc_onlyHere')}</small></span>
+          <Icon n="r" />
+        </button>
+      )}
       {it('stats', 'nav_stats', () => { app.closeSheet(); app.go('stats'); })}
       {it('backup', 'backupTitle', () => { app.closeSheet(); goBackup(app); })}
       {it('settings', 'nav_settings', () => { app.closeSheet(); app.go('settings'); })}
