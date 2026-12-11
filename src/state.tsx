@@ -400,7 +400,7 @@ function useApp_() {
     if (!loginOnStart.code) return;
     go(invite ? 'team' : 'cal'); // после входа — сразу к календарю (вход теперь первый экран)
     completeLogin(loginOnStart.code)
-      .then((a) => { setAuth(a); toast(i18n.t('acc_in')); })
+      .then(({ undeleted, ...a }) => { setAuth(a); toast(i18n.t(undeleted ? 'acc_undeleted' : 'acc_in')); })
       .catch(() => toast(i18n.t('acc_err')))
       .finally(() => setLoginBusy(false));
   }, [ready]);

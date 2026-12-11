@@ -150,16 +150,17 @@ export function takeLoginFromUrl(): { code?: string; error?: boolean } {
   return m ? { code: m[1] } : e ? { error: true } : {};
 }
 
-export async function completeLogin(code: string): Promise<Auth> {
+/** undeleted — вход отменил запрошенное удаление аккаунта (14 дней ещё не прошли). */
+export async function completeLogin(code: string): Promise<Auth & { undeleted?: boolean }> {
   const nonce = prefs.get('loginNonce') || '';
-  const r = await api<{ token: string; user: { id: string; email: string; name: string } }>('/auth/exchange', { body: { code, nonce } });
+  const r = await api<{ token: string; user: { id: string; email: string; name: string }; undeleted?: boolean }>('/auth/exchange', { body: { code, nonce } });
   prefs.del('loginNonce');
   const auth: Auth = { token: r.token, email: r.user.email, name: r.user.name, id: r.user.id };
   await setMeta('auth', auth);
   await setMeta(K.cursor, 0); // после входа забираем из облака всё
   await queueAll();
   await syncNow();
-  return auth;
+  return r.undeleted ? { ...auth, undeleted: true } : auth;
 }
 
 export async function logout() {
@@ -169,7 +170,7 @@ export async function logout() {
   if (auth) api('/auth/logout', { method: 'POST', body: {}, auth }).catch(() => {});
 }
 
-/** Удалить облачную копию и аккаунт. Данные на устройстве остаются. */
+/** Удалить аккаунт и облачную копию (сервер удалит их через 14 дней; вход отменяет). Данные на устройстве остаются. */
 export async function deleteCloud() {
   const auth = await getAuth();
   if (!auth) return;

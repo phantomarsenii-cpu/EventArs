@@ -5,6 +5,7 @@ import { canChange, PERMS } from './roles';
 import { putTransfer, takeTransfer } from './transfer';
 import * as teams from './teams';
 import * as billing from './billing';
+import * as trash from './trash';
 
 export interface Env extends billing.BillEnv {
   DB: D1Database;
@@ -16,6 +17,10 @@ export interface Env extends billing.BillEnv {
   VAPID_PUBLIC: string;
   VAPID_PRIVATE: string;
   VAPID_SUBJECT: string;
+  /** Общее ограничение частоты (Cloudflare Rate Limiting, примерное — по дата-центру). */
+  RL_API?: RateLimit;
+  RATE_LIMIT?: string; // "off" — без ограничений (локальные тесты)
+  TEST_CLEANUP?: string; // только для тестов: уборка при каждом запуске cron, а не раз в час
 }
 
 const KINDS = new Set(['venue', 'booking']);
@@ -109,8 +114,10 @@ async function newSession(env: Env, uid: string) {
   const token = randomToken(32);
   const now = Date.now();
   await env.DB.prepare('INSERT INTO sessions (hash, user_id, created, used) VALUES (?,?,?,?)').bind(await sha256(token), uid, now, now).run();
+  // вход в течение 14 дней после «Удалить аккаунт» отменяет удаление — всё остаётся на месте
+  const undo = await env.DB.prepare('UPDATE users SET delete_at=NULL WHERE id=? AND delete_at IS NOT NULL RETURNING id').bind(uid).first();
   const u = await env.DB.prepare('SELECT email, name FROM users WHERE id=?').bind(uid).first<{ email: string; name: string }>();
-  return { token, user: { id: uid, email: u?.email || '', name: u?.name || '' } };
+  return { token, user: { id: uid, email: u?.email || '', name: u?.name || '' }, ...(undo ? { undeleted: true } : {}) };
 }
 
 /** Приложение меняет одноразовый код на долгую сессию. nonce защищает от подмены входа. */
@@ -169,17 +176,21 @@ async function sync(req: Request, env: Env) {
     rows.push({ kind: c.kind, id: c.id, data, updated: Math.round(c.updated) });
   }
   if (rows.length) {
-    const n = rows.length;
+    const n = rows.length, now = Date.now();
     // Всё одной транзакцией: номера изменений (seq) выдаются без пропусков и гонок.
     const st = [env.DB.prepare('UPDATE companies SET seq = seq + ? WHERE id=?').bind(n, company)];
     rows.forEach((r, i) =>
       st.push(
         env.DB.prepare(
-          `INSERT INTO records (company_id, kind, id, data, updated, deleted, seq)
-           VALUES (?1, ?2, ?3, ?4, ?5, ?6, (SELECT seq FROM companies WHERE id=?1) - ?7)
-           ON CONFLICT (company_id, kind, id) DO UPDATE SET data=excluded.data, updated=excluded.updated, deleted=excluded.deleted, seq=excluded.seq
+          // удаление: последняя версия записи остаётся в облаке ещё 14 дней (её можно восстановить), потом стирается (cleanup)
+          `INSERT INTO records (company_id, kind, id, data, updated, deleted, seq, deleted_at)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, (SELECT seq FROM companies WHERE id=?1) - ?7, ?8)
+           ON CONFLICT (company_id, kind, id) DO UPDATE SET
+             data = CASE WHEN excluded.deleted=1 THEN records.data ELSE excluded.data END,
+             deleted_at = CASE WHEN excluded.deleted=0 THEN NULL WHEN records.deleted=1 THEN records.deleted_at ELSE excluded.deleted_at END,
+             updated=excluded.updated, deleted=excluded.deleted, seq=excluded.seq
            WHERE excluded.updated > records.updated`,
-        ).bind(company, r.kind, r.id, r.data, r.updated, r.data == null ? 1 : 0, n - 1 - i),
+        ).bind(company, r.kind, r.id, r.data, r.updated, r.data == null ? 1 : 0, n - 1 - i, r.data == null ? now : null),
       ),
     );
     await env.DB.batch(st);
@@ -298,7 +309,12 @@ async function cleanup(env: Env, now = Date.now()) {
     env.DB.prepare('DELETE FROM sessions WHERE used<?').bind(now - 400 * 864e5),
     env.DB.prepare('DELETE FROM transfers WHERE expires<?').bind(now),
     env.DB.prepare('DELETE FROM webhook_events WHERE received<?').bind(now - 30 * 864e5),
+    // удалённое старше 14 дней стирается окончательно (метка удаления остаётся — для синхронизации устройств)
+    env.DB.prepare('UPDATE records SET data=NULL WHERE deleted=1 AND data IS NOT NULL AND deleted_at<?').bind(now - trash.KEEP_MS),
+    env.DB.prepare('DELETE FROM rate_limits WHERE win<?').bind(Math.floor(now / STRICT_WIN) - 1),
   ]);
+  const due = await env.DB.prepare('SELECT id FROM users WHERE delete_at IS NOT NULL AND delete_at<? LIMIT 20').bind(now).all<{ id: string }>();
+  for (const u of due.results) await purgeAccount(env, u.id);
 }
 
 // ---------- аккаунт ----------
@@ -317,9 +333,25 @@ async function logout(req: Request, env: Env) {
   if (m) await env.DB.prepare('DELETE FROM sessions WHERE hash=?').bind(await sha256(m[1])).run();
   return json({ ok: true });
 }
-/** Удалить аккаунт и все данные из облака (на устройствах данные остаются). */
+/**
+ * «Удалить аккаунт»: сразу — выход на всех устройствах и без уведомлений; сами данные удаляются через 14 дней
+ * (cleanup → purgeAccount). Если телефоном воспользовался посторонний, владелец просто входит снова — удаление отменяется.
+ */
 async function deleteAccount(req: Request, env: Env) {
   const uid = await userOf(req, env, true);
+  const at = Date.now() + trash.KEEP_MS;
+  await env.DB.batch([
+    env.DB.prepare('UPDATE users SET delete_at=? WHERE id=?').bind(at, uid),
+    env.DB.prepare('DELETE FROM reminders WHERE owner=?').bind(uid),
+    env.DB.prepare('UPDATE devices SET user_id=NULL WHERE user_id=?').bind(uid),
+    env.DB.prepare('DELETE FROM sessions WHERE user_id=?').bind(uid),
+    env.DB.prepare('DELETE FROM logins WHERE user_id=?').bind(uid),
+  ]);
+  return json({ ok: true, deleteAt: at });
+}
+
+/** Окончательное удаление аккаунта и его компаний из облака (на устройствах данные остаются). */
+async function purgeAccount(env: Env, uid: string) {
   // компании, где он владелец, удаляются целиком (с данными и участниками); из чужих он просто выходит
   const owned = (await env.DB.prepare('SELECT id FROM companies WHERE owner_id=?').bind(uid).all<{ id: string }>()).results.map((c) => c.id);
   const st: D1PreparedStatement[] = [];
@@ -338,7 +370,6 @@ async function deleteAccount(req: Request, env: Env) {
     env.DB.prepare('DELETE FROM users WHERE id=?').bind(uid),
   );
   await env.DB.batch(st);
-  return json({ ok: true });
 }
 
 // ---------- маршруты ----------
@@ -385,6 +416,8 @@ async function route(req: Request, env: Env): Promise<Response> {
     }
     else if (p.length === 3 && p[2] === 'checkout' && req.method === 'POST') return json(await billing.checkout(env, uid, c, (await body<{ plan?: string }>(req)).plan));
     else if (p.length === 3 && p[2] === 'portal' && req.method === 'POST') return json(await billing.portal(env, uid, c));
+    else if (p.length === 3 && p[2] === 'trash' && req.method === 'GET') return json(await trash.list(env, uid, c));
+    else if (p.length === 4 && p[2] === 'trash' && p[3] === 'restore' && req.method === 'POST') return json(await trash.restore(env, uid, c, (await body<{ keys?: unknown }>(req)).keys));
     else if (p.length === 3 && p[2] === 'billing' && req.method === 'GET') { await teams.accessIn(env, uid, c); return json(await billing.billingOf(env, c)); }
     else if (p[2] === 'members') {
       if (p.length === 3 && req.method === 'GET') return json(await teams.listMembers(env, uid, c));
@@ -411,13 +444,43 @@ async function route(req: Request, env: Env): Promise<Response> {
   return json({ error: 'not found' }, 404);
 }
 
+/** Запросы, которые подбирают перебором или которыми засоряют базу: вход, коды переноса, приглашения, новые компании. */
+const STRICT = /^(POST \/auth\/|POST \/transfer$|GET \/transfer\/|GET \/invites\/|POST \/invites\/|POST \/push\/register$|POST \/companies$|DELETE \/account$)/;
+
+/** Окно и лимит точного счётчика (D1) для чувствительных запросов: 100 за 10 минут с одного IP. */
+const STRICT_WIN = 10 * 60_000, STRICT_MAX = 100;
+
+/**
+ * Ограничение частоты по IP. Чувствительные запросы — точный счётчик в базе (сначала чтение: после превышения
+ * в базу больше не пишем). Остальные — общий лимит Cloudflare (300 в минуту, примерный, по дата-центру).
+ */
+async function limited(req: Request, env: Env, now = Date.now()): Promise<boolean> {
+  if (env.RATE_LIMIT === 'off') return false;
+  const ip = req.headers.get('CF-Connecting-IP') || 'local';
+  try {
+    if (STRICT.test(`${req.method} ${new URL(req.url).pathname}`)) {
+      const win = Math.floor(now / STRICT_WIN);
+      const r = await env.DB.prepare('SELECT win, n FROM rate_limits WHERE key=?').bind(ip).first<{ win: number; n: number }>();
+      if (r && r.win === win && r.n >= STRICT_MAX) return true;
+      await env.DB.prepare('INSERT INTO rate_limits (key, win, n) VALUES (?1, ?2, 1) ON CONFLICT (key) DO UPDATE SET n = CASE WHEN win = ?2 THEN n + 1 ELSE 1 END, win = ?2')
+        .bind(ip, win).run();
+      return false;
+    }
+    return env.RL_API ? !(await env.RL_API.limit({ key: ip })).success : false;
+  } catch { return false; } // сбой счётчика не должен ломать приложение
+}
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const h = cors(req, env);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h });
     let res: Response;
     try {
-      res = await route(req, env);
+      if (await limited(req, env)) {
+        // вход приходит переходом со страницы Google — возвращаем в приложение с ошибкой входа, а не текстом
+        if (new URL(req.url).pathname === '/auth/google') return Response.redirect(env.APP_URL + '#loginError=1', 303);
+        res = new Response(JSON.stringify({ error: 'too many requests' }), { status: 429, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Retry-After': '60' } });
+      } else res = await route(req, env);
     } catch (e) {
       if (e instanceof HttpError) res = json({ error: e.message }, e.status);
       else { console.error(e); res = json({ error: 'server error' }, 500); }
@@ -430,7 +493,7 @@ export default {
   async scheduled(_c: ScheduledController, env: Env, ctx: ExecutionContext) {
     ctx.waitUntil((async () => {
       await deliverDue(env);
-      if (new Date().getMinutes() === 0) await cleanup(env);
+      if (new Date().getMinutes() === 0 || env.TEST_CLEANUP) await cleanup(env);
     })());
   },
 } satisfies ExportedHandler<Env>;

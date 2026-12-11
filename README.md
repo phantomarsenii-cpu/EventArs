@@ -67,4 +67,4 @@ npx wrangler deploy
 Сотрудник открывает ссылку, входит через свой Google и принимает приглашение. У каждой компании свои данные; переключение — там же, в «Мои компании».
 При обновлении сервера сначала применить миграции (`npx wrangler d1 migrations apply eventars --remote`), затем `npx wrangler deploy`.
 
-Локально: `server/.dev.vars` (APP_URL, GOOGLE_CLIENT_ID, GOOGLE_JWKS_URL, VAPID_*, PUSH_TEST_REWRITE), `npm run dev`, затем `npm run test:api`.
+Локально: `server/.dev.vars` (APP_URL, GOOGLE_CLIENT_ID, GOOGLE_JWKS_URL, VAPID_*, PUSH_TEST_REWRITE, RATE_LIMIT=off — без ограничения частоты для тестов), `npm run dev`, затем `npm run test:api`.

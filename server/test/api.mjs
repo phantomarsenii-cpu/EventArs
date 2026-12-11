@@ -246,7 +246,50 @@ const SP = { Authorization: 'Bearer ' + (await (await post('/auth/exchange', { c
 await get('/companies', SP);
 let made = 0; for (let i = 0; i < 22; i++) if ((await post('/companies', { name: 'c' + i }, SP)).status === 200) made++;
 ok(made === 19, 'своих компаний не больше 20 (личная + 19), создано ещё ' + made);
-// удаление аккаунта
+// --- недавно удалённые: 14 дней в облаке, можно восстановить ---
+import { execSync } from 'node:child_process';
+const sql = (q) => execSync(`npx wrangler d1 execute eventars --local --command "${q}"`, { cwd: new URL('..', import.meta.url).pathname, stdio: 'pipe', env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } });
+const pull = async (h, co) => { const all = []; let since = 0, more = true; while (more) { const x = await (await post('/sync', { company: co, since, changes: [] }, h)).json(); all.push(...x.changes); since = x.cursor; more = x.more; } return new Map(all.map((c) => [c.kind + ':' + c.id, c])); };
+let live = await pull(A, CO);
+const before = [...live.values()].filter((c) => c.data);
+ok(before.length >= 3, 'в компании есть записи: ' + before.length);
+// «посторонний на телефоне» удаляет всё
+r = await (await post('/sync', { company: CO, since: 0, changes: before.map((c) => ({ kind: c.kind, id: c.id, updated: 20000, data: null })) }, A)).json();
+live = await pull(B, CO);
+ok([...live.values()].every((c) => !c.data), 'удаление дошло до другого устройства');
+let tr2 = await (await fetch(API + `/companies/${CO}/trash`, { headers: A })).json();
+ok(tr2.days === 14 && before.every((c) => tr2.items.some((x) => x.kind === c.kind && x.id === c.id)) && tr2.items.some((x) => x.kind === 'venue' && x.name === 'Sala'), 'в «Недавно удалённых» всё удалённое: ' + tr2.items.length);
+ok(!JSON.stringify(tr2).includes('receipt'), 'в списке нет фото и чеков — только краткие сведения');
+ok((await fetch(API + `/companies/${CO}/trash`, { headers: D })).status === 403, 'чужой не видит удалённое');
+ok((await fetch(API + `/companies/${CO}/trash`, { headers: E })).status === 403, 'участник без прав не видит удалённое');
+ok((await post(`/companies/${CO}/trash/restore`, {}, D)).status === 403, 'чужой не восстанавливает');
+const one = tr2.items.find((x) => x.kind === 'booking');
+r = await (await post(`/companies/${CO}/trash/restore`, { keys: ['booking:' + one.id] }, A)).json();
+ok(r.restored === 1, 'восстановлена одна бронь');
+r = await (await post(`/companies/${CO}/trash/restore`, {}, A)).json();
+ok(r.restored === tr2.items.length - 1, 'восстановлено всё остальное (и удалённое раньше): ' + r.restored);
+live = await pull(B, CO);
+ok(before.every((c) => JSON.stringify({ ...live.get(c.kind + ':' + c.id)?.data, updatedAt: 0 }) === JSON.stringify({ ...c.data, updatedAt: 0 })), 'на другом устройстве всё вернулось без изменений');
+ok([...live.values()].filter((c) => c.data).every((c) => c.updated > 20000), 'восстановленное новее удаления — устройства его примут');
+ok((await (await fetch(API + `/companies/${CO}/trash`, { headers: A })).json()).items.length === 0, 'корзина пуста после восстановления');
+// через 14 дней удалённое стирается окончательно
+await post('/sync', { company: CO, since: 0, changes: [{ kind: 'booking', id: one.id, updated: Date.now(), data: null }] }, A);
+sql(`UPDATE records SET deleted_at=1 WHERE company_id='${CO}' AND deleted=1`);
+await cron(); await new Promise((r) => setTimeout(r, 500));
+ok((await (await fetch(API + `/companies/${CO}/trash`, { headers: A })).json()).items.length === 0, 'старше 14 дней — в корзине нет');
+ok((await (await post(`/companies/${CO}/trash/restore`, {}, A)).json()).restored === 0, 'и восстановить нечего');
+// удаление аккаунта: сразу выход везде, данные — через 14 дней; вход отменяет
 ok((await post('/account', undefined, A, 'DELETE')).status === 200, 'account deleted');
 ok((await post('/sync', { since: 0, changes: [] }, B)).status === 401, 'sessions gone');
+const back = await (await post('/auth/exchange', { code: (await login('g1', 'NB')).split('#login=')[1], nonce: 'NB' })).json();
+const AB = { Authorization: 'Bearer ' + back.token };
+ok(back.undeleted === true && back.user.id === uidA, 'вход в течение 14 дней отменил удаление');
+ok((await get('/companies', AB)).companies.some((c) => c.id === CO) && [...(await pull(AB, CO)).values()].some((c) => c.data), 'компания и брони на месте');
+ok(!(await (await post('/auth/exchange', { code: (await login('g1', 'NC')).split('#login=')[1], nonce: 'NC' })).json()).undeleted, 'обычный вход — без отметки');
+ok((await post('/account', undefined, AB, 'DELETE')).status === 200, 'удалён снова');
+sql(`UPDATE users SET delete_at=1 WHERE id='${uidA}'`);
+await cron(); await new Promise((r) => setTimeout(r, 800));
+const fresh = await (await post('/auth/exchange', { code: (await login('g1', 'ND')).split('#login=')[1], nonce: 'ND' })).json();
+ok(fresh.user.id !== uidA && !fresh.undeleted, 'через 14 дней аккаунт удалён окончательно');
+ok((await post('/sync', { company: CO, since: 0, changes: [] }, { Authorization: 'Bearer ' + fresh.token })).status === 403, 'старая компания стёрта');
 process.exit();

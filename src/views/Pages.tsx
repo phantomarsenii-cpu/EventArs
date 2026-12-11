@@ -14,6 +14,7 @@ import { isDemo } from '../lib/demo';
 import { ymd } from '../lib/dates';
 import { VenueForm } from '../sheets/VenueForm';
 import { RestoreSheet } from '../sheets/Small';
+import { TrashSheet } from '../sheets/Trash';
 import { HOURS, type NotifySettings } from '../lib/notify';
 import { isIOS, notifySupported, showNow, standalone } from '../lib/notifier';
 import { cloudOn } from '../lib/api';
@@ -219,6 +220,13 @@ export function Settings() {
           app.clearAll().then(() => { setArmClear(false); app.setSel(new Set()); app.toast(t('cleared')); });
         }}><Icon n="trash" />{armClear ? t(app.auth ? 'clearAskCloud' : 'clearAsk') : t('clearData')}</button>
       )}
+      </>}
+      {app.auth && app.company && (app.can.create || app.can.venues) && <>
+        <h3 className="sec" id="bin"><Icon n="trash" /> {t('bin_title')}</h3>
+        <button className="li" id="set-bin" onClick={() => app.openSheet(<TrashSheet />, 'bin')}>
+          <span className="av"><Icon n="restoreI" /></span>
+          <span><b>{t('bin_title')}</b><small>{t('bin_sub')}</small></span><Icon n="r" />
+        </button>
       </>}
     </>
   );
