@@ -439,7 +439,11 @@ async function route(req: Request, env: Env): Promise<Response> {
       return json(await billing.adminPayments(env, Number(q.get('from')) || 0, Number(q.get('to')) || Date.now() + 864e5));
     }
     if (k === 'PUT /admin/settings') return json(await billing.adminSettings(env, await body(req)));
-    if (p[1] === 'companies' && p[2] && p[3] === 'extend' && req.method === 'POST') return json(await billing.adminExtend(env, p[2], await body(req)));
+    if (p[1] === 'companies' && p[2] && p[3] === 'extend' && req.method === 'POST') return json(await billing.adminExtend(env, p[2], await body(req), uid));
+    if (p[1] === 'companies' && p[2] && p[3] === 'revoke' && req.method === 'POST') return json(await billing.adminRevoke(env, p[2], await body(req), uid));
+    if (p[1] === 'companies' && p[2] && p[3] === 'history' && req.method === 'GET') return json(await billing.adminHistory(env, p[2]));
+    if (p[1] === 'actions' && p[2] && p[3] === 'undo' && req.method === 'POST') return json(await billing.adminUndo(env, p[2]));
+    if (k === 'GET /admin/stats') return json(await billing.adminStats(env));
   }
   return json({ error: 'not found' }, 404);
 }

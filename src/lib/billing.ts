@@ -50,6 +50,18 @@ export const adminOverview = async () => api<AdminOverview>('/admin/overview', {
 export const adminPayments = async (from: number, to: number) => (await api<{ payments: Payment[] }>(`/admin/payments?from=${from}&to=${to}`, { auth: await authed() })).payments;
 export const adminExtend = async (company: string, b: { months?: number; days?: number; trialDays?: number; amount?: number; currency?: string; note?: string }) =>
   api(`/admin/companies/${e(company)}/extend`, { body: b, auth: await authed() });
+export interface AccessSnap { paid_until: number | null; trial_until: number | null; plan: string | null; sub_provider: string | null; sub_status: string | null }
+export interface AdminAction { id: string; action: 'extend' | 'trial' | 'revoke'; months: number | null; days: number | null; before: AccessSnap; after: AccessSnap; amount: number | null; currency: string | null; note: string | null; created: number; undone: number | null }
+export interface AdminStats {
+  now: number;
+  totals: { users: number; companies: number; teams: number; bookings: number; paying: number; trial: number; active7: number; active30: number; deleting: number };
+  base: { users: number; companies: number };
+  users: { d: number; n: number }[]; companies: { d: number; n: number }[]; payments: { d: number; currency: string; n: number }[];
+}
+export const adminRevoke = async (company: string, b: { refund?: number; currency?: string; note?: string }) => api(`/admin/companies/${e(company)}/revoke`, { body: b, auth: await authed() });
+export const adminHistory = async (company: string) => api<{ actions: AdminAction[]; payments: { id: string; provider: string; amount: number; currency: string; plan: string | null; created: number; note: string | null }[] }>(`/admin/companies/${e(company)}/history`, { auth: await authed() });
+export const adminUndo = async (id: string) => api(`/admin/actions/${e(id)}/undo`, { body: {}, auth: await authed() });
+export const adminStats = async () => api<AdminStats>('/admin/stats', { auth: await authed() });
 export const adminSetLimit = async (amount: number, currency: string) => api('/admin/settings', { method: 'PUT', body: { quarterLimit: { amount, currency } }, auth: await authed() });
 
 /** Журнал продаж в CSV (для ewidencja sprzedaży / бухгалтера). */

@@ -143,6 +143,53 @@ ok((await get('/admin/overview', ADM)).companies.find((c) => c.id === CADM).stat
 ok((await post(`/admin/companies/${CB}/extend`, {}, ADM)).status === 400, 'пустое продление — ошибка');
 ok((await post(`/admin/companies/${CB}/extend`, { months: 1 }, A)).status === 404, 'не разработчик не продлевает');
 
+// --- история, отзыв доступа и отмена ошибочных действий ---
+const C3 = (await session('own3'));
+const CC = (await get('/companies', C3)).companies[0].id;
+const st0 = (await get(`/companies/${CC}/billing`, C3));
+let x = await (await post(`/admin/companies/${CC}/extend`, { months: 12, amount: 49999, currency: 'PLN', note: 'перевод' }, ADM)).json();
+ok(x.after.paid_until > Date.now() + 360 * DAY, 'выдан год');
+let h = await get(`/admin/companies/${CC}/history`, ADM);
+ok(h.actions.length === 1 && h.actions[0].action === 'extend' && h.actions[0].months === 12 && h.actions[0].amount === 49999 && h.payments.length === 1, 'в истории: +1 год и платёж');
+// нажали по ошибке — отменяем: всё как было, запись о платеже убрана
+ok((await post(`/admin/actions/${h.actions[0].id}/undo`, {}, ADM)).status === 200, 'отмена действия');
+let st1 = await get(`/companies/${CC}/billing`, C3);
+ok(st1.paidUntil === st0.paidUntil && st1.status === st0.status && st1.provider === st0.provider, 'после отмены доступ как до выдачи');
+h = await get(`/admin/companies/${CC}/history`, ADM);
+ok(h.actions[0].undone && h.payments.length === 0, 'действие отмечено отменённым, платёж убран из журнала');
+ok((await post(`/admin/actions/${h.actions[0].id}/undo`, {}, ADM)).status === 409, 'повторно отменить нельзя');
+// выдали месяц, через неделю клиент просит деньги назад — отзываем с возвратом
+await post(`/admin/companies/${CC}/extend`, { months: 1, amount: 4999, currency: 'PLN' }, ADM);
+ok((await get(`/companies/${CC}/billing`, C3)).status === 'active', 'выдан месяц — активна');
+x = await (await post(`/admin/companies/${CC}/revoke`, { refund: 4999, currency: 'PLN', note: 'передумал' }, ADM)).json();
+st1 = await get(`/companies/${CC}/billing`, C3);
+ok(st1.status === 'expired' && st1.paidUntil <= Date.now() && st1.trialUntil <= Date.now(), 'доступ отозван сразу (и пробный тоже)');
+r = await (await post('/sync', { company: CC, since: 0, changes: [bk('r1', 100)] }, C3)).json();
+ok(r.restore.length === 1, 'после отзыва изменения не принимаются');
+h = await get(`/admin/companies/${CC}/history`, ADM);
+ok(h.actions[0].action === 'revoke' && h.payments.some((p) => p.amount === -4999 && /refund/.test(p.note)), 'возврат записан в журнал отрицательной суммой');
+ok((await get('/admin/payments?from=0', ADM)).payments.filter((p) => p.company_id === CC).reduce((a, p) => a + p.amount, 0) === 0, 'по компании в журнале: оплата и возврат = 0');
+// отозвали по ошибке — отмена возвращает доступ
+await post(`/admin/actions/${h.actions[0].id}/undo`, {}, ADM);
+ok((await get(`/companies/${CC}/billing`, C3)).status === 'active', 'отмена отзыва возвращает доступ');
+ok((await post(`/admin/companies/${CC}/revoke`, {}, A)).status === 404 && (await fetch(API + `/admin/companies/${CC}/history`, { headers: A })).status === 404 && (await post(`/admin/actions/${h.actions[0].id}/undo`, {}, A)).status === 404, 'не разработчик: ни отзыва, ни истории, ни отмены');
+// отмена старого действия, когда после него были другие: вычитается только добавленное им
+const p0 = (await get(`/companies/${CC}/billing`, C3)).paidUntil;
+await post(`/admin/companies/${CC}/extend`, { months: 1 }, ADM);
+const p1 = (await get(`/companies/${CC}/billing`, C3)).paidUntil;
+await post(`/admin/companies/${CC}/extend`, { months: 12 }, ADM);
+const p2 = (await get(`/companies/${CC}/billing`, C3)).paidUntil;
+h = await get(`/admin/companies/${CC}/history`, ADM);
+await post(`/admin/actions/${h.actions[1].id}/undo`, {}, ADM);
+const p3 = (await get(`/companies/${CC}/billing`, C3)).paidUntil;
+ok(Math.abs((p2 - p3) - (p1 - p0)) < 2 * DAY, 'отменили старый «+1 месяц» — из срока убран ровно месяц, год остался');
+// статистика
+const sx = await get('/admin/stats', ADM);
+ok(sx.totals.users >= 5 && sx.totals.companies >= 5 && sx.totals.active30 >= 5 && sx.totals.paying >= 1 && sx.totals.teams >= 1, 'статистика: итоги ' + JSON.stringify(sx.totals));
+ok(sx.users.reduce((a, d) => a + d.n, 0) + sx.base.users === sx.totals.users && sx.users.every((d) => d.d === Math.floor(Date.now() / DAY)), 'статистика: новые пользователи по дням');
+ok(sx.payments.some((p) => p.currency === 'PLN'), 'статистика: выручка по дням');
+ok((await fetch(API + '/admin/stats', { headers: A })).status === 404, 'статистика только разработчику');
+
 // --- отзыв (возврат денег) ---
 await hook(subEv('subscription.revoked', { status: 'canceled', ended_at: new Date().toISOString() }));
 await post(`/admin/companies/${CO}/extend`, { trialDays: -1 }, ADM);

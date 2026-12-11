@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Chart, type Pt } from '../components/AdminCharts';
 import { useApp } from '../state';
 import { Icon } from '../components/Icon';
-import { adminExtend, adminOverview, adminPayments, adminSetLimit, paymentsCsv, price, type AdminCompany, type AdminOverview } from '../lib/billing';
+import { adminExtend, adminHistory, adminOverview, adminPayments, adminRevoke, adminSetLimit, adminStats, adminUndo, paymentsCsv, price, type AdminAction, type AdminCompany, type AdminOverview, type AdminStats } from '../lib/billing';
 
 /*
  * Админка разработчика (#admin): компании и подписки, ручное продление, журнал платежей, сумма за квартал.
@@ -15,6 +16,13 @@ const RU = {
   members: 'участников', bookings: 'броней', seen: 'заходили', trialTo: 'пробный до', paidTo: 'оплачено до', m1: '+1 месяц', y1: '+1 год', t14: '+14 дней пробного',
   amount: 'Сумма (если оплачено вручную)', note: 'Заметка', done: 'Готово', err: 'Не получилось', near: 'Близко к лимиту — пора регистрировать JDG', over: 'Лимит превышен',
   none: 'нет', free: 'бесплатно', trial: 'пробный', active: 'оплачено', grace: 'не прошла оплата', expired: 'закончилась',
+  confirm: 'Подтвердите', ok: 'Подтвердить', cancel: 'Отмена', give: 'Выдать', paidNow: 'Оплачено до', trialNow: 'Пробный до', today: 'сегодня', payRec: 'В журнал продаж запишется',
+  revoke: 'Отозвать доступ', revokeQ: 'Доступ закончится сейчас — компания сможет только смотреть данные.', refund: 'Вернули деньги? Сумма возврата (необязательно)', refundRec: 'В журнал продаж запишется возврат',
+  polarWarn: 'Это подписка через Polar: отмените её и верните деньги в Polar, иначе Polar продлит доступ при следующем списании.',
+  history: 'История', noHistory: 'Ручных действий ещё не было', undo: 'Отменить', undone: 'отменено', undoQ: 'Отменить это действие? Доступ вернётся к прежнему сроку', undoPay: 'запись о платеже уберётся из журнала',
+  aExtend: 'Выдано', aTrial: 'Пробный период', aRevoke: 'Доступ отозван', pays: 'Платежи', refundW: 'возврат',
+  stats: 'Статистика', d30: '30 дней', m6: '6 месяцев', y1r: 'Год', users: 'Пользователи', inPeriod: 'за период', act7: 'Активны за 7 дней', act30: 'Активны за 30 дней',
+  comps: 'Компании', teams: 'команд', paying: 'Платят', trials: 'на пробном', bookingsT: 'Броней в облаке', newUsers: 'Новые пользователи', allUsers: 'Всего пользователей', revenue: 'Выручка', noRev: 'Оплат за этот период нет', deleting: 'аккаунтов ждут удаления',
 };
 const EN: typeof RU = {
   title: 'Admin', on: 'Subscriptions on', off: 'Subscriptions off — full access for everyone', polar: 'Polar connected', noPolar: 'Polar not connected',
@@ -23,6 +31,13 @@ const EN: typeof RU = {
   members: 'members', bookings: 'bookings', seen: 'last seen', trialTo: 'trial until', paidTo: 'paid until', m1: '+1 month', y1: '+1 year', t14: '+14 trial days',
   amount: 'Amount (if paid manually)', note: 'Note', done: 'Done', err: 'Failed', near: 'Close to the limit', over: 'Limit exceeded',
   none: 'none', free: 'free', trial: 'trial', active: 'paid', grace: 'payment failed', expired: 'ended',
+  confirm: 'Please confirm', ok: 'Confirm', cancel: 'Cancel', give: 'Give', paidNow: 'Paid until', trialNow: 'Trial until', today: 'today', payRec: 'Sales log will record',
+  revoke: 'Revoke access', revokeQ: 'Access ends now — the company will only be able to view data.', refund: 'Refunded? Refund amount (optional)', refundRec: 'Sales log will record a refund',
+  polarWarn: 'This is a Polar subscription: cancel it and refund in Polar, otherwise Polar renews access on the next charge.',
+  history: 'History', noHistory: 'No manual actions yet', undo: 'Undo', undone: 'undone', undoQ: 'Undo this action? Access returns to the previous date', undoPay: 'the payment record is removed from the log',
+  aExtend: 'Given', aTrial: 'Trial', aRevoke: 'Access revoked', pays: 'Payments', refundW: 'refund',
+  stats: 'Statistics', d30: '30 days', m6: '6 months', y1r: 'Year', users: 'Users', inPeriod: 'in period', act7: 'Active in 7 days', act30: 'Active in 30 days',
+  comps: 'Companies', teams: 'teams', paying: 'Paying', trials: 'on trial', bookingsT: 'Bookings in the cloud', newUsers: 'New users', allUsers: 'Total users', revenue: 'Revenue', noRev: 'No payments in this period', deleting: 'accounts pending deletion',
 };
 
 export const adminTitle = (lang: string) => (lang === 'ru' || lang === 'uk' ? RU : EN).title;
@@ -66,6 +81,7 @@ export function Admin() {
   return (
     <>
       <div className="hd"><h2>{L.title}</h2></div>
+      <Stats L={L} loc={loc} cur={ov.quarter.limit.currency} />
       <div className="kpi" id="adm-state" style={{ marginBottom: 10 }}>
         <small style={{ color: ov.billing ? 'var(--ok)' : 'var(--warn)', fontSize: 15 }}>{ov.billing ? L.on : L.off}</small>
         <small style={{ marginTop: 6 }}>{ov.polar ? L.polar : L.noPolar} · {ov.webhook ? L.hook : L.noHook} · trial {ov.trialDays}d</small>
@@ -101,19 +117,69 @@ export function Admin() {
   );
 }
 
+type Ask = { kind: 'm1' | 'y1' | 't14' | 'revoke' } | { kind: 'undo'; a: AdminAction };
+const addMonths = (t: number, m: number) => { const d = new Date(t); d.setUTCMonth(d.getUTCMonth() + m); return d.getTime(); };
+
 function Row({ c, L, date, open, toggle, reload }: { c: AdminCompany; L: typeof RU; date: (t: number | null) => string; open: boolean; toggle: () => void; reload: () => Promise<unknown> }) {
   const app = useApp();
+  const loc = app.i18n.loc;
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
-  const act = async (b: { months?: number; trialDays?: number }) => {
-    const a = Number(amount.replace(',', '.'));
-    try {
-      await adminExtend(c.id, { ...b, ...(b.months && a > 0 ? { amount: Math.round(a * 100), currency: 'PLN', note: note || undefined } : {}) });
-      setAmount(''); setNote('');
-      await reload();
-      app.toast(L.done);
-    } catch { app.toast(L.err); }
+  const [refund, setRefund] = useState('');
+  const [ask, setAsk] = useState<Ask | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [hist, setHist] = useState<Awaited<ReturnType<typeof adminHistory>> | null>(null);
+  const loadHist = useCallback(() => adminHistory(c.id).then(setHist, () => setHist({ actions: [], payments: [] })), [c.id]);
+  useEffect(() => { if (open) loadHist(); else setAsk(null); }, [open, loadHist]);
+  const num = (v: string) => { const a = Number(v.replace(',', '.').replace(/\s/g, '')); return Number.isFinite(a) && a > 0 ? Math.round(a * 100) : 0; };
+  const now = Date.now();
+  const run = async (f: () => Promise<unknown>) => {
+    if (busy) return;
+    setBusy(true);
+    try { await f(); setAsk(null); setAmount(''); setNote(''); setRefund(''); await Promise.all([reload(), loadHist()]); app.toast(L.done); } catch { app.toast(L.err); } finally { setBusy(false); }
   };
+  const confirm = () => {
+    if (!ask) return;
+    if (ask.kind === 'm1' || ask.kind === 'y1') {
+      const a = num(amount);
+      return run(() => adminExtend(c.id, { months: ask.kind === 'y1' ? 12 : 1, ...(a ? { amount: a, currency: 'PLN', note: note || undefined } : {}) }));
+    }
+    if (ask.kind === 't14') return run(() => adminExtend(c.id, { trialDays: 14 }));
+    if (ask.kind === 'revoke') { const r = num(refund); return run(() => adminRevoke(c.id, r ? { refund: r, currency: 'PLN', note: note || undefined } : { note: note || undefined })); }
+    if (ask.kind === 'undo') { const id = ask.a.id; return run(() => adminUndo(id)); }
+  };
+  const actName = (a: AdminAction) => a.action === 'revoke' ? L.aRevoke : a.action === 'trial' ? L.aTrial + ' ' + (a.days && a.days > 0 ? '+' : '') + (a.days ?? '') + 'd' : L.aExtend + ' ' + (a.months === 12 ? L.y1 : a.months === 1 ? L.m1 : '+' + (a.months || a.days) );
+  // что изменится — показываем до подтверждения
+  const preview = () => {
+    if (!ask) return null;
+    const line = (k: string, a: number | null, b: number | null) => <small>{k}: <b style={{ display: 'inline' }}>{date(a)}</b> → <b style={{ display: 'inline' }}>{b != null && Math.abs(b - now) < 6e4 ? L.today : date(b)}</b></small>;
+    if (ask.kind === 'm1' || ask.kind === 'y1') {
+      const to = addMonths(Math.max(now, c.paidUntil || 0), ask.kind === 'y1' ? 12 : 1);
+      const a = num(amount);
+      return <>{line(L.paidNow, c.paidUntil, to)}{a > 0 && <small>{L.payRec}: <b style={{ display: 'inline' }}>{price(a, 'PLN', loc)}</b>{note ? ' · ' + note : ''}</small>}</>;
+    }
+    if (ask.kind === 't14') return line(L.trialNow, c.trialUntil, now + 14 * 864e5);
+    if (ask.kind === 'revoke') {
+      const r = num(refund);
+      return <>
+        <small>{L.revokeQ}</small>
+        {c.paidUntil && c.paidUntil > now ? line(L.paidNow, c.paidUntil, now) : null}
+        {c.trialUntil && c.trialUntil > now ? line(L.trialNow, c.trialUntil, now) : null}
+        {c.provider === 'polar' && (c.sub === 'active' || c.sub === 'canceling') && <small style={{ color: 'var(--warn)' }}>{L.polarWarn}</small>}
+        <input className="srch" id="adm-refund" inputMode="decimal" placeholder={L.refund} value={refund} onChange={(e) => setRefund(e.target.value)} style={{ marginTop: 6 }} />
+        {r > 0 && <small>{L.refundRec}: <b style={{ display: 'inline' }}>−{price(r, 'PLN', loc)}</b></small>}
+      </>;
+    }
+    if (ask.kind !== 'undo') return null;
+    const a = ask.a;
+    return <>
+      <small>{L.undoQ}{a.amount ? ', ' + L.undoPay : ''}.</small>
+      <small><b style={{ display: 'inline' }}>{actName(a)}</b> · {date(a.created)}</small>
+      {a.before.paid_until !== a.after.paid_until && line(L.paidNow, c.paidUntil, a.before.paid_until)}
+      {a.before.trial_until !== a.after.trial_until && line(L.trialNow, c.trialUntil, a.before.trial_until)}
+    </>;
+  };
+  const title = ask ? (ask.kind === 'undo' ? L.undo : ask.kind === 'revoke' ? L.revoke : L.give + ' ' + (ask.kind === 'm1' ? L.m1 : ask.kind === 'y1' ? L.y1 : L.t14)) : '';
   return (
     <div className="adm-row" data-adm={c.id}>
       <button style={{ all: 'unset', cursor: 'pointer', display: 'grid', gap: 4 }} onClick={toggle}>
@@ -123,15 +189,108 @@ function Row({ c, L, date, open, toggle, reload }: { c: AdminCompany; L: typeof 
       </button>
       {open && (
         <>
-          <input className="srch" inputMode="decimal" placeholder={L.amount} value={amount} onChange={(e) => setAmount(e.target.value)} />
-          <input className="srch" placeholder={L.note} value={note} onChange={(e) => setNote(e.target.value)} />
-          <div className="adm-act">
-            <button data-ext="m1" onClick={() => act({ months: 1 })}>{L.m1}</button>
-            <button data-ext="y1" onClick={() => act({ months: 12 })}>{L.y1}</button>
-            <button data-ext="t14" onClick={() => act({ trialDays: 14 })}>{L.t14}</button>
+          {ask ? (
+            <div className="adm-ask" id="adm-ask">
+              <b>{L.confirm}: {title}</b>
+              <small>«{c.name}» · {c.owner || '—'}</small>
+              {preview()}
+              <div className="adm-act">
+                <button className="pri" id="adm-ok" disabled={busy} onClick={confirm}>{L.ok}</button>
+                <button id="adm-no" disabled={busy} onClick={() => setAsk(null)}>{L.cancel}</button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <input className="srch" inputMode="decimal" placeholder={L.amount} value={amount} onChange={(e) => setAmount(e.target.value)} />
+              <input className="srch" placeholder={L.note} value={note} onChange={(e) => setNote(e.target.value)} />
+              <div className="adm-act">
+                <button data-ext="m1" onClick={() => setAsk({ kind: 'm1' })}>{L.m1}</button>
+                <button data-ext="y1" onClick={() => setAsk({ kind: 'y1' })}>{L.y1}</button>
+                <button data-ext="t14" onClick={() => setAsk({ kind: 't14' })}>{L.t14}</button>
+                <button data-ext="revoke" className="danger" onClick={() => setAsk({ kind: 'revoke' })}>{L.revoke}</button>
+              </div>
+            </>
+          )}
+          <small style={{ marginTop: 8, fontWeight: 700, color: 'var(--ink)' }}>{L.history}</small>
+          <div className="adm-hist" data-hist={c.id}>
+            {!hist ? <small>…</small> : !hist.actions.length && !hist.payments.length ? <small>{L.noHistory}</small> : null}
+            {hist?.actions.map((a) => (
+              <div key={a.id} className={'adm-h' + (a.undone ? ' off' : '')} data-act={a.id}>
+                <span><b>{actName(a)}</b>{a.amount ? ' · ' + (a.action === 'revoke' ? L.refundW + ' −' : '') + price(a.amount, a.currency || 'PLN', loc) : ''}{a.note ? ' · ' + a.note : ''}<small>{date(a.created)}{a.undone ? ' · ' + L.undone : ''}</small></span>
+                {!a.undone && !ask && <button onClick={() => setAsk({ kind: 'undo', a })}>{L.undo}</button>}
+              </div>
+            ))}
+            {!!hist?.payments.length && <small style={{ marginTop: 4 }}>{L.pays}: {hist.payments.map((p) => `${date(p.created)} ${p.amount < 0 ? '−' : ''}${price(Math.abs(p.amount), p.currency, loc)} (${p.provider})`).join(' · ')}</small>}
           </div>
         </>
       )}
     </div>
+  );
+}
+
+// ---------- статистика ----------
+
+type Range = 'd30' | 'm6' | 'y1r';
+const DAY = 864e5;
+
+/** Разбить дневные ряды на столбцы: 30 дней по дням, полгода по неделям, год по месяцам. */
+function buckets(st: AdminStats, range: Range, loc: string) {
+  const today = Math.floor(st.now / DAY);
+  const out: { from: number; to: number; label: string }[] = [];
+  if (range === 'd30') for (let d = today - 29; d <= today; d++) out.push({ from: d, to: d + 1, label: new Date(d * DAY).toLocaleDateString(loc, { day: 'numeric', month: 'short', timeZone: 'UTC' }) });
+  else if (range === 'm6') for (let k = 25; k >= 0; k--) { const to = today + 1 - k * 7; out.push({ from: to - 7, to, label: new Date((to - 7) * DAY).toLocaleDateString(loc, { day: 'numeric', month: 'short', timeZone: 'UTC' }) }); }
+  else {
+    const n = new Date(st.now);
+    for (let k = 11; k >= 0; k--) {
+      const a = Date.UTC(n.getUTCFullYear(), n.getUTCMonth() - k, 1), b = Date.UTC(n.getUTCFullYear(), n.getUTCMonth() - k + 1, 1);
+      out.push({ from: a / DAY, to: b / DAY, label: new Date(a).toLocaleDateString(loc, { month: 'short', year: '2-digit', timeZone: 'UTC' }) });
+    }
+  }
+  return out;
+}
+
+function Stats({ L, loc, cur }: { L: typeof RU; loc: string; cur: string }) {
+  const [st, setSt] = useState<AdminStats | null>(null);
+  const [range, setRange] = useState<Range>('d30');
+  useEffect(() => { adminStats().then(setSt, () => {}); }, []);
+  const view = useMemo(() => {
+    if (!st) return null;
+    const bs = buckets(st, range, loc);
+    const sum = (rows: { d: number; n: number }[], a: number, b: number) => rows.reduce((s, r) => (r.d >= a && r.d < b ? s + r.n : s), 0);
+    const before = st.base.users + sum(st.users, 0, bs[0].from);
+    let acc = before;
+    const newU: Pt[] = [], allU: Pt[] = [], rev: Pt[] = [];
+    const pay = st.payments.filter((p) => p.currency === cur);
+    for (const b of bs) {
+      const n = sum(st.users, b.from, b.to);
+      acc += n;
+      newU.push({ label: b.label, v: n });
+      allU.push({ label: b.label, v: acc });
+      rev.push({ label: b.label, v: sum(pay, b.from, b.to) / 100 });
+    }
+    return { newU, allU, rev, added: acc - before, revTotal: rev.reduce((s, p) => s + p.v, 0) };
+  }, [st, range, loc, cur]);
+  if (!st || !view) return <><h3 className="sec"><Icon n="stats" /> {L.stats}</h3><p className="empty">…</p></>;
+  const t = st.totals;
+  const nf = (n: number) => n.toLocaleString(loc);
+  const money = (v: number) => price(Math.round(v * 100), cur, loc);
+  return (
+    <section id="adm-stats">
+      <h3 className="sec"><Icon n="stats" /> {L.stats}</h3>
+      <div className="adm-range" role="tablist">
+        {(['d30', 'm6', 'y1r'] as Range[]).map((r) => <button key={r} role="tab" aria-selected={range === r} data-range={r} onClick={() => setRange(r)}>{L[r]}</button>)}
+      </div>
+      <div className="adm-tiles">
+        <div className="kpi"><small>{L.users}</small><b id="st-users">{nf(t.users)}</b><small style={{ color: view.added ? 'var(--ok)' : undefined }}>+{nf(view.added)} {L.inPeriod}</small></div>
+        <div className="kpi"><small>{L.act7}</small><b>{nf(t.active7)}</b><small>{L.act30}: {nf(t.active30)}</small></div>
+        <div className="kpi"><small>{L.comps}</small><b>{nf(t.companies)}</b><small>{nf(t.teams)} {L.teams}</small></div>
+        <div className="kpi"><small>{L.paying}</small><b>{nf(t.paying)}</b><small>{nf(t.trial)} {L.trials}</small></div>
+        <div className="kpi"><small>{L.bookingsT}</small><b>{nf(t.bookings)}</b>{t.deleting > 0 ? <small>{t.deleting} {L.deleting}</small> : <small>&nbsp;</small>}</div>
+        <div className="kpi"><small>{L.revenue}</small><b>{money(view.revTotal)}</b><small>{L.inPeriod}</small></div>
+      </div>
+      <div className="kpi adm-chart"><small>{L.newUsers}</small><Chart id="ch-new" kind="bars" pts={view.newU} fmt={nf} int /></div>
+      <div className="kpi adm-chart"><small>{L.allUsers}</small><Chart id="ch-all" kind="line" pts={view.allU} fmt={nf} int /></div>
+      <div className="kpi adm-chart"><small>{L.revenue} ({cur})</small>{view.rev.some((p) => p.v !== 0) ? <Chart id="ch-rev" kind="bars" pts={view.rev} fmt={money} /> : <p className="empty" style={{ margin: '10px 0 4px' }}>{L.noRev}</p>}</div>
+    </section>
   );
 }

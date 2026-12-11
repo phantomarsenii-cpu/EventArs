@@ -224,32 +224,106 @@ export async function adminOverview(env: BillEnv, now = Date.now()) {
   };
 }
 
-/** Ручное продление (оплата переводом, подарок, компенсация). Сумма > 0 — запись в журнал платежей. */
-export async function adminExtend(env: BillEnv, company: string, b: { months?: unknown; days?: unknown; trialDays?: unknown; amount?: unknown; currency?: unknown; note?: unknown }, now = Date.now()) {
-  const c = await env.DB.prepare('SELECT paid_until FROM companies WHERE id=?').bind(company).first<{ paid_until: number | null }>();
+/** Состояние доступа компании — для истории действий и их отмены. */
+type Snap = { paid_until: number | null; trial_until: number | null; plan: string | null; sub_provider: string | null; sub_status: string | null };
+async function snap(env: BillEnv, company: string) {
+  const c = await env.DB.prepare('SELECT paid_until, trial_until, plan, sub_provider, sub_status FROM companies WHERE id=?').bind(company).first<Snap>();
   if (!c) throw new HttpError(404, 'no company');
+  return c;
+}
+const logAction = (env: BillEnv, a: { company: string; action: string; months?: number; days?: number; before: Snap; after: Snap; payment?: string | null; amount?: number; currency?: string; note?: string | null; admin?: string; now: number }) =>
+  env.DB.prepare('INSERT INTO admin_actions (id, company_id, action, months, days, before, after, payment_id, amount, currency, note, admin_id, created) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
+    .bind('a_' + randomToken(10), a.company, a.action, a.months || null, a.days || null, JSON.stringify(a.before), JSON.stringify(a.after), a.payment || null, a.amount || null, a.currency || null, a.note || null, a.admin || null, a.now);
+
+/** Ручное продление (оплата переводом, подарок, компенсация). Сумма > 0 — запись в журнал платежей. Всё пишется в историю. */
+export async function adminExtend(env: BillEnv, company: string, b: { months?: unknown; days?: unknown; trialDays?: unknown; amount?: unknown; currency?: unknown; note?: unknown }, admin?: string, now = Date.now()) {
+  const before = await snap(env, company);
   const st: D1PreparedStatement[] = [];
-  if (typeof b.trialDays === 'number' && Number.isInteger(b.trialDays) && b.trialDays >= -30 && b.trialDays <= 365) {
-    st.push(env.DB.prepare('UPDATE companies SET trial_until=? WHERE id=?').bind(now + b.trialDays * DAY, company));
+  let after: Snap = { ...before }, action = '', payment: string | null = null, amount = 0, cur = 'PLN';
+  const trialDays = typeof b.trialDays === 'number' && Number.isInteger(b.trialDays) && b.trialDays >= -30 && b.trialDays <= 365 ? b.trialDays : null;
+  if (trialDays !== null) {
+    after.trial_until = now + trialDays * DAY; action = 'trial';
+    st.push(env.DB.prepare('UPDATE companies SET trial_until=? WHERE id=?').bind(after.trial_until, company));
   }
   const months = typeof b.months === 'number' && Number.isInteger(b.months) && b.months > 0 && b.months <= 36 ? b.months : 0;
   const days = typeof b.days === 'number' && Number.isInteger(b.days) && b.days > 0 && b.days <= 1100 ? b.days : 0;
   if (months || days) {
-    const d = new Date(Math.max(now, c.paid_until || 0));
+    const d = new Date(Math.max(now, before.paid_until || 0));
     if (months) d.setUTCMonth(d.getUTCMonth() + months);
-    const until = d.getTime() + days * DAY;
-    st.push(env.DB.prepare("UPDATE companies SET paid_until=?, plan=coalesce(?, plan), sub_provider=coalesce(sub_provider, 'manual'), sub_status=coalesce(sub_status, 'active') WHERE id=?")
-      .bind(until, months === 12 ? 'year' : months === 1 ? 'month' : null, company));
-    const amount = typeof b.amount === 'number' && b.amount > 0 ? Math.round(b.amount) : 0;
+    const plan = months === 12 ? 'year' : months === 1 ? 'month' : null;
+    after = { ...after, paid_until: d.getTime() + days * DAY, plan: plan ?? after.plan, sub_provider: after.sub_provider ?? 'manual', sub_status: after.sub_status ?? 'active' };
+    action = 'extend';
+    st.push(env.DB.prepare('UPDATE companies SET paid_until=?, plan=?, sub_provider=?, sub_status=? WHERE id=?').bind(after.paid_until, after.plan, after.sub_provider, after.sub_status, company));
+    amount = typeof b.amount === 'number' && b.amount > 0 ? Math.round(b.amount) : 0;
     if (amount) {
-      const cur = typeof b.currency === 'string' && /^[A-Z]{3}$/.test(b.currency) ? b.currency : 'PLN';
+      cur = typeof b.currency === 'string' && /^[A-Z]{3}$/.test(b.currency) ? b.currency : 'PLN';
+      payment = 'p_' + randomToken(10);
       st.push(env.DB.prepare("INSERT INTO payments (id, company_id, provider, ext_id, amount, tax, currency, plan, created, note) VALUES (?,?,'manual',NULL,?,0,?,?,?,?)")
-        .bind('p_' + randomToken(10), company, amount, cur, months === 12 ? 'year' : months === 1 ? 'month' : null, now, isStr(b.note, 300) ? b.note : null));
+        .bind(payment, company, amount, cur, plan, now, isStr(b.note, 300) ? b.note : null));
     }
   }
   if (!st.length) throw bad('nothing to do');
+  st.push(logAction(env, { company, action, months, days: days || trialDays || undefined, before, after, payment, amount, currency: amount ? cur : undefined, note: isStr(b.note, 300) ? b.note : null, admin, now }));
   await env.DB.batch(st);
-  return { ok: true };
+  return { ok: true, after };
+}
+
+/**
+ * Отозвать доступ сейчас (передумал, вернули деньги, выдали по ошибке): оплаченный и пробный период заканчиваются сейчас.
+ * refund > 0 — в журнал платежей пишется возврат (отрицательная сумма). Подписку Polar отменяют и возвращают деньги в самом Polar.
+ */
+export async function adminRevoke(env: BillEnv, company: string, b: { refund?: unknown; currency?: unknown; note?: unknown }, admin?: string, now = Date.now()) {
+  const before = await snap(env, company);
+  const after: Snap = { ...before, paid_until: before.paid_until && before.paid_until > now ? now : before.paid_until, trial_until: before.trial_until && before.trial_until > now ? now : before.trial_until, sub_status: before.paid_until && before.paid_until > now ? 'canceled' : before.sub_status };
+  const st = [env.DB.prepare('UPDATE companies SET paid_until=?, trial_until=?, sub_status=? WHERE id=?').bind(after.paid_until, after.trial_until, after.sub_status, company)];
+  const refund = typeof b.refund === 'number' && b.refund > 0 ? Math.round(b.refund) : 0;
+  const cur = typeof b.currency === 'string' && /^[A-Z]{3}$/.test(b.currency) ? b.currency : 'PLN';
+  const note = isStr(b.note, 300) ? b.note : null;
+  let payment: string | null = null;
+  if (refund) {
+    payment = 'p_' + randomToken(10);
+    st.push(env.DB.prepare("INSERT INTO payments (id, company_id, provider, ext_id, amount, tax, currency, plan, created, note) VALUES (?,?,'manual',NULL,?,0,?,NULL,?,?)")
+      .bind(payment, company, -refund, cur, now, 'refund' + (note ? ': ' + note : '')));
+  }
+  st.push(logAction(env, { company, action: 'revoke', before, after, payment, amount: refund, currency: refund ? cur : undefined, note, admin, now }));
+  await env.DB.batch(st);
+  return { ok: true, after };
+}
+
+/**
+ * Отменить действие из истории. Если с тех пор доступ не менялся — всё возвращается точно как было;
+ * иначе продление вычитается, а пробный/отозванный период возвращается к прежнему. Запись о платеже (или возврате) убирается.
+ */
+export async function adminUndo(env: BillEnv, id: string, now = Date.now()) {
+  const a = await env.DB.prepare('SELECT * FROM admin_actions WHERE id=?').bind(id).first<{ company_id: string; action: string; before: string; after: string; payment_id: string | null; created: number; undone: number | null }>();
+  if (!a) throw new HttpError(404, 'no action');
+  if (a.undone) throw new HttpError(409, 'already undone');
+  const cur = await snap(env, a.company_id);
+  const before = JSON.parse(a.before) as Snap, after = JSON.parse(a.after) as Snap;
+  let next: Snap;
+  if (JSON.stringify(cur) === JSON.stringify(after)) next = before;
+  else if (a.action === 'extend') {
+    // с тех пор доступ меняли (например, оплатили через Polar): вычитаем только добавленное этим действием
+    const added = (after.paid_until || 0) - Math.max(a.created, before.paid_until || 0);
+    const paid = (cur.paid_until || 0) - Math.max(0, added);
+    next = { ...cur, paid_until: Math.max(paid, before.paid_until || 0) || null };
+  }
+  else if (a.action === 'revoke') next = { ...cur, paid_until: Math.max(cur.paid_until || 0, before.paid_until || 0) || null, trial_until: Math.max(cur.trial_until || 0, before.trial_until || 0) || null, sub_status: before.sub_status };
+  else next = { ...cur, trial_until: before.trial_until };
+  const st = [
+    env.DB.prepare('UPDATE companies SET paid_until=?, trial_until=?, plan=?, sub_provider=?, sub_status=? WHERE id=?').bind(next.paid_until, next.trial_until, next.plan, next.sub_provider, next.sub_status, a.company_id),
+    env.DB.prepare('UPDATE admin_actions SET undone=? WHERE id=?').bind(now, id),
+  ];
+  if (a.payment_id) st.push(env.DB.prepare("DELETE FROM payments WHERE id=? AND provider='manual'").bind(a.payment_id));
+  await env.DB.batch(st);
+  return { ok: true, after: next };
+}
+
+/** История ручных действий по компании и её платежи. */
+export async function adminHistory(env: BillEnv, company: string) {
+  const a = await env.DB.prepare('SELECT id, action, months, days, before, after, amount, currency, note, created, undone FROM admin_actions WHERE company_id=? ORDER BY created DESC LIMIT 200').bind(company).all<Record<string, unknown>>();
+  const p = await env.DB.prepare('SELECT id, provider, amount, currency, plan, created, note FROM payments WHERE company_id=? ORDER BY created DESC LIMIT 200').bind(company).all();
+  return { actions: a.results.map((x) => ({ ...x, before: JSON.parse(String(x.before)), after: JSON.parse(String(x.after)) })), payments: p.results };
 }
 
 export async function adminPayments(env: BillEnv, from: number, to: number) {
@@ -266,4 +340,32 @@ export async function adminSettings(env: BillEnv, b: { quarterLimit?: { amount?:
   await env.DB.prepare("INSERT INTO kv (key, value, updated) VALUES ('quarterLimit', ?, ?) ON CONFLICT (key) DO UPDATE SET value=excluded.value, updated=excluded.updated")
     .bind(JSON.stringify({ amount: Math.round(l.amount), currency: l.currency }), now).run();
   return { ok: true };
+}
+
+/** Статистика для админки: итоги, активность и ряды по дням (UTC) за последние ~13 месяцев. */
+export async function adminStats(env: BillEnv, now = Date.now()) {
+  const from = now - 400 * DAY;
+  const one = async <T>(q: string, ...b: unknown[]) => (await env.DB.prepare(q).bind(...b).first<T>())!;
+  const days = async (q: string) => (await env.DB.prepare(q).bind(from).all<{ d: number; n: number }>()).results;
+  const [users, companies, teams, bookings, paying, trial, a7, a30, deleting] = await Promise.all([
+    one<{ n: number }>('SELECT count(*) AS n FROM users'),
+    one<{ n: number }>('SELECT count(*) AS n FROM companies'),
+    one<{ n: number }>('SELECT count(*) AS n FROM (SELECT company_id FROM members GROUP BY company_id HAVING count(*) > 1)'),
+    one<{ n: number }>("SELECT count(*) AS n FROM records WHERE kind='booking' AND deleted=0"),
+    one<{ n: number }>('SELECT count(*) AS n FROM companies WHERE paid_until>?', now),
+    one<{ n: number }>('SELECT count(*) AS n FROM companies WHERE trial_until>? AND (paid_until IS NULL OR paid_until<=?)', now, now),
+    one<{ n: number }>('SELECT count(DISTINCT user_id) AS n FROM sessions WHERE used>?', now - 7 * DAY),
+    one<{ n: number }>('SELECT count(DISTINCT user_id) AS n FROM sessions WHERE used>?', now - 30 * DAY),
+    one<{ n: number }>('SELECT count(*) AS n FROM users WHERE delete_at IS NOT NULL'),
+  ]);
+  const [uBase, cBase] = await Promise.all([one<{ n: number }>('SELECT count(*) AS n FROM users WHERE created<?', from), one<{ n: number }>('SELECT count(*) AS n FROM companies WHERE created<?', from)]);
+  const [uDays, cDays, pDays] = await Promise.all([
+    days('SELECT created / 86400000 AS d, count(*) AS n FROM users WHERE created>=? GROUP BY d'),
+    days('SELECT created / 86400000 AS d, count(*) AS n FROM companies WHERE created>=? GROUP BY d'),
+    env.DB.prepare('SELECT created / 86400000 AS d, currency, sum(amount) AS n FROM payments WHERE created>=? GROUP BY d, currency').bind(from).all<{ d: number; currency: string; n: number }>().then((r) => r.results),
+  ]);
+  return {
+    now, totals: { users: users.n, companies: companies.n, teams: teams.n, bookings: bookings.n, paying: paying.n, trial: trial.n, active7: a7.n, active30: a30.n, deleting: deleting.n },
+    base: { users: uBase.n, companies: cBase.n }, users: uDays, companies: cDays, payments: pDays,
+  };
 }
