@@ -202,7 +202,7 @@ export function Calendar() {
   return (
     <>
       <div className="seg2"><button className="on" onClick={() => app.go('cal')}><Icon n="cal" />{t('nav_cal')}</button><button onClick={() => app.go('stats')}><Icon n="stats" />{t('nav_stats')}</button></div>
-      <div className="vcards">
+      <div className={'vcards' + (data.venues.length ? '' : ' none')}>
         {data.venues.map((v) => {
           const n = occDays(data.bookings, v.id, y, m);
           return (

@@ -14,7 +14,8 @@ type Step = { k: string; sel?: string[]; cal?: boolean; when?: () => boolean };
 const ALL_STEPS: Step[] = [
   { k: 'welcome' },
   { k: 'install', when: () => !installed() }, // сразу: на iPhone у приложения на главном экране своё хранилище
-  { k: 'venues', sel: ['#v-cal .vcards'], cal: true },
+  // помещений ещё нет — карточек над календарём нет, показываем раздел «Помещения»
+  { k: 'venues', sel: ['#v-cal .vcards:not(.none)', '#tabs button:nth-child(4)', '#snav [data-v=venues]'], cal: true },
   { k: 'cal', sel: ['#v-cal .calbox'], cal: true },
   { k: 'day', sel: ['#v-cal .dayp', '#v-cal .calbox'], cal: true },
   { k: 'add', sel: ['#tabs .tadd', '#v-cal .newb.top-only'], cal: true },
@@ -31,6 +32,29 @@ const shown = (el: Element | null): el is HTMLElement => {
   const r = el.getBoundingClientRect();
   return r.width > 2 && r.height > 2 && getComputedStyle(el).visibility !== 'hidden';
 };
+
+/**
+ * Видимая область элемента вместе с содержимым, которое выступает за его края
+ * (например, круглый «+» над кнопкой «Бронь»). В прокручиваемые и обрезанные блоки
+ * не заглядываем: то, что за их краем, на экране не видно.
+ */
+function box(el: HTMLElement) {
+  const b = el.getBoundingClientRect();
+  const u = { l: b.left, t: b.top, r: b.right, b: b.bottom };
+  const walk = (n: Element, depth: number) => {
+    const cs = getComputedStyle(n);
+    if (depth > 6 || cs.overflowX !== 'visible' || cs.overflowY !== 'visible') return;
+    for (const c of n.children) {
+      const cc = getComputedStyle(c);
+      if (cc.display === 'none' || cc.visibility === 'hidden' || +cc.opacity === 0 || cc.position === 'fixed') continue;
+      const x = c.getBoundingClientRect();
+      if (x.width > 1 && x.height > 1) { u.l = Math.min(u.l, x.left); u.t = Math.min(u.t, x.top); u.r = Math.max(u.r, x.right); u.b = Math.max(u.b, x.bottom); }
+      walk(c, depth + 1);
+    }
+  };
+  walk(el, 0);
+  return u;
+}
 
 /** Отступы под вырез/статус-бар и полоску «домой» (iPhone, iPad в режиме приложения). */
 function safeArea() {
@@ -83,8 +107,8 @@ export function Tour() {
     let r: { l: number; t: number; w: number; h: number } | null = null;
     const el = target.current;
     if (shown(el)) {
-      const b = el.getBoundingClientRect();
-      const l = Math.max(4, b.left - pad), tp = Math.max(4, b.top - pad), rr = Math.min(vw - 4, b.right + pad), bb = Math.min(vh - 4, b.bottom + pad);
+      const b = box(el);
+      const l = Math.max(4, b.l - pad), tp = Math.max(4, b.t - pad), rr = Math.min(vw - 4, b.r + pad), bb = Math.min(vh - 4, b.b + pad);
       if (rr - l > 4 && bb - tp > 4) r = { l, t: tp, w: rr - l, h: bb - tp };
     }
     if (r) { h.classList.remove('c'); Object.assign(h.style, { left: r.l + 'px', top: r.t + 'px', width: r.w + 'px', height: r.h + 'px', borderRadius: Math.min(18, r.h / 2, r.w / 2) + 'px' }); }
@@ -122,6 +146,9 @@ export function Tour() {
         }
       }
       if (wait) tm = window.setTimeout(place, wait); else place();
+      // элемент или его содержимое ещё въезжает (анимация появления) — пересчитать рамку, когда закончится
+      const anims = el?.getAnimations?.({ subtree: true }).filter((a) => a.playState === 'running') || [];
+      if (anims.length) Promise.all(anims.map((a) => a.finished.catch(() => null))).then(() => { if (target.current === el) requestAnimationFrame(place); });
     };
     const id = requestAnimationFrame(run);
     return () => { cancelAnimationFrame(id); clearTimeout(tm); };
@@ -189,7 +216,7 @@ export function Tour() {
         <div className="tr-bar"><i style={{ width: ((i + 1) / n) * 100 + '%' }} /></div>
         <div className="tr-body" aria-live="polite" ref={body}>
           <h3 id="tr-h">{t(('tr_' + s.k + '_t') as Key)}</h3>
-          <p>{t(('tr_' + s.k) as Key)}</p>
+          <p>{t(('tr_' + s.k + (s.k === 'venues' && !app.data.venues.length ? '0' : '')) as Key)}</p>
           {s.k === 'welcome' && installed() && empty && !app.auth && (
             <div className="tr-tf" id="tr-tf">
               <b style={{ display: 'block', margin: '12px 0 4px' }}>{t('tf_in')}</b>

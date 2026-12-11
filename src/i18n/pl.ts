@@ -17,6 +17,7 @@ export const pl: Partial<Record<Key, string>> = {
  "tr_welcome": "Krótki samouczek pokaże, jak prowadzić rezerwacje sal. Zajmie około minuty. Powtórzyć go można w Ustawieniach.",
  "tr_langAuto": "Język ustawiono automatycznie, według przeglądarki. Możesz go zmienić:",
  "tr_langManual": "Język interfejsu:",
+ "tr_venues0": "Najpierw dodaj sale w sekcji «Sale». Potem nad kalendarzem pojawią się ich karty: ile dni w miesiącu jest zajętych. Dotknij karty — w kalendarzu zostaną tylko rezerwacje tej sali.",
  "tr_venues_t": "Twoje sale",
  "tr_venues": "Karta pokazuje, ile dni w tym miesiącu jest zajętych. Dotknij karty, a w kalendarzu zostaną tylko rezerwacje tej sali. Dotknij ponownie, aby znów widzieć wszystkie.",
  "tr_cal_t": "Kalendarz",
