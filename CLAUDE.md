@@ -101,7 +101,8 @@
 
 ## Подписки (Polar)
 - Сервер: `server/src/billing.ts`, миграция `0006_billing.sql`. Выключатель — переменная `BILLING` в `wrangler.toml` (`"off"`: у всех статус `free`, полный доступ, планы не показываются, админка отдаёт 404).
-- Секреты (`wrangler secret put`): `POLAR_TOKEN` (Organization Access Token), `POLAR_WEBHOOK_SECRET`, `ADMIN_EMAILS` (через запятую). `POLAR_API` — для песочницы `https://sandbox-api.polar.sh/v1`. `TRIAL_DAYS` — пробный период (14).
+- Секреты: `POLAR_TOKEN` (Organization Access Token), `POLAR_WEBHOOK_SECRET`, `ADMIN_EMAILS` (через запятую). `POLAR_API` — для песочницы `https://sandbox-api.polar.sh/v1`. `TRIAL_DAYS` — пробный период (14).
+- Ставить секреты через `npx wrangler secret bulk файл.json` (`{"ИМЯ":"значение"}`), файл потом удалить: в облачной среде `wrangler secret put` отвечает «Success», но секрет не сохраняется. Проверка — `npx wrangler secret list`.
 - Цены не зашиты: `GET /billing/plans` берёт из Polar активные регулярные продукты, в названии которых есть «EventArs» (месяц/год), кэш 1 ч в `kv`. Налоги и валюту считает Polar.
 - Пробный период ставится при первой проверке после включения, один на владельца (другие его компании берут тот же срок). Статусы: free / trial / active / grace (3 дня после `paid_until` при `past_due`) / expired.
 - `expired`: чтение работает, а изменения сервер в `/sync` отклоняет (perms `[]`), клиент показывает `sub_readOnly`. Данные не удаляются никогда.
