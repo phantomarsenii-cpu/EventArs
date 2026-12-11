@@ -2,16 +2,25 @@ import Dexie, { type EntityTable } from 'dexie';
 import type { Booking, Data, Venue } from '../lib/types';
 
 /** Всё хранится в браузере этого устройства (IndexedDB). Сервера нет. */
-class EventArsDB extends Dexie {
+export class EventArsDB extends Dexie {
   venues!: EntityTable<Venue, 'id'>;
   bookings!: EntityTable<Booking, 'id'>;
+  meta!: EntityTable<{ key: string; value: unknown }, 'key'>;
   constructor(name = 'eventars') {
     super(name);
+    // Версии только добавляются, старые не меняются: так данные переживают любые обновления.
     this.version(1).stores({ venues: 'id', bookings: 'id, venue, date' });
+    // v2: служебная таблица (настройки уведомлений, показанные уведомления) — нужна и service worker'у.
+    this.version(2).stores({ meta: 'key' });
   }
 }
 
 export const db = new EventArsDB();
+
+export async function getMeta<T>(key: string, def: T): Promise<T> {
+  try { const r = await db.meta.get(key); return (r?.value as T) ?? def; } catch { return def; }
+}
+export const setMeta = (key: string, value: unknown) => db.meta.put({ key, value });
 
 export async function readAll(): Promise<Data> {
   const [venues, bookings] = await Promise.all([db.venues.toArray(), db.bookings.toArray()]);
@@ -40,5 +49,7 @@ export const replaceAll = (d: Data) =>
 
 /** Просит браузер не удалять данные при нехватке места. */
 export async function persist() {
-  try { if (navigator.storage?.persist) await navigator.storage.persist(); } catch { /* не поддерживается */ }
+  // persist есть только в окне (не в service worker) — тип расширяем вручную.
+  const st = navigator.storage as (StorageManager & { persist?: () => Promise<boolean> }) | undefined;
+  try { if (st?.persist) await st.persist(); } catch { /* не поддерживается */ }
 }

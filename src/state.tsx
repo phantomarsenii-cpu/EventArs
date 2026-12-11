@@ -6,6 +6,8 @@ import { demoData } from './lib/demo';
 import { prefs } from './lib/prefs';
 import { monday, range, ymd } from './lib/dates';
 import type { Booking, Data, Venue } from './lib/types';
+import { nextAt, NOTIFY_DEFAULT, type NotifySettings } from './lib/notify';
+import { checkNow, enableNotifications, notifySupported, registerBackground, unregisterBackground } from './lib/notifier';
 
 export type View = 'cal' | 'stats' | 'venues' | 'clients' | 'settings';
 export const HASH: Record<View, string> = { cal: 'calendar', stats: 'stats', venues: 'venues', clients: 'clients', settings: 'settings' };
@@ -99,6 +101,42 @@ function useApp_() {
   }, [dismissed, bkSnooze]);
   const markBackup = useCallback(() => { const n = Date.now(); prefs.set('lastBackup', String(n)); setLastBackup(n); }, []);
 
+  // ---- push-уведомления ----
+  // Настройки, язык и дата бэкапа дублируются в IndexedDB (meta), чтобы их видел service worker.
+  const [notify, setNotifyRaw] = useState<NotifySettings>(NOTIFY_DEFAULT);
+  useEffect(() => { store.getMeta('notify', NOTIFY_DEFAULT).then((s) => setNotifyRaw({ ...NOTIFY_DEFAULT, ...s })); }, []);
+  useEffect(() => { store.setMeta('lang', langPref); }, [langPref]);
+  useEffect(() => { store.setMeta('lastBackup', lastBackup); }, [lastBackup]);
+  const setNotify = useCallback(async (s: NotifySettings): Promise<NotificationPermission | 'unsupported' | 'ok'> => {
+    if (s.on && !notify.on) {
+      const r = await enableNotifications(s);
+      if (r === 'granted') setNotifyRaw(s);
+      return r;
+    }
+    await store.setMeta('notify', s);
+    setNotifyRaw(s);
+    if (!s.on) unregisterBackground();
+    return 'ok';
+  }, [notify.on]);
+  // Пока приложение открыто: проверка при изменениях данных, по таймеру к ближайшему напоминанию,
+  // раз в минуту и при возвращении в приложение.
+  useEffect(() => {
+    if (!ready || !notify.on || !notifySupported() || Notification.permission !== 'granted') return;
+    let tm = 0;
+    const run = () => { checkNow().catch(() => {}); };
+    const plan = () => {
+      clearTimeout(tm);
+      const n = nextAt(data, notify, Date.now(), lastBackup);
+      if (n != null) tm = window.setTimeout(() => { run(); plan(); }, Math.min(Math.max(n - Date.now() + 500, 1000), 2 ** 31 - 1));
+    };
+    run(); plan();
+    registerBackground();
+    const iv = window.setInterval(run, 60_000);
+    const vis = () => { if (document.visibilityState === 'visible') { run(); plan(); } };
+    document.addEventListener('visibilitychange', vis);
+    return () => { clearTimeout(tm); clearInterval(iv); document.removeEventListener('visibilitychange', vis); };
+  }, [ready, data, notify, lastBackup]);
+
   // ---- обучение ----
   const [tourOn, setTourOn] = useState(false);
   const flashRef = useRef<{ id: string; date: string } | null>(null);
@@ -120,7 +158,7 @@ function useApp_() {
     now, today, R, data, ready, i18n, lang, langPref, setLang,
     view, go, cur, setCur, dir, wk, setWk, mode, setMode, selD, setSelD, sel, setSel, toggleSel,
     sheet, openSheet, closeSheet, toastS, toast, setToast,
-    dismissed, dismiss, needBk, bkRem, lastBackup, markBackup,
+    dismissed, dismiss, needBk, bkRem, lastBackup, markBackup, notify, setNotify,
     tourOn, setTourOn, flashRef, ...actions,
   };
 }

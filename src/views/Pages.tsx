@@ -10,6 +10,8 @@ import { isDemo } from '../lib/demo';
 import { ymd } from '../lib/dates';
 import { VenueForm } from '../sheets/VenueForm';
 import { RestoreSheet } from '../sheets/Small';
+import { HOURS, type NotifySettings } from '../lib/notify';
+import { isIOS, notifySupported, showNow, standalone } from '../lib/notifier';
 
 /** Статистика месяца: суммы, загрузка помещений. */
 export function Stats() {
@@ -170,6 +172,7 @@ export function Settings() {
       </div>
       <p className="empty">{t('backupHow')} {t('importHint')}</p>
       <p className="empty">{t('installHint')}</p>
+      <NotifySection />
       <h3 className="sec">{t('tourTitle')}</h3>
       <p className="empty">{t('tourInfo')}</p>
       <button className="btn ghost" style={{ marginBottom: 8 }} onClick={() => app.setTourOn(true)}><Icon n="tour" />{t('tourAgain')}</button>
@@ -186,6 +189,49 @@ export function Settings() {
           if (!armClear) return setArmClear(true);
           app.clearAll().then(() => { setArmClear(false); app.setSel(new Set()); app.toast(t('cleared')); });
         }}><Icon n="trash" />{armClear ? t('clearAsk') : t('clearData')}</button>
+      )}
+    </>
+  );
+}
+
+function NotifySection() {
+  const app = useApp();
+  const { t } = useI18n();
+  const s = app.notify;
+  const [msg, setMsg] = useState('');
+  const sup = notifySupported();
+  const perm = sup ? Notification.permission : 'denied';
+  const iosBrowser = isIOS() && !standalone();
+  const upd = async (p: Partial<NotifySettings>) => {
+    const r = await app.setNotify({ ...s, ...p });
+    if (r === 'granted') { setMsg(''); app.toast(t('nt_onDone')); }
+    else if (r === 'denied') setMsg(t('nt_denied'));
+    else if (r === 'unsupported') setMsg(t(iosBrowser ? 'nt_ios' : 'nt_unsupported'));
+  };
+  const chk = (k: 'dayBefore' | 'deposit' | 'backup', label: string) => (
+    <label className="opt"><input type="checkbox" checked={s[k]} onChange={(e) => upd({ [k]: e.target.checked })} /><span><b>{label}</b></span></label>
+  );
+  return (
+    <>
+      <h3 className="sec" id="nt"><Icon n="bell" /> {t('nt_title')}</h3>
+      <p className="empty">{t('nt_info')}</p>
+      {iosBrowser && <p className="empty" style={{ color: 'var(--warn)' }}>{t('nt_ios')}</p>}
+      <label className="opt"><input type="checkbox" checked={s.on && perm === 'granted'} disabled={!sup} onChange={(e) => upd({ on: e.target.checked })} /><span><b>{t('nt_on')}</b></span></label>
+      {(msg || (s.on && perm === 'denied')) && <p className="empty" style={{ color: 'var(--warn)' }}>{msg || t('nt_denied')}</p>}
+      {s.on && perm === 'granted' && (
+        <>
+          {chk('dayBefore', t('nt_dayBefore'))}
+          <label className="fld" style={{ marginBottom: 8 }}><span>{t('nt_hours')}</span>
+            <select id="nt-h" value={s.hoursBefore} onChange={(e) => upd({ hoursBefore: +e.target.value })}>
+              {HOURS.map((h) => <option key={h} value={h}>{t('nt_hoursN', { n: h })}</option>)}
+              <option value={0}>{t('nt_off')}</option>
+            </select>
+          </label>
+          {chk('deposit', t('nt_deposit'))}
+          {chk('backup', t('nt_backup'))}
+          <button className="btn ghost" style={{ marginBottom: 8 }} onClick={() => showNow('EventArs', { body: t('nt_testB'), tag: 'test', icon: 'icon-192.png', data: { url: '#settings' } }).catch(() => setMsg(t('nt_unsupported')))}><Icon n="bell" />{t('nt_test')}</button>
+          <p className="empty">{t('nt_limit')}</p>
+        </>
       )}
     </>
   );

@@ -11,6 +11,10 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
+      // Свой service worker (src/sw.ts): офлайн-кэш + уведомления (фон на Android, push с сервера).
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'sw.ts',
       includeAssets: ['logo.png', 'favicon.png', 'apple-touch-icon.png'],
       manifest: {
         name: 'EventArs',
@@ -27,7 +31,7 @@ export default defineConfig({
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
-      workbox: { globPatterns: ['**/*.{js,css,html,png,svg,woff2}'] },
+      injectManifest: { globPatterns: ['**/*.{js,css,html,png,svg,woff2}'] },
     }),
   ],
   test: { environment: 'node' },
