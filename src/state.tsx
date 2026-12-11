@@ -20,6 +20,35 @@ export const HASH: Record<View, string> = { cal: 'calendar', stats: 'stats', ven
 const ACTIVE = store.activeCompanyPref();
 const fromHash = (): View => (Object.keys(HASH) as View[]).find((k) => HASH[k] === location.hash.slice(1)) || 'cal';
 
+/* Кнопка и жест «Назад» — как в приложениях. История браузера: внизу Календарь; любой другой раздел —
+   одна запись над ним (переходы между разделами её заменяют); открытая панель — ещё одна запись.
+   «Назад» закрывает панель, затем возвращает в Календарь, и только из Календаря выходит из приложения. */
+interface NavSt { sec?: 1; sheet?: 1 }
+const navSt = () => (history.state || {}) as NavSt;
+let waitBack: (() => void)[] | null = null;
+/** Шаг назад по истории; действия после него ждут, пока браузер его выполнит. */
+function navBack() {
+  if (waitBack) return;
+  waitBack = [];
+  history.back();
+  setTimeout(navFlush, 700); // если шага не было — не ждать вечно
+}
+function navFlush() { const q = waitBack; waitBack = null; q?.forEach((f) => f()); }
+const afterBack = (f: () => void) => { if (waitBack) waitBack.push(f); else f(); };
+let navReady = false;
+/** Один раз при запуске: раздел по ссылке кладётся над Календарём, чтобы «Назад» вёл на главную. */
+function navInit() {
+  if (navReady) return;
+  navReady = true;
+  const st = navSt();
+  if (st.sheet) { navBack(); return; } // перезагрузка с открытой панелью: панели уже нет
+  const h = location.hash;
+  if (fromHash() !== 'cal' && !st.sec) {
+    history.replaceState(null, '', location.pathname + location.search + '#calendar');
+    history.pushState({ sec: 1 }, '', h);
+  }
+}
+
 export interface ToastState { msg: string; undo?: () => void; n: number }
 
 function useApp_() {
@@ -48,16 +77,37 @@ function useApp_() {
 
   // ---- навигация ----
   const [view, setView] = useState<View>(fromHash);
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const top = () => document.getElementById('main')?.scrollTo({ top: 0 });
   const go = useCallback((v: View) => {
-    setView(v);
-    const h = '#' + HASH[v];
-    if (location.hash !== h) history.replaceState(null, '', h);
-    document.getElementById('main')?.scrollTo({ top: 0 });
+    // переход в другой раздел закрывает открытую панель
+    if (v !== viewRef.current && navSt().sheet) { setSheet((s) => ({ ...s, open: false })); navBack(); }
+    afterBack(() => {
+      const h = '#' + HASH[v];
+      const st = navSt();
+      if (v === 'cal') {
+        if (st.sec) navBack(); // Календарь лежит под разделом — просто шаг назад
+        else if (location.hash !== h) history.replaceState(null, '', h);
+      } else if (location.hash !== h || !st.sec) {
+        if (st.sec) history.replaceState({ sec: 1 }, '', h);
+        else history.pushState({ sec: 1 }, '', h);
+      }
+      setView(v);
+      top();
+    });
   }, []);
   useEffect(() => {
-    const f = () => { setView(fromHash()); document.getElementById('main')?.scrollTo({ top: 0 }); };
-    addEventListener('hashchange', f);
-    return () => removeEventListener('hashchange', f);
+    navInit();
+    const pop = () => {
+      setView(fromHash());
+      if (!navSt().sheet) setSheet((s) => (s.open ? { ...s, open: false } : s));
+      navFlush();
+    };
+    const hash = () => { setView(fromHash()); top(); };
+    addEventListener('popstate', pop);
+    addEventListener('hashchange', hash);
+    return () => { removeEventListener('popstate', pop); removeEventListener('hashchange', hash); };
   }, []);
 
   // ---- календарь ----
@@ -86,9 +136,16 @@ function useApp_() {
     // формы редактирования открываются только при наличии прав
     const c = canRef.current;
     if ((key === 'form-new' && !c.create) || (key === 'form' && !c.edit) || (key === 'venue' && !c.venues)) return toastRef.current('noRights');
-    setSheet({ node, key, open: true });
+    afterBack(() => {
+      // панель — отдельная запись в истории: «Назад» закрывает её, а не приложение
+      if (!navSt().sheet) history.pushState({ ...navSt(), sheet: 1 }, '', location.href);
+      setSheet({ node, key, open: true });
+    });
   }, []);
-  const closeSheet = useCallback(() => setSheet((s) => ({ ...s, open: false })), []);
+  const closeSheet = useCallback(() => {
+    setSheet((s) => (s.open ? { ...s, open: false } : s));
+    if (navSt().sheet) navBack();
+  }, []);
 
   // ---- всплывающие сообщения ----
   const [toastS, setToast] = useState<ToastState | null>(null);
