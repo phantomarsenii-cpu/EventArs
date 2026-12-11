@@ -5,7 +5,7 @@
    COLOUR night #0A0E1F, panels #12172E, violet #6738F5 leads, blue #168BFF supports, green #28C76F paid, amber due
    TYPE Manrope 800 for titles and figures, Manrope 500 for text
    LAYOUT phone: header, month card, hall cards, day list, bottom tabs; desktop: sidebar, toolbar, month or week grid, drawer on the right */
-:root{--e:cubic-bezier(.32,.72,0,1);color-scheme:dark;--bg:#0A0E1F;--pan:#12172E;--card:#171D36;--card2:#21284D;--line:#2A3262;--ink:#F1F2FF;--mute:#A5ADD6;--vi:#6738F5;--vi2:#8F6BFF;--bl:#168BFF;--ok:#28C76F;--warn:#F5A524;--bad:#E5484D;--grad:linear-gradient(135deg,#6738F5,#3D63FF 60%,#168BFF)}
+:root{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);--e:cubic-bezier(.32,.72,0,1);color-scheme:dark;--bg:#0A0E1F;--pan:#12172E;--card:#171D36;--card2:#21284D;--line:#2A3262;--ink:#F1F2FF;--mute:#A5ADD6;--vi:#6738F5;--vi2:#8F6BFF;--bl:#168BFF;--ok:#28C76F;--warn:#F5A524;--bad:#E5484D;--grad:linear-gradient(135deg,#6738F5,#3D63FF 60%,#168BFF)}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
 body{background:radial-gradient(900px 500px at 85% -10%,rgba(103,56,245,.28),transparent 60%),radial-gradient(700px 420px at -10% 110%,rgba(22,139,255,.18),transparent 60%),var(--bg);color:var(--ink);font:500 16px/1.45 Manrope,system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
@@ -248,7 +248,7 @@ main{flex:1;overflow:auto;padding:4px 14px 24px;overscroll-behavior:contain}
 .mg{grid-auto-rows:minmax(96px,1fr)}
 }
 @media(min-width:900px){
-.side{display:flex;flex-direction:column;width:236px;flex:none;background:linear-gradient(180deg,#12163A,#0D1130 60%,#150F3D);border-right:1px solid var(--line);padding:22px 14px 16px;position:relative;overflow:hidden}
+.side{display:flex;flex-direction:column;width:236px;flex:none;background:linear-gradient(180deg,#12163A,#0D1130 60%,#150F3D);border-right:1px solid var(--line);padding:calc(22px + var(--sat)) 14px calc(16px + var(--sab)) calc(14px + var(--sal));position:relative;overflow:hidden}
 .side .brand{display:flex;flex-direction:column;align-items:center;gap:6px;padding:0 0 22px;text-align:center}
 .side .brand b{font-size:24px;font-weight:800;letter-spacing:-.02em}
 .side .brand small{color:var(--mute);font-size:13px}
@@ -263,10 +263,10 @@ main{flex:1;overflow:auto;padding:4px 14px 24px;overscroll-behavior:contain}
 .user{position:relative;display:flex;align-items:center;gap:12px;margin-top:12px;padding:10px 8px;border-top:1px solid var(--line)}
 .user .av{width:42px;height:42px;border-radius:50%;background:var(--card2);display:grid;place-items:center}
 .user small{display:block;color:var(--mute);font-size:13px}
-.top{grid-template-columns:1fr auto auto;padding:18px 28px 8px}
+.top{grid-template-columns:1fr auto auto;padding:calc(18px + var(--sat)) calc(28px + var(--sar)) 8px 28px}
 .top h1{display:block;font-size:30px}
 .top .logo,#menuB{display:none}
-main{padding:6px 28px 24px}
+main{padding:6px calc(28px + var(--sar)) calc(24px + var(--sab)) 28px}
 .tabs{display:none}
 #v-cal.on{min-height:100%;grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"vc nav new" "cal cal cal" "leg leg leg";gap:14px}
 .seg2,.dayp{display:none}
@@ -288,10 +288,10 @@ main{padding:6px 28px 24px}
 .vt{display:flex;background:var(--bg);border-radius:12px;padding:3px}
 .vt button{height:38px;padding:0 12px;border-radius:9px;display:flex;align-items:center;gap:6px;font-weight:700;font-size:14px;color:var(--mute)}
 .vt [aria-pressed=true]{background:var(--card2);color:var(--ink)}
-.sheet{left:auto;top:12px;bottom:12px;right:12px;width:440px;max-height:none;border:1px solid var(--line);border-radius:24px;transform:translateX(110%);padding:18px 20px}
+.sheet{left:auto;top:calc(12px + var(--sat));bottom:calc(12px + var(--sab));right:calc(12px + var(--sar));width:440px;max-height:none;border:1px solid var(--line);border-radius:24px;transform:translateX(110%);padding:18px 20px}
 .scrim{background:rgba(3,5,14,.35)}
 .grab{display:none}
-.toast{bottom:36px}
+.toast{bottom:calc(36px + var(--sab))}
 }
 @media(max-width:899px){.navx{display:none}.newb.top-only{display:none}}
 @media(min-width:900px){.newb.bot-only{display:none}}

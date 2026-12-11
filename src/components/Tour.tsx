@@ -25,6 +25,16 @@ const shown = (el: Element | null): el is HTMLElement => {
   return r.width > 2 && r.height > 2 && getComputedStyle(el).visibility !== 'hidden';
 };
 
+/** Отступы под вырез/статус-бар и полоску «домой» (iPhone, iPad в режиме приложения). */
+function safeArea() {
+  const p = document.createElement('div');
+  p.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding-top:var(--sat);padding-bottom:var(--sab)';
+  document.body.appendChild(p);
+  const cs = getComputedStyle(p), r = { top: parseFloat(cs.paddingTop) || 0, bottom: parseFloat(cs.paddingBottom) || 0 };
+  p.remove();
+  return r;
+}
+
 /** Обучение при первом запуске: затемнение, подсветка элемента и окошко с шагами (как в WayArs). */
 export function Tour() {
   const app = useApp();
@@ -59,7 +69,8 @@ export function Tour() {
   const place = useCallback(() => {
     const h = hole.current, c = card.current;
     if (!h || !c) return;
-    const vw = innerWidth, vh = innerHeight, pad = 6, cw = c.offsetWidth, ch = c.offsetHeight, gap = 14, edge = 12;
+    const vw = innerWidth, vh = innerHeight, pad = 6, cw = c.offsetWidth, ch = c.offsetHeight, gap = 14;
+    const sa = safeArea(), top = 12 + sa.top, bottom = 12 + sa.bottom;
     let r: { l: number; t: number; w: number; h: number } | null = null;
     const el = target.current;
     if (shown(el)) {
@@ -72,7 +83,7 @@ export function Tour() {
     let y: number;
     if (!r) y = (vh - ch) / 2;
     else { const below = vh - (r.t + r.h), above = r.t; y = below >= ch + gap || below >= above ? r.t + r.h + gap : r.t - gap - ch; }
-    y = Math.min(Math.max(y, edge), Math.max(edge, vh - ch - edge));
+    y = Math.min(Math.max(y, top), Math.max(top, vh - ch - bottom));
     let x = (vw - cw) / 2;
     if (r && vw >= 700) x = Math.min(Math.max(r.l + r.w / 2 - cw / 2, 16), vw - cw - 16);
     c.style.left = x + 'px';

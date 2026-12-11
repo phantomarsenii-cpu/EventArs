@@ -46,7 +46,7 @@ function useApp_() {
     document.getElementById('main')?.scrollTo({ top: 0 });
   }, []);
   useEffect(() => {
-    const f = () => setView(fromHash());
+    const f = () => { setView(fromHash()); document.getElementById('main')?.scrollTo({ top: 0 }); };
     addEventListener('hashchange', f);
     return () => removeEventListener('hashchange', f);
   }, []);
