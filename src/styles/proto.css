@@ -391,3 +391,8 @@ main{overflow-x:hidden}
 .inst-ol.sm{font-size:14px;color:var(--mute)}
 .inst-ol.sm li{margin-bottom:4px}
 .tr-card{max-height:calc(100dvh - 24px - var(--sat,0px) - var(--sab,0px));overflow:auto}
+.inst-p{border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:8px 0;background:var(--card)}
+.inst-p.here{border-color:var(--vi)}
+.inst-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:16px}
+.inst-tag{font-size:12px;font-weight:700;color:#fff;background:var(--grad);border-radius:8px;padding:2px 8px}
+.tr-card .inst-p{padding:10px 12px;background:transparent}

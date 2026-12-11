@@ -1,7 +1,8 @@
 import { useRef, useState, type CSSProperties } from 'react';
 import { useApp } from '../state';
 import { LNAME, browserLang, useI18n } from '../i18n';
-import { InstallHelp } from '../components/InstallHelp';
+import { installNow, useInstallState } from '../components/InstallHelp';
+import { TransferIn, TransferOut } from '../components/Transfer';
 import { Icon } from '../components/Icon';
 import { Hall } from '../components/Hall';
 import { EvCard } from '../components/EvCard';
@@ -162,6 +163,7 @@ export function Settings() {
   return (
     <>
       <div className="hd"><h2>{t('nav_settings')}</h2></div>
+      <InstallSection />
       <h3 className="sec" id="bk">{t('backupTitle')}</h3>
       <div className="kpi" style={{ marginBottom: 10 }}>
         <small>{t('lastBackup', { d: '' }).replace(/[:\s]+$/, '')}</small>
@@ -175,9 +177,16 @@ export function Settings() {
         </label>}
       </div>
       <p className="empty">{t('backupHow')} {t('importHint')}</p>
-      <h3 className="sec" id="inst">{t('in_title')}</h3>
-      <p className="empty">{t('installHint')}</p>
-      <InstallHelp />
+      <h3 className="sec" id="tf"><Icon n="sync" /> {t('tf_title')}</h3>
+      <p className="empty">{t('tf_outS')}</p>
+      <TransferOut />
+      {app.can.data && (
+        <>
+          <b style={{ display: 'block', margin: '14px 0 6px' }}>{t('tf_inTitle')}</b>
+          <p className="empty">{t('tf_inS2')}</p>
+          <TransferIn />
+        </>
+      )}
       <NotifySection />
       <h3 className="sec">{t('tourTitle')}</h3>
       <p className="empty">{t('tourInfo')}</p>
@@ -198,6 +207,24 @@ export function Settings() {
         }}><Icon n="trash" />{armClear ? t(app.auth ? 'clearAskCloud' : 'clearAsk') : t('clearData')}</button>
       )}
       </>}
+    </>
+  );
+}
+
+/** «Добавить на главный экран» — первым в Настройках, пока приложение открыто в браузере. */
+function InstallSection() {
+  const app = useApp();
+  const { t } = useI18n();
+  const st = useInstallState();
+  return (
+    <>
+      <h3 className="sec" id="inst">{t('in_title')}</h3>
+      {st.installed ? <p className="empty" id="in-done" style={{ color: 'var(--ok)' }}>{t('in_done')}</p> : (
+        <>
+          <p className="empty">{t('in_addS')} {t('installHint')}</p>
+          <button className="btn pri" id="in-add" style={{ marginBottom: 8 }} onClick={() => installNow(app.openSheet)}><Icon n="plus" />{t('in_add')}</button>
+        </>
+      )}
     </>
   );
 }

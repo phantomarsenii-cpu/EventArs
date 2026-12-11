@@ -106,6 +106,31 @@ export const replaceAll = (d: Data) =>
     for (const b of d.bookings) await mark('booking', b.id, at);
   }).then(changed);
 
+/**
+ * Добавить данные, перенесённые с другого устройства или из браузера (по коду). Ничего не удаляет:
+ * новые записи добавляются, более свежие заменяют старые. Возвращает, сколько записей добавлено или обновлено.
+ */
+export const mergeData = (d: Data) =>
+  db.transaction('rw', db.venues, db.bookings, db.outbox, async () => {
+    const now = Date.now();
+    let n = 0;
+    for (const v of d.venues) {
+      const at = v.updatedAt || now, cur = await db.venues.get(v.id);
+      if (cur && (cur.updatedAt || 0) >= at) continue;
+      await db.venues.put({ ...v, updatedAt: at });
+      await mark('venue', v.id, at);
+      n++;
+    }
+    for (const b of d.bookings) {
+      const at = b.updatedAt || now, cur = await db.bookings.get(b.id);
+      if (cur && (cur.updatedAt || 0) >= at) continue;
+      await db.bookings.put({ ...b, updatedAt: at });
+      await mark('booking', b.id, at);
+      n++;
+    }
+    return n;
+  }).then(changed);
+
 /** Убрать только примеры (свои данные не трогает). */
 export const removeDemo = () =>
   db.transaction('rw', db.venues, db.bookings, async () => {

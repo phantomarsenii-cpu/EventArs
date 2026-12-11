@@ -8,6 +8,8 @@ import { byStart, covers } from '../lib/booking';
 import { monday, pd } from '../lib/dates';
 import type { Data } from '../lib/types';
 import { BookingForm } from './BookingForm';
+import { installNow } from '../components/InstallHelp';
+import { installed } from '../lib/install';
 
 /** Все брони дня (на компьютере открывается по клику на дату). */
 export function DaySheet({ ds }: { ds: string }) {
@@ -79,6 +81,7 @@ export function MoreSheet() {
           <Icon n="r" />
         </button>
       )}
+      {!installed() && it('plus', 'in_add', () => { app.closeSheet(); setTimeout(() => installNow(app.openSheet), 300); })}
       {it('stats', 'nav_stats', () => { app.closeSheet(); app.go('stats'); })}
       {it('backup', 'backupTitle', () => { app.closeSheet(); goBackup(app); })}
       {it('settings', 'nav_settings', () => { app.closeSheet(); app.go('settings'); })}

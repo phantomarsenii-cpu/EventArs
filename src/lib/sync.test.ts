@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { db, deleteBooking, deleteVenue, putBooking, putVenue, removeDemo, replaceAll, setMeta } from '../db/db';
+import { db, deleteBooking, deleteVenue, mergeData, putBooking, putVenue, removeDemo, replaceAll, setMeta } from '../db/db';
 import { accessLost, applyRemote, syncNow, syncState } from './sync';
 import { bookingNeeds, can, canChange, canManage, cleanPerms, grantablePerms, PERMS, permsOf, PRESET } from './roles';
 import type { Booking, Venue } from './types';
@@ -103,6 +103,24 @@ describe('синхронизация', () => {
     expect(await db.meta.get('auth')).toBeUndefined();
     expect(await db.bookings.count()).toBe(1);
     expect(await db.outbox.count()).toBe(1);
+  });
+});
+
+describe('перенос по коду', () => {
+  it('добавляет новое, обновляет более старое, ничего не удаляет и ставит в очередь', async () => {
+    await putVenue(V('v1'));
+    await putBooking(B('keep', { client: 'Местная' }));
+    const localAt = (await db.bookings.get('keep'))!.updatedAt!;
+    await db.outbox.clear();
+    const n = await mergeData({
+      venues: [V('v2', { updatedAt: 10 })],
+      bookings: [B('new', { updatedAt: 20 }), B('keep', { client: 'Старая из браузера', updatedAt: localAt - 1000 })],
+    });
+    expect(n).toBe(2);
+    expect((await db.bookings.get('keep'))!.client).toBe('Местная'); // на устройстве новее — не затирается
+    expect(await db.bookings.get('new')).toBeDefined();
+    expect(await db.venues.count()).toBe(2);
+    expect((await db.outbox.toArray()).map((o) => o.key).sort()).toEqual(['booking:new', 'venue:v2']);
   });
 });
 

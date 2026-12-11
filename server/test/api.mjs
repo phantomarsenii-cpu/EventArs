@@ -191,6 +191,17 @@ ok(r.restore.length === 0, 'другое время изменения — не 
 ok((await post(`/companies/${CO}/members/${eid}`, { role: 'manager', perms: [] }, A, 'PUT')).status === 200, 'владелец снял все галочки');
 r = await (await post('/sync', { company: CO, since: 0, changes: [bk('e2', 9400)] }, E)).json();
 ok(r.restore.length === 1 && r.perms.length === 0, 'без разрешений — только просмотр');
+// --- перенос по коду (без аккаунта) ---
+const big = 'x'.repeat(2_500_000); // больше одного куска
+const backup = { app: 'EventArs', format: 1, exportedAt: 1, data: { venues: [{ id: 'tv', name: 'Перенос' }], bookings: [{ id: 'tb', venue: 'tv', note: big }] } };
+const tr = await (await fetch(API + '/transfer', { method: 'POST', body: JSON.stringify(backup) })).json();
+ok(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(tr.code), 'код переноса: ' + tr.code);
+ok((await fetch(API + '/transfer', { method: 'POST', body: '{"app":"x"}' })).status === 400, 'не бэкап — отказ');
+ok((await fetch(API + '/transfer/AAAA-AAAA')).status === 404, 'неверный код — 404');
+const tg = await fetch(API + '/transfer/' + tr.code.toLowerCase().replace('-', ' '));
+const gj = await tg.json();
+ok(tg.status === 200 && gj.data.venues[0].name === 'Перенос' && gj.data.bookings[0].note.length === big.length, 'данные получены целиком (несколько кусков), код без учёта регистра');
+ok((await fetch(API + '/transfer/' + tr.code)).status === 404, 'код одноразовый');
 // удаление аккаунта
 ok((await post('/account', undefined, A, 'DELETE')).status === 200, 'account deleted');
 ok((await post('/sync', { since: 0, changes: [] }, B)).status === 401, 'sessions gone');

@@ -269,6 +269,7 @@ function useApp_() {
       loadDemo: () => (can.data ? store.replaceAll(demoData(new Date())) : no()),
       removeDemo: () => (can.data ? store.removeDemo() : no()),
       clearAll: () => (can.data ? store.replaceAll({ venues: [], bookings: [] }) : no()),
+      mergeData: (d: Data) => (can.data ? store.mergeData(d) : no()),
     };
   }, [can]);
 

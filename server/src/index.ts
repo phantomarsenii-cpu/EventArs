@@ -2,6 +2,7 @@ import { verifyGoogle } from './google';
 import { sendPush, type Sub } from './push';
 import { bad, HttpError, isNum, isStr, randomToken, sha256 } from './util';
 import { canChange, PERMS } from './roles';
+import { putTransfer, takeTransfer } from './transfer';
 import * as teams from './teams';
 
 export interface Env {
@@ -290,6 +291,7 @@ async function cleanup(env: Env, now = Date.now()) {
     env.DB.prepare('DELETE FROM reminders WHERE at<?').bind(now - 14 * 864e5),
     env.DB.prepare('DELETE FROM logins WHERE created<?').bind(now - 2 * LOGIN_TTL),
     env.DB.prepare('DELETE FROM sessions WHERE used<?').bind(now - 400 * 864e5),
+    env.DB.prepare('DELETE FROM transfers WHERE expires<?').bind(now),
   ]);
 }
 
@@ -348,6 +350,7 @@ async function route(req: Request, env: Env): Promise<Response> {
     case 'POST /auth/logout': return logout(req, env);
     case 'DELETE /account': return deleteAccount(req, env);
     case 'POST /sync': return sync(req, env);
+    case 'POST /transfer': return json(await putTransfer(env.DB, req));
     case 'POST /push/register': return register(req, env);
     case 'PUT /push/schedule': return schedule(req, env);
     case 'DELETE /push': return unregister(req, env);
@@ -355,6 +358,7 @@ async function route(req: Request, env: Env): Promise<Response> {
   }
   // команды: /companies, /companies/:id[/members[/:uid]|/invites[/:id]], /invites/:token[/accept]
   const p = pathname.split('/').filter(Boolean).map(decodeURIComponent);
+  if (p[0] === 'transfer' && p[1] && p.length === 2 && req.method === 'GET') return takeTransfer(env.DB, p[1]);
   if (p[0] === 'invites' && p[1]) {
     if (req.method === 'GET' && p.length === 2) return json(await teams.previewInvite(env, p[1]));
     if (req.method === 'POST' && p[2] === 'accept') return json(await teams.acceptInvite(env, await userOf(req, env, true), p[1]));

@@ -8,6 +8,7 @@ import { VenueForm } from '../sheets/VenueForm';
 import { cloudOn } from '../lib/api';
 import { installed } from '../lib/install';
 import { InstallHelp } from './InstallHelp';
+import { TransferIn } from './Transfer';
 
 type Step = { k: string; sel?: string[]; cal?: boolean; when?: () => boolean };
 const ALL_STEPS: Step[] = [
@@ -189,6 +190,13 @@ export function Tour() {
         <div className="tr-body" aria-live="polite" ref={body}>
           <h3 id="tr-h">{t(('tr_' + s.k + '_t') as Key)}</h3>
           <p>{t(('tr_' + s.k) as Key)}</p>
+          {s.k === 'welcome' && installed() && empty && !app.auth && (
+            <div className="tr-tf" id="tr-tf">
+              <b style={{ display: 'block', margin: '12px 0 4px' }}>{t('tf_in')}</b>
+              <span className="tr-small" style={{ marginTop: 0, marginBottom: 8 }}>{t('tf_inS')}</span>
+              <TransferIn />
+            </div>
+          )}
           {s.k === 'welcome' && (
             <>
               <span className="tr-small">{t(app.langPref === 'auto' ? 'tr_langAuto' : 'tr_langManual')}</span>
