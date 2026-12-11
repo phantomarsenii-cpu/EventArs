@@ -15,6 +15,7 @@ import {
 const initial = (s: string) => (s.trim().charAt(0) || '?').toUpperCase();
 const row = { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' } as const;
 type Staff = Exclude<Role, 'owner'>;
+const ROLE_ICON = { admin: 'shield', manager: 'user', viewer: 'eye' } as const;
 type T = ReturnType<typeof useI18n>['t'];
 const roleName = (t: T, r: Role) => t(('role_' + r) as 'role_owner');
 const permName = (t: T, p: Perm) => t(('perm_' + p) as 'perm_create');
@@ -28,23 +29,30 @@ function AccessEditor({ role, perms, allowed, onChange }: { role: Staff; perms: 
   const nm = useId();
   return (
     <div className="acc-ed">
-      <div className="fld"><span>{t('tm_roleLabel')}</span>
-        <div className="seg tm-role" role="radiogroup" aria-label={t('tm_roleLabel')}>
-          {STAFF.map((r) => (
-            <label key={r}><input type="radio" name={nm} data-role={r} checked={role === r} onChange={() => onChange(r, perms)} /><span>{roleName(t, r)}</span></label>
-          ))}
-        </div>
+      <h4 className="acc-h">{t('tm_roleLabel')}</h4>
+      <div className="roles tm-role" role="radiogroup" aria-label={t('tm_roleLabel')}>
+        {STAFF.map((r) => (
+          <label key={r} className="role-opt">
+            <input type="radio" name={nm} data-role={r} checked={role === r} onChange={() => onChange(r, perms)} />
+            <i className="role-ic"><Icon n={ROLE_ICON[r]} /></i>
+            <b>{roleName(t, r)}</b>
+            <i className="role-dot" aria-hidden="true"><Icon n="check" /></i>
+          </label>
+        ))}
       </div>
-      <p className="empty" style={{ fontSize: 14 }}>{t('tm_roleHint')}</p>
-      <h4 style={{ margin: '12px 0 6px', fontSize: 16 }}>{t('tm_perms')}</h4>
-      <p className="empty" style={{ fontSize: 14 }}>{t('tm_permsHint')}</p>
-      {PERMS.filter((p) => allowed.includes(p)).map((p) => (
-        <label className="opt" key={p}>
-          <input type="checkbox" data-perm={p} checked={perms.includes(p)}
-            onChange={(e) => onChange(role, PERMS.filter((x) => (x === p ? e.target.checked : perms.includes(x))))} />
-          <span><b style={{ fontSize: 16, fontWeight: 700, letterSpacing: 0, whiteSpace: 'normal' }}>{permName(t, p)}</b><small style={{ display: 'block', color: 'var(--mute)', fontSize: 14 }}>{t(('perm_' + p + 'S') as 'perm_createS')}</small></span>
-        </label>
-      ))}
+      <p className="acc-note">{t('tm_roleHint')}</p>
+      <h4 className="acc-h">{t('tm_perms')}</h4>
+      <p className="acc-note">{t('tm_permsHint')}</p>
+      <div className="perm-list">
+        {PERMS.filter((p) => allowed.includes(p)).map((p) => (
+          <label className="perm-opt" key={p}>
+            <span><b>{permName(t, p)}</b><small>{t(('perm_' + p + 'S') as 'perm_createS')}</small></span>
+            <input type="checkbox" data-perm={p} checked={perms.includes(p)}
+              onChange={(e) => onChange(role, PERMS.filter((x) => (x === p ? e.target.checked : perms.includes(x))))} />
+            <i className="perm-box" aria-hidden="true"><Icon n="check" /></i>
+          </label>
+        ))}
+      </div>
     </div>
   );
 }
@@ -245,7 +253,7 @@ function InviteBlock({ cid, onDone }: { cid: string; onDone: () => void }) {
         <div className="kpi" id="tm-invite-form">
           <small style={{ marginBottom: 10, whiteSpace: 'normal' }}>{t('tm_invSees', { c: app.company?.name || '—' })}</small>
           <AccessEditor role={role} perms={perms} allowed={allowed} onChange={(r, p) => { setRoleS(r); setPerms(p); }} />
-          <div className="acts" style={{ gridTemplateColumns: '1fr 1fr', marginTop: 6 }}>
+          <div className="acts acc-acts">
             <button className="btn pri" id="tm-make" disabled={busy} onClick={make}><Icon n="qr" />{t('tm_makeInvite')}</button>
             <button className="btn ghost" onClick={() => setOpen(false)}>{t('cancel')}</button>
           </div>
@@ -329,7 +337,7 @@ function MemberRow({ cid, m, onDone }: { cid: string; m: Member; onDone: () => v
       {manage && edit && (
         <div style={{ marginTop: 12 }}>
           <AccessEditor role={role} perms={perms} allowed={grantablePerms(app.role, app.perms)} onChange={(r, p) => { setRoleS(r); setPerms(p); }} />
-          <div className="acts" style={{ gridTemplateColumns: '1fr 1fr', marginTop: 6 }}>
+          <div className="acts acc-acts">
             <button className="btn pri tm-save" onClick={save}>{t('tm_save')}</button>
             <button className="btn ghost" onClick={() => setEdit(false)}>{t('cancel')}</button>
           </div>

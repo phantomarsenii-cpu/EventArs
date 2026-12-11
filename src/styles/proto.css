@@ -476,3 +476,32 @@ main{overflow-x:hidden}
 .chart-tip b{font-size:15px!important;font-weight:800}
 .chart-tip small{font-size:12px!important;color:var(--mute)}
 
+/* Команда: выбор роли и разрешений */
+.acc-h{margin:4px 0 8px;font-size:15px;font-weight:800}
+.acc-note{color:var(--mute);font-size:13.5px;line-height:1.4;margin:0 2px 14px}
+.roles{display:grid;gap:8px;margin-bottom:10px}
+.role-opt,.perm-opt{position:relative;display:grid;align-items:center;gap:12px;background:var(--bg);border:1.5px solid var(--line);border-radius:16px;cursor:pointer;transition:border-color .25s,background-color .25s,transform .2s var(--e)}
+.role-opt:active,.perm-opt:active{transform:scale(.98)}
+.role-opt{grid-template-columns:auto minmax(0,1fr) auto;min-height:56px;padding:8px 14px 8px 8px}
+.role-opt input,.perm-opt input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;z-index:1}
+.role-opt b,.perm-opt b{white-space:normal;letter-spacing:0;overflow-wrap:anywhere}
+.role-opt b{font-size:16px;font-weight:700}
+.role-ic{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--card2);color:var(--mute);transition:background .25s,color .25s}
+.role-ic .i{width:20px;height:20px}
+.role-dot{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;border:2px solid var(--line);color:transparent;transition:background .25s,border-color .25s,color .25s}
+.role-dot .i{width:14px;height:14px;stroke-width:3}
+.role-opt:has(input:checked){border-color:var(--vi2);background:rgba(103,56,245,.14)}
+.role-opt input:checked~.role-ic{background:var(--grad);color:#fff}
+.role-opt input:checked~.role-dot{background:var(--grad);border-color:transparent;color:#fff}
+.role-opt:has(input:focus-visible),.perm-opt:has(input:focus-visible){outline:2px solid var(--bl);outline-offset:2px}
+.perm-list{display:grid;gap:8px}
+.perm-opt{grid-template-columns:minmax(0,1fr) auto;padding:12px 14px}
+.perm-opt b{display:block;font-size:15.5px;font-weight:700}
+.perm-opt small{display:block;color:var(--mute);font-size:13.5px;line-height:1.35;margin-top:2px}
+.perm-opt:has(input:checked){border-color:rgba(143,107,255,.55)}
+.perm-box{display:grid;place-items:center;width:26px;height:26px;border-radius:8px;border:2px solid var(--line);color:transparent;transition:background .25s,border-color .25s,color .25s}
+.perm-box .i{width:16px;height:16px;stroke-width:3}
+.perm-opt input:checked~.perm-box{background:var(--grad);border-color:transparent;color:#fff}
+.acc-acts{display:flex;flex-wrap:wrap;margin-top:14px}
+.acc-acts .btn{flex:1 1 auto;width:auto;white-space:nowrap;padding-inline:18px}
+.acc-acts .pri{flex-grow:2}
