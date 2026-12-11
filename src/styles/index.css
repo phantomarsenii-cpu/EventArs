@@ -1,0 +1,7 @@
+/* Tailwind без preflight: базовые стили задаёт дизайн из прототипа. */
+@layer theme, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+@import './proto.css' layer(components);
+
+#root { height: 100%; }

@@ -1,0 +1,90 @@
+import { useState, type CSSProperties } from 'react';
+import { useApp } from '../state';
+import { useI18n } from '../i18n';
+import { Icon } from '../components/Icon';
+import { Hall } from '../components/Hall';
+import { typeLabel } from '../components/EvCard';
+import { balance, conflicts, endD, multi, telOf, venueOf } from '../lib/booking';
+import { pd } from '../lib/dates';
+import { vanish } from '../lib/motion';
+import { BookingForm } from './BookingForm';
+
+/** Карточка брони: даты, гости, клиент, оплата, чек и действия. */
+export function BookingView({ id }: { id: string }) {
+  const app = useApp();
+  const { t, plural, money, fmtLong, fmtMid, dur } = useI18n();
+  const [armCancel, setArmCancel] = useState(false);
+  const [armDel, setArmDel] = useState(false);
+  const [zoom, setZoom] = useState(false);
+  const b = app.data.bookings.find((x) => x.id === id);
+  if (!b) return <h2>{t('deleted')}</h2>;
+  const v = venueOf(app.data.venues, b.venue), bal = balance(b);
+  const depOk = +b.deposit > 0 && +b.paid >= +b.deposit;
+  const pct = +b.total > 0 ? Math.round((Math.min(+b.paid, +b.deposit || +b.paid) / +b.total) * 100) : 0;
+  const rc = b.receipt && /^data:image\//.test(b.receipt);
+
+  const cancel = () => { if (!armCancel) return setArmCancel(true); app.saveBooking({ ...b, status: 'cancelled' }); setArmCancel(false); };
+  const restore = () => {
+    const nb = { ...b, status: 'confirmed' as const };
+    if (conflicts(nb, app.data.bookings).length) return app.toast(t('busyRestore'));
+    app.saveBooking(nb);
+  };
+  const del = () => {
+    if (!armDel) return setArmDel(true);
+    app.closeSheet();
+    setTimeout(() => vanish(b.id).then(() => { app.removeBooking(b.id); app.toast(t('deleted')); }), 180);
+  };
+
+  return (
+    <>
+      <div className="hero">
+        <Hall v={v} />
+        <div className="tg">
+          <span className="vtag" style={{ '--c': v.color } as CSSProperties}>{v.name}</span>
+          <span className={'st ' + b.status}>{b.status === 'confirmed' && <Icon n="check" />}{t(b.status)}</span>
+        </div>
+      </div>
+      <h2>{typeLabel(t, b)}</h2>
+      <div className="rows">
+        <div className="r"><Icon n="cal" /><span>{multi(b) ? `${fmtMid(pd(b.date))}, ${b.start} → ${fmtMid(pd(endD(b)))}, ${b.end}` : fmtLong(pd(b.date))}</span><span /></div>
+        <div className="r"><Icon n="clock" /><span>{multi(b) ? '' : t('timeRange', { a: b.start, b: b.end }) + ' · '}<span className="mute">{t('duration')}: {dur(b)}</span></span><span /></div>
+        <div className="r"><Icon n="users" /><span>{plural(+b.guests || 0, 'guest')} <span className="mute">/ {v.cap}</span></span><span /></div>
+      </div>
+      <div className="rows">
+        <div className="r"><Icon n="user" /><span><b>{b.client}</b><br /><span className="mute">{b.phone}</span></span>
+          {b.phone && <a className="callb" href={'tel:' + telOf(b.phone)} aria-label={t('call')}><Icon n="phone" /></a>}</div>
+      </div>
+      <div className="rows">
+        <div className="r">
+          <span className={depOk ? 'ok' : ''} style={{ color: depOk ? undefined : 'var(--warn)' }}>{depOk ? <Icon n="check" /> : <Icon n="clock" />}</span>
+          <span>{t(depOk ? 'depositPaid' : 'depositNo')}</span>
+          <span className="v" style={{ color: depOk ? 'var(--ok)' : 'var(--warn)' }}>{money(b.deposit)}{pct > 0 && depOk && <> <span className="mute" style={{ fontWeight: 600 }}>({pct}%)</span></>}</span>
+        </div>
+        <div className="r"><span /><span>{t('paid')}</span><span className="v">{money(b.paid)}</span></div>
+        <div className="r"><span /><span>{t('totalSum')}</span><span className="v">{money(b.total)}</span></div>
+        <div className="r"><span /><span>{t('balance')}</span><span className="v" style={{ color: bal ? 'var(--warn)' : 'var(--ok)' }}>{money(bal)}</span></div>
+      </div>
+      {b.note && <div className="rows"><div className="r" style={{ alignItems: 'start' }}><Icon n="chat" /><span><span className="mute">{t('note')}:</span><br />{b.note}</span><span /></div></div>}
+      {rc ? (
+        <>
+          <div className="file">
+            <img src={b.receipt} alt={t('receipt')} onClick={() => setZoom((z) => !z)} />
+            <span><b>{t('receipt')}.jpg</b><small>{Math.round((b.receipt.length * 0.75) / 1024)} KB</small></span>
+            <button className="ib" onClick={() => setZoom((z) => !z)} aria-label={t('viewReceipt')}><Icon n="clip" /></button>
+          </div>
+          {zoom && <img className="bigimg" src={b.receipt} alt="" />}
+        </>
+      ) : (
+        <div className="rows"><div className="r"><Icon n="clip" /><span className="mute">{t('receiptNone')}</span><span /></div></div>
+      )}
+      <div className="acts">
+        <button className="btn pri full" onClick={() => app.openSheet(<BookingForm id={b.id} />, 'form')}><Icon n="edit" />{t('edit')}</button>
+        <button className="btn ghost" onClick={() => app.openSheet(<BookingForm copyOf={b.id} />, 'form')}><Icon n="copy" />{t('copy')}</button>
+        {b.status === 'cancelled'
+          ? <button className="btn ghost" onClick={restore}>{t('restore')}</button>
+          : <button className="btn soft" onClick={cancel}>{armCancel ? t('confirmCancel') : t('cancelBooking')}</button>}
+        <button className="btn danger full" onClick={del}><Icon n="trash" />{armDel ? t('confirmDel') : t('del')}</button>
+      </div>
+    </>
+  );
+}

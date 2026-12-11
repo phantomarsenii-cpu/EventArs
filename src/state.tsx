@@ -1,0 +1,144 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import * as store from './db/db';
+import { browserLang, I18nCtx, makeI18n, type Lang } from './i18n';
+import { demoData } from './lib/demo';
+import { prefs } from './lib/prefs';
+import { monday, range, ymd } from './lib/dates';
+import type { Booking, Data, Venue } from './lib/types';
+
+export type View = 'cal' | 'stats' | 'venues' | 'clients' | 'settings';
+export const HASH: Record<View, string> = { cal: 'calendar', stats: 'stats', venues: 'venues', clients: 'clients', settings: 'settings' };
+const fromHash = (): View => (Object.keys(HASH) as View[]).find((k) => HASH[k] === location.hash.slice(1)) || 'cal';
+
+export interface ToastState { msg: string; undo?: () => void; n: number }
+
+function useApp_() {
+  const now = useMemo(() => new Date(), []);
+  const R = useMemo(() => range(now), [now]);
+  const today = ymd(now);
+
+  // ---- данные (IndexedDB) ----
+  const live = useLiveQuery(store.readAll, []);
+  const data: Data = live || { venues: [], bookings: [] };
+  const ready = !!live;
+
+  // ---- язык ----
+  const saved = prefs.get('lang');
+  const [langPref, setLangPref] = useState<'auto' | Lang>(saved === 'ru' || saved === 'pl' ? saved : 'auto');
+  const lang: Lang = langPref === 'auto' ? browserLang() : langPref;
+  const i18n = useMemo(() => makeI18n(lang), [lang]);
+  const setLang = useCallback((l: 'auto' | Lang) => {
+    if (l === 'auto') prefs.del('lang'); else prefs.set('lang', l);
+    setLangPref(l);
+  }, []);
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.title = 'EventArs · ' + i18n.t('calTitle');
+  }, [lang, i18n]);
+
+  // ---- навигация ----
+  const [view, setView] = useState<View>(fromHash);
+  const go = useCallback((v: View) => {
+    setView(v);
+    const h = '#' + HASH[v];
+    if (location.hash !== h) history.replaceState(null, '', h);
+    document.getElementById('main')?.scrollTo({ top: 0 });
+  }, []);
+  useEffect(() => {
+    const f = () => setView(fromHash());
+    addEventListener('hashchange', f);
+    return () => removeEventListener('hashchange', f);
+  }, []);
+
+  // ---- календарь ----
+  const [cur, setCurRaw] = useState(R.y0 * 12 + now.getMonth());
+  const [wk, setWk] = useState(() => monday(now));
+  const [mode, setModeRaw] = useState<'month' | 'week'>(prefs.get('mode') === 'week' ? 'week' : 'month');
+  const [selD, setSelD] = useState(today);
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const dir = useRef(0);
+  const setCur = useCallback((n: number, d = 0) => { dir.current = d; setCurRaw(Math.min(R.maxI, Math.max(R.minI, n))); }, [R]);
+  const setMode = useCallback((m: 'month' | 'week') => { prefs.set('mode', m); setModeRaw(m); }, []);
+  const toggleSel = useCallback((id: string) => {
+    setSel((s) => {
+      const n = new Set(s);
+      n.has(id) ? n.delete(id) : n.add(id);
+      return n;
+    });
+  }, []);
+  useEffect(() => { if (sel.size && sel.size >= data.venues.length) setSel(new Set()); }, [sel, data.venues.length]);
+
+  // ---- нижняя панель (sheet) ----
+  const [sheet, setSheet] = useState<{ node: ReactNode; key: string; open: boolean }>({ node: null, key: '', open: false });
+  const openSheet = useCallback((node: ReactNode, key = '') => setSheet({ node, key, open: true }), []);
+  const closeSheet = useCallback(() => setSheet((s) => ({ ...s, open: false })), []);
+
+  // ---- всплывающие сообщения ----
+  const [toastS, setToast] = useState<ToastState | null>(null);
+  const toast = useCallback((msg: string, undo?: () => void) => setToast((p) => ({ msg, undo, n: (p?.n || 0) + 1 })), []);
+
+  // ---- напоминания и бэкап ----
+  const [dismissed, setDismissed] = useState<Set<string>>(() => new Set(prefs.json<string[]>('dismissed', [])));
+  const saveDism = (d: Set<string>) => { prefs.set('dismissed', JSON.stringify([...d].slice(-500))); setDismissed(new Set(d)); };
+  const [bkSnooze, setBkSnooze] = useState(() => +(prefs.get('bkSnooze') || 0));
+  const [lastBackup, setLastBackup] = useState(() => +(prefs.get('lastBackup') || 0));
+  const needBk = Date.now() - lastBackup > 7 * 864e5;
+  const bkRem = needBk && Date.now() - bkSnooze > 7 * 864e5;
+  const dismiss = useCallback((keys: string[]) => {
+    const d = new Set(dismissed);
+    const prevSn = bkSnooze;
+    for (const k of keys) { if (k === 'backup') { prefs.set('bkSnooze', String(Date.now())); setBkSnooze(Date.now()); } else d.add(k); }
+    saveDism(d);
+    return () => {
+      const d2 = new Set(d);
+      for (const k of keys) d2.delete(k);
+      saveDism(d2);
+      if (keys.includes('backup')) { prevSn ? prefs.set('bkSnooze', String(prevSn)) : prefs.del('bkSnooze'); setBkSnooze(prevSn); }
+    };
+  }, [dismissed, bkSnooze]);
+  const markBackup = useCallback(() => { const n = Date.now(); prefs.set('lastBackup', String(n)); setLastBackup(n); }, []);
+
+  // ---- обучение ----
+  const [tourOn, setTourOn] = useState(false);
+  const flashRef = useRef<{ id: string; date: string } | null>(null);
+
+  // ---- действия с данными ----
+  const actions = useMemo(() => ({
+    saveBooking: (b: Booking) => store.putBooking(b),
+    removeBooking: (id: string) => store.deleteBooking(id),
+    saveVenue: (v: Venue) => store.putVenue(v),
+    removeVenue: (id: string) => store.deleteVenue(id),
+    replace: (d: Data) => store.replaceAll(d),
+    loadDemo: () => store.replaceAll(demoData(new Date())),
+    clearAll: () => store.replaceAll({ venues: [], bookings: [] }),
+  }), []);
+
+  useEffect(() => { store.persist(); }, []);
+
+  return {
+    now, today, R, data, ready, i18n, lang, langPref, setLang,
+    view, go, cur, setCur, dir, wk, setWk, mode, setMode, selD, setSelD, sel, setSel, toggleSel,
+    sheet, openSheet, closeSheet, toastS, toast, setToast,
+    dismissed, dismiss, needBk, bkRem, lastBackup, markBackup,
+    tourOn, setTourOn, flashRef, ...actions,
+  };
+}
+
+export type App = ReturnType<typeof useApp_>;
+const Ctx = createContext<App | null>(null);
+
+export function AppProvider({ children }: { children: ReactNode }) {
+  const app = useApp_();
+  return (
+    <Ctx.Provider value={app}>
+      <I18nCtx.Provider value={app.i18n}>{children}</I18nCtx.Provider>
+    </Ctx.Provider>
+  );
+}
+
+export const useApp = () => {
+  const a = useContext(Ctx);
+  if (!a) throw new Error('useApp вне AppProvider');
+  return a;
+};

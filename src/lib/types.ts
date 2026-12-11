@@ -1,0 +1,52 @@
+export type Status = 'pending' | 'confirmed' | 'cancelled';
+export type VenueIcon = 'glass' | 'sofa' | 'star' | 'venues';
+/** Пустая строка — поле не заполнено. */
+export type Num = number | '';
+
+export interface Venue {
+  id: string;
+  name: string;
+  cap: number;
+  color: string;
+  icon: VenueIcon;
+  feat: string[];
+  desc: string;
+  /** data:image/jpeg;base64,… или пусто */
+  photo: string;
+  /** Принимает брони */
+  on: boolean;
+}
+
+export interface Booking {
+  id: string;
+  venue: string;
+  /** Дата начала, YYYY-MM-DD */
+  date: string;
+  /** Дата окончания, YYYY-MM-DD (может быть позже date: аренда на сутки и дольше) */
+  endDate: string;
+  /** HH:MM */
+  start: string;
+  /** HH:MM */
+  end: string;
+  client: string;
+  phone: string;
+  guests: Num;
+  type: string;
+  title: string;
+  total: Num;
+  deposit: Num;
+  paid: Num;
+  status: Status;
+  note: string;
+  receipt: string;
+}
+
+export interface Data {
+  venues: Venue[];
+  bookings: Booking[];
+}
+
+export const TYPES = ['wedding', 'birthday', 'corporate', 'anniversary', 'christening', 'prom', 'other'] as const;
+export const FEATS = ['tables', 'sofas', 'lights', 'projector', 'sound', 'stage', 'kitchen', 'parking'] as const;
+export const COLORS = ['#6738F5', '#168BFF', '#E0479E', '#14B8A6', '#F59E0B', '#A855F7', '#EF4444', '#64748B'] as const;
+export const VICONS: VenueIcon[] = ['glass', 'sofa', 'star', 'venues'];
