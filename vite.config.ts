@@ -19,7 +19,7 @@ export default defineConfig({
       manifest: {
         name: 'EventArs',
         short_name: 'EventArs',
-        description: 'Календарь бронирования помещений / Kalendarz rezerwacji sal',
+        description: 'Venue booking calendar · Kalendarz rezerwacji sal · Календарь бронирования помещений',
         start_url: './',
         scope: './',
         display: 'standalone',

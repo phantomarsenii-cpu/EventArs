@@ -1,5 +1,5 @@
 import { getMeta, readAll, setMeta } from '../db/db';
-import { browserLang, makeI18n } from '../i18n/core';
+import { browserLang, isLang, makeI18n, type NotePack } from '../i18n/core';
 import { dueReminders, noteText, NOTIFY_DEFAULT, type NotifySettings } from './notify';
 
 export type Show = (title: string, o: NotificationOptions & { data?: unknown }) => Promise<void>;
@@ -16,7 +16,9 @@ export async function deliver(show: Show | null, now = Date.now(), baseline = fa
   // Подключён push с сервера — показывает он (иначе одно напоминание придёт дважды).
   if (!baseline && (await getMeta<unknown>('pushDevice', null))) return 0;
   const [data, lb, lp, sent, auth] = await Promise.all([readAll(), getMeta<number>('lastBackup', 0), getMeta<string>('lang', 'auto'), getMeta<string[]>('sent', []), getMeta<unknown>('auth', null)]);
-  const i = makeI18n(lp === 'ru' || lp === 'pl' ? lp : browserLang());
+  const pack = await getMeta<NotePack | null>('notePack', null);
+  const L = isLang(lp) ? lp : browserLang();
+  const i = makeI18n(L, pack?.currency || 'EUR', pack && pack.lang === L ? pack.dict : undefined);
   const done = new Set(sent);
   const due = dueReminders(data, auth ? { ...s, backup: false } : s, now, lb).filter((x) => !done.has(x.tag));
   let n = 0;

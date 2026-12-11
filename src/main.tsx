@@ -13,6 +13,8 @@ import { isOldAddress } from './lib/moved';
 import { LoginGate } from './components/LoginGate';
 import { useApp } from './state';
 import { cloudOn } from './lib/api';
+import { browserLang, isLang, loadLang } from './i18n';
+import { prefs } from './lib/prefs';
 
 /** Без входа через Google приложением не пользуются: сначала окно входа. */
 function Gate() {
@@ -22,10 +24,12 @@ function Gate() {
   return app.auth ? <App /> : <LoginGate />;
 }
 
-createRoot(document.getElementById('root')!).render(
+// словарь языка загружается до первого кадра (из кэша приложения — мгновенно)
+const startLang = prefs.get('lang');
+loadLang(isLang(startLang) ? startLang : browserLang()).then(() => createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AppProvider>
       {isOldAddress() ? <Moved /> : <Gate />}
     </AppProvider>
   </StrictMode>,
-);
+));

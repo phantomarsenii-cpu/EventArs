@@ -2,7 +2,8 @@ import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
 import { describe, expect, it } from 'vitest';
 import { dueReminders, nextAt, noteText, NOTIFY_DEFAULT } from './notify';
-import { makeI18n } from '../i18n/core';
+import { LANGS, langLoaded, makeI18n, notePack } from '../i18n/core';
+import { loadLang } from '../i18n/load';
 import { EventArsDB } from '../db/db';
 import type { Booking, Data } from './types';
 
@@ -51,16 +52,29 @@ describe('push-напоминания', () => {
   it('таймер на ближайшее напоминание', () => {
     expect(nextAt(D([B({ deposit: 0 })]), ON, at('2026-06-09T12:00'), at('2026-06-09T00:00'))).toBe(at('2026-06-09T18:00'));
   });
-  it('текст на обоих языках', () => {
+  it('текст на всех языках, в т.ч. из notePack фонового воркера', async () => {
     const d = D([B({})]);
     const [x] = dueReminders(d, ON, at('2026-06-10T12:00'), at('2026-06-09T00:00')).filter((y) => y.kind === 'soon');
-    for (const l of ['ru', 'pl'] as const) {
-      const i = makeI18n(l);
-      const n = noteText(x, d, i.t, i.fmtMid, i.money, i.fmtDay, 0);
-      expect(n.title).toContain('Sala A');
-      expect(n.title).toContain('14:00');
-      expect(n.body).toContain('Anna');
+    const en = makeI18n('en');
+    const enTitle = noteText(x, d, en.t, en.fmtMid, en.money, en.fmtDay, 0).title;
+    for (const [l] of LANGS) {
+      await loadLang(l);
+      expect(langLoaded(l)).toBe(true);
+      const pack = notePack(l, 'PLN');
+      for (const i of [makeI18n(l, 'PLN'), makeI18n(l, pack.currency, pack.dict)]) {
+        const n = noteText(x, d, i.t, i.fmtMid, i.money, i.fmtDay, 0);
+        expect(n.title).toContain('Sala A');
+        expect(n.title).toContain('14:00');
+        expect(n.body).toContain('Anna');
+        expect(n.title + n.body).not.toMatch(/\{\w+\}/);
+        if (l !== 'en') expect(n.title).not.toBe(enTitle);
+      }
     }
+  });
+  it('сумма в выбранной валюте', () => {
+    expect(makeI18n('en', 'USD').money(1500)).toMatch(/\$/);
+    expect(makeI18n('en', 'PLN').money(1500)).toMatch(/zł/);
+    expect(makeI18n('en', 'UAH').money(1500)).toMatch(/₴/);
   });
 });
 

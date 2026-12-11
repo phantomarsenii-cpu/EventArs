@@ -35,13 +35,13 @@ export function personalCompany(env: TeamEnv, uid: string, name: string, now = D
 
 export async function listCompanies(env: TeamEnv, uid: string) {
   const r = await env.DB.prepare(
-    `SELECT c.id, c.name, m.role, m.perms, c.owner_id, u.email AS owner_email, u.name AS owner_name,
+    `SELECT c.id, c.name, c.currency, m.role, m.perms, c.owner_id, u.email AS owner_email, u.name AS owner_name,
             (SELECT count(*) FROM members x WHERE x.company_id=c.id) AS members
      FROM members m JOIN companies c ON c.id=m.company_id LEFT JOIN users u ON u.id=c.owner_id
      WHERE m.user_id=? ORDER BY (c.id=?) DESC, c.created`,
-  ).bind(uid, uid).all<{ id: string; name: string; role: Role; perms: string | null; owner_id: string; owner_email: string; owner_name: string; members: number }>();
+  ).bind(uid, uid).all<{ id: string; name: string; currency: string | null; role: Role; perms: string | null; owner_id: string; owner_email: string; owner_name: string; members: number }>();
   return r.results.map((c) => ({
-    id: c.id, name: c.name, role: c.role, perms: permsOf(c.role, c.perms), personal: c.id === uid, members: c.members,
+    id: c.id, name: c.name, currency: c.currency || null, role: c.role, perms: permsOf(c.role, c.perms), personal: c.id === uid, members: c.members,
     owner: { email: c.owner_email || '', name: c.owner_name || '' },
   }));
 }
@@ -62,6 +62,15 @@ export async function renameCompany(env: TeamEnv, uid: string, company: string, 
   if (!a.perms.includes('team')) throw forbidden();
   if (!isStr(name, 80) || !name.trim()) throw bad('name');
   await env.DB.prepare('UPDATE companies SET name=? WHERE id=?').bind(name.trim(), company).run();
+  return { ok: true };
+}
+
+/** Валюта компании для всей команды: код ISO 4217 или null (по региону устройства). */
+export async function setCurrency(env: TeamEnv, uid: string, company: string, currency: unknown) {
+  const a = await accessIn(env, uid, company);
+  if (!a.perms.includes('team')) throw forbidden();
+  if (currency !== null && !(typeof currency === 'string' && /^[A-Z]{3}$/.test(currency))) throw bad('currency');
+  await env.DB.prepare('UPDATE companies SET currency=? WHERE id=?').bind(currency, company).run();
   return { ok: true };
 }
 

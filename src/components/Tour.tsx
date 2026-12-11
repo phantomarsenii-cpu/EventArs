@@ -228,7 +228,7 @@ export function Tour() {
             <>
               <span className="tr-small">{t(app.langPref === 'auto' ? 'tr_langAuto' : 'tr_langManual')}</span>
               <div className="tr-lang">
-                {LANGS.map(([k, nm, c]) => (
+                {[...LANGS].sort((a, b) => +(b[0] === app.lang) - +(a[0] === app.lang)).map(([k, nm, c]) => (
                   <button key={k} data-trl={k} aria-pressed={k === app.lang} onClick={() => app.setLang(k === browserLang() ? 'auto' : k)}>
                     <span className="cd">{c}</span>{nm}
                   </button>

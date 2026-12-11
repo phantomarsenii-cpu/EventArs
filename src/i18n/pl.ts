@@ -1,7 +1,7 @@
 // Polski słownik interfejsu.
 import type { Key } from './ru';
 
-export const pl: Partial<Record<Key, string>> = {
+export const pl: Record<Key, string> = {
  "rm_del": "Powiadomienie usunięte",
  "rm_undo": "Cofnij",
  "rm_clear": "Wyczyść wszystkie",
@@ -431,5 +431,16 @@ export const pl: Partial<Record<Key, string>> = {
  "tf_bad": "Kod nie pasuje: jest błędny, został użyty lub wygasł. Pobierz nowy.",
  "tf_noClip": "W schowku nie ma kodu — wpisz go ręcznie.",
  "tf_err": "Nie udało się — sprawdź internet i spróbuj ponownie.",
- "tf_google": "Jesteś zalogowany przez Google: w aplikacji wystarczy zalogować się tym samym kontem — rezerwacje wczytają się same."
+ "tf_google": "Jesteś zalogowany przez Google: w aplikacji wystarczy zalogować się tym samym kontem — rezerwacje wczytają się same.",
+ "lang_search": "Szukaj języka",
+ "nothingFound": "Nic nie znaleziono",
+ "change": "Zmień",
+ "cur_title": "Waluta",
+ "cur_info": "Symbol waluty dla wszystkich kwot firmy. Kwoty nie są przeliczane po kursie — zmienia się tylko oznaczenie.",
+ "cur_autoNote": "Według regionu urządzenia: {c}",
+ "cur_search": "Nazwa lub kod waluty",
+ "cur_saved": "Waluta zapisana dla całej firmy",
+ "cur_ownerOnly": "Walutę firmy zmienia właściciel lub osoba z uprawnieniem „Zespół”.",
+ "cur_popular": "Popularne",
+ "cur_all": "Wszystkie waluty"
 };

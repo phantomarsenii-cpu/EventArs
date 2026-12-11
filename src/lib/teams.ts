@@ -2,7 +2,7 @@ import { api, getAuth } from './api';
 import { prefs } from './prefs';
 import type { Perm, Role } from './roles';
 
-export interface Company { id: string; name: string; role: Role; perms: Perm[]; personal: boolean; members: number; owner: { email: string; name: string } }
+export interface Company { id: string; name: string; currency?: string | null; role: Role; perms: Perm[]; personal: boolean; members: number; owner: { email: string; name: string } }
 export interface Member { id: string; role: Role; perms: Perm[]; email: string; name: string; me: boolean; created: number }
 export interface Invite { id: string; role: Role; perms: Perm[]; created: number; expires: number }
 export interface NewInvite extends Invite { token: string; url: string }
@@ -17,6 +17,8 @@ const e = encodeURIComponent;
 export const listCompanies = async () => (await api<{ companies: Company[] }>('/companies', { auth: await authed() })).companies;
 export const createCompany = async (name: string) => api<{ id: string }>('/companies', { body: { name }, auth: await authed() });
 export const renameCompany = async (c: string, name: string) => api(`/companies/${e(c)}`, { method: 'PUT', body: { name }, auth: await authed() });
+/** Валюта компании (для всей команды); null — по региону устройства. */
+export const setCompanyCurrency = async (c: string, currency: string | null) => api(`/companies/${e(c)}`, { method: 'PUT', body: { currency }, auth: await authed() });
 export const listMembers = async (c: string) => (await api<{ members: Member[] }>(`/companies/${e(c)}/members`, { auth: await authed() })).members;
 export const setAccess = async (c: string, u: string, role: Role, perms: Perm[]) => api(`/companies/${e(c)}/members/${e(u)}`, { method: 'PUT', body: { role, perms }, auth: await authed() });
 export const removeMember = async (c: string, u: string) => api(`/companies/${e(c)}/members/${e(u)}`, { method: 'DELETE', auth: await authed() });

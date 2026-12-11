@@ -176,6 +176,21 @@ const owner = (await get(`/companies/${CO}/members`, AD)).members.find((m) => m.
 ok((await post(`/companies/${CO}/members/${owner}`, undefined, AD, 'DELETE')).status === 403, 'админ не может удалить владельца');
 r = await (await post('/sync', { company: CO, since: 0, changes: [{ kind: 'venue', id: 'v2', updated: 9200, data: { id: 'v2', name: 'Админский' } }] }, AD)).json();
 ok(r.restore.length === 0, 'админ может менять помещения');
+// --- валюта компании: общая для команды, меняет владелец (или с правом «Команда») ---
+const nm0 = (await get('/companies', A)).companies.find((c) => c.id === CO).name;
+ok((await get('/companies', A)).companies.find((c) => c.id === CO).currency === null, 'валюта по умолчанию не задана');
+ok((await post(`/companies/${CO}`, { currency: 'PLN' }, A, 'PUT')).status === 200, 'владелец задал валюту PLN');
+let co = (await get('/companies', C)).companies.find((c) => c.id === CO);
+ok(co.currency === 'PLN' && co.name === nm0, 'участник видит PLN, название не изменилось');
+ok((await post(`/companies/${CO}`, { currency: 'USD' }, C, 'PUT')).status === 403, 'участник «просмотр» не меняет валюту');
+ok((await post(`/companies/${CO}`, { currency: 'zł' }, A, 'PUT')).status === 400, 'неверный код валюты — ошибка');
+ok((await post(`/companies/${CO}`, { currency: 'pln1' }, A, 'PUT')).status === 400, 'неверный код валюты (2) — ошибка');
+const X = { Authorization: 'Bearer ' + (await (await post('/auth/exchange', { code: (await login('g7', 'N7')).split('#login=')[1], nonce: 'N7' })).json()).token };
+ok((await post(`/companies/${CO}`, { currency: 'EUR' }, X, 'PUT')).status === 403, 'чужой не меняет валюту');
+ok(!(await get('/companies', X)).companies.some((c) => c.id === CO), 'чужой не видит валюту чужой компании');
+ok((await get('/companies', A)).companies.find((c) => c.id === CO).currency === 'PLN', 'после отказов осталась PLN');
+ok((await post(`/companies/${CO}`, { currency: null }, A, 'PUT')).status === 200 && (await get('/companies', A)).companies.find((c) => c.id === CO).currency === null, 'сброс на «по региону»');
+await post(`/companies/${CO}`, { currency: 'UAH' }, A, 'PUT');
 ok((await post(`/companies/${CO}/members/${cid}`, undefined, AD, 'DELETE')).status === 200, 'админ удалил участника «просмотр»');
 ok((await post('/sync', { company: CO, since: 0, changes: [] }, C)).status === 403, 'удалённый участник больше не видит данные');
 ok((await post(`/companies/${CO}/members/${owner}`, undefined, A, 'DELETE')).status === 403, 'владелец не может выйти из своей компании');

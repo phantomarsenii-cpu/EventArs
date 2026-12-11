@@ -370,7 +370,12 @@ async function route(req: Request, env: Env): Promise<Response> {
     if (!c) {
       if (req.method === 'GET') return json({ companies: await teams.listCompanies(env, uid) });
       if (req.method === 'POST') return json(await teams.createCompany(env, uid, (await body<{ name?: string }>(req)).name));
-    } else if (p.length === 2 && req.method === 'PUT') return json(await teams.renameCompany(env, uid, c, (await body<{ name?: string }>(req)).name));
+    } else if (p.length === 2 && req.method === 'PUT') {
+      const b = await body<{ name?: string; currency?: string | null }>(req);
+      if (b.currency !== undefined) await teams.setCurrency(env, uid, c, b.currency);
+      if (b.name !== undefined || b.currency === undefined) await teams.renameCompany(env, uid, c, b.name);
+      return json({ ok: true });
+    }
     else if (p[2] === 'members') {
       if (p.length === 3 && req.method === 'GET') return json(await teams.listMembers(env, uid, c));
       if (p.length === 4 && req.method === 'PUT') { const b = await body<{ role?: string; perms?: unknown }>(req); return json(await teams.setAccess(env, uid, c, p[3], b.role, b.perms)); }

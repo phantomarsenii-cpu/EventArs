@@ -1,5 +1,5 @@
 import { delMeta, getMeta, readAll, setMeta } from '../db/db';
-import { browserLang, makeI18n } from '../i18n/core';
+import { browserLang, isLang, makeI18n, type NotePack } from '../i18n/core';
 import { api, ApiError, cloudOn, getAuth, serverConfig } from './api';
 import { noteText, NOTIFY_DEFAULT, upcoming, type NotifySettings } from './notify';
 
@@ -60,7 +60,9 @@ export async function uploadSchedule(retry = true): Promise<boolean> {
   const s = { ...NOTIFY_DEFAULT, ...(await getMeta<NotifySettings>('notify', NOTIFY_DEFAULT)) };
   const auth = await getAuth();
   const [data, lb, lp, sent] = await Promise.all([readAll(), getMeta<number>('lastBackup', 0), getMeta<string>('lang', 'auto'), getMeta<string[]>('sent', [])]);
-  const i = makeI18n(lp === 'ru' || lp === 'pl' ? lp : browserLang());
+  const pack = await getMeta<NotePack | null>('notePack', null);
+  const L = isLang(lp) ? lp : browserLang();
+  const i = makeI18n(L, pack?.currency || 'EUR', pack && pack.lang === L ? pack.dict : undefined);
   // с облаком бэкап делается сам — напоминание о файле не нужно
   const rules = auth ? { ...s, backup: false } : s;
   const items = upcoming(data, rules, Date.now(), lb, new Set(sent)).slice(0, 500).map((x) => {

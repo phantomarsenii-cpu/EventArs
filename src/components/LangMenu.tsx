@@ -16,6 +16,9 @@ export function LangMenu() {
   useEffect(() => {
     if (!open) return;
     const f = box.current?.querySelector<HTMLElement>('.lmenu [aria-checked=true]') || box.current?.querySelector<HTMLElement>('.lmenu button');
+    // Список длинный и прокручивается: выбранный язык — в середину меню (страницу не двигаем).
+    const m = box.current?.querySelector<HTMLElement>('.lmenu');
+    if (m && f) m.scrollTop += f.getBoundingClientRect().top - m.getBoundingClientRect().top - (m.clientHeight - f.offsetHeight) / 2;
     const id = setTimeout(() => f?.focus({ preventScroll: true }), 40);
     const down = (e: PointerEvent) => { if (!(e.target as Element).closest('#lngB')) setOpen(false); };
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); btn.current?.focus(); } };

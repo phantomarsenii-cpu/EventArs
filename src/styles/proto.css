@@ -419,3 +419,13 @@ main{overflow-x:hidden}
 @keyframes gbShine{0%{transform:translateX(-160%) skewX(-18deg)}28%,100%{transform:translateX(330%) skewX(-18deg)}}
 @keyframes gbSpin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.gbtn,.gbtn *,.gbtn::after{animation:none!important}.gbtn::after{display:none}}
+/* Выбор языка и валюты: строки со знаком слева и галочкой у выбранного; меню языка в шапке листается */
+.lmenu{max-height:min(70vh,560px);overflow-y:auto;overscroll-behavior:contain}
+.li.pk .pk-m{font-size:15px;font-weight:800;letter-spacing:-.01em;white-space:nowrap}
+.li.pk.on{border-color:color-mix(in srgb,var(--vi) 70%,transparent);background:color-mix(in srgb,var(--vi) 14%,var(--card))}
+.li.pk .pk-ck{width:22px;height:22px;color:var(--ok)}
+.li.pk small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.li:disabled{opacity:1;cursor:default}
+.tr-lang{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:2px 2px 4px;margin:12px -2px 0;scroll-snap-type:x proximity}
+.tr-lang::-webkit-scrollbar{display:none}
+.tr-lang button{flex:none;scroll-snap-align:start}

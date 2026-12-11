@@ -1,6 +1,8 @@
 import { useRef, useState, type CSSProperties } from 'react';
 import { useApp } from '../state';
-import { LNAME, browserLang, useI18n } from '../i18n';
+import { LNAME, useI18n } from '../i18n';
+import { CurrencySheet, LangSheet } from '../sheets/Pickers';
+import { currencyName, currencySymbol } from '../lib/currency';
 import { installNow, useInstallState } from '../components/InstallHelp';
 import { TransferIn, TransferOut } from '../components/Transfer';
 import { Icon } from '../components/Icon';
@@ -158,9 +160,6 @@ export function Settings() {
       app.openSheet(<RestoreSheet d={r.data} at={r.exportedAt} />, 'restore');
     });
   };
-  const opt = (val: 'auto' | 'ru' | 'pl', title: string, sub?: string) => (
-    <label className="opt"><input type="radio" name="lng" value={val} checked={langPref === val} onChange={() => app.setLang(val)} /><span><b>{title}</b>{sub && <small>{sub}</small>}</span></label>
-  );
   return (
     <>
       <div className="hd"><h2>{t('nav_settings')}</h2></div>
@@ -193,7 +192,17 @@ export function Settings() {
       <p className="empty">{t('tourInfo')}</p>
       <button className="btn ghost" style={{ marginBottom: 8 }} onClick={() => app.setTourOn(true)}><Icon n="tour" />{t('tourAgain')}</button>
       <h3 className="sec"><Icon n="globe" /> {t('langTitle')}</h3>
-      {opt('auto', t('auto'), t('autoNote', { l: LNAME[browserLang()] }))}{opt('ru', 'Русский')}{opt('pl', 'Polski')}
+      <button className="li" id="set-lang" onClick={() => app.openSheet(<LangSheet />, 'lang')}>
+        <span className="av"><Icon n="globe" /></span>
+        <span><b>{LNAME[app.lang]}</b><small>{langPref === 'auto' ? t('auto') : t('change')}</small></span><Icon n="r" />
+      </button>
+      <h3 className="sec" id="cur">{t('cur_title')}</h3>
+      <button className="li" id="set-cur" disabled={!!app.company && !app.can.team} onClick={() => app.openSheet(<CurrencySheet />, 'cur')}>
+        <span className="av" style={{ fontSize: currencySymbol(app.currency, app.i18n.loc).length > 2 ? 13 : 18 }}>{currencySymbol(app.currency, app.i18n.loc)}</span>
+        <span><b>{currencyName(app.currency, app.i18n.loc).replace(/^./, (c) => c.toUpperCase())}</b><small>{app.currency + (app.companyCurrency ? '' : ' · ' + t('auto'))}</small></span>
+        {(!app.company || app.can.team) && <Icon n="r" />}
+      </button>
+      <p className="empty">{app.company && !app.can.team ? t('cur_ownerOnly') : t('cur_info')}</p>
       <h3 className="sec" id="ct"><Icon n="mail" /> {t('ct_title')}</h3>
       <p className="empty">{t('ct_info')}</p>
       <ContactLinks />

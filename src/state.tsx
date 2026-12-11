@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import * as store from './db/db';
-import { browserLang, I18nCtx, makeI18n, type Lang } from './i18n';
+import { browserLang, I18nCtx, isLang, loadLang, makeI18n, notePack, type Lang } from './i18n';
+import { autoCurrency, cleanCurrency } from './lib/currency';
 import { demoData } from './lib/demo';
 import { prefs } from './lib/prefs';
 import { monday, range, ymd } from './lib/dates';
@@ -11,7 +12,7 @@ import { checkNow, enableNotifications, notifySupported, registerBackground, unr
 import { getAuth, type Auth } from './lib/api';
 import { accessLost, completeLogin, deleteCloud as deleteCloud_, dropCompany, loginOnStart, logout as logout_, switchCompany, syncEvents, syncKeys, syncNow, syncState, type SyncState } from './lib/sync';
 import { bookingNeeds, can as canOf, isPerm, isRole, PERMS, type Perm, type Role } from './lib/roles';
-import { clearInvite, inviteOnStart, listCompanies, type Company } from './lib/teams';
+import { clearInvite, inviteOnStart, listCompanies, setCompanyCurrency, type Company } from './lib/teams';
 import { disablePush, enablePush, getDevice, pushSupported, uploadSchedule } from './lib/pushsub';
 
 export type View = 'cal' | 'stats' | 'venues' | 'clients' | 'settings' | 'account' | 'team';
@@ -49,6 +50,13 @@ function navInit() {
   }
 }
 
+/** Валюта при запуске — до ответа сервера: из сохранённого списка компаний. */
+function startCurrency(): string {
+  const list = prefs.json<Company[]>('companies', []);
+  const c = ACTIVE ? list.find((x) => x.id === ACTIVE) : list.find((x) => x.personal);
+  return cleanCurrency(c?.currency) || cleanCurrency(prefs.get('currency')) || autoCurrency();
+}
+
 export interface ToastState { msg: string; undo?: () => void; n: number }
 
 function useApp_() {
@@ -63,12 +71,17 @@ function useApp_() {
 
   // ---- язык ----
   const saved = prefs.get('lang');
-  const [langPref, setLangPref] = useState<'auto' | Lang>(saved === 'ru' || saved === 'pl' ? saved : 'auto');
+  const [langPref, setLangPref] = useState<'auto' | Lang>(isLang(saved) ? saved : 'auto');
   const lang: Lang = langPref === 'auto' ? browserLang() : langPref;
-  const i18n = useMemo(() => makeI18n(lang), [lang]);
+  // валюта: выбранная для компании (кэш списка компаний), иначе своя на устройстве, иначе по региону
+  const [currency, setCurrencyS] = useState(() => startCurrency());
+  const i18n = useMemo(() => makeI18n(lang, currency), [lang, currency]);
+  /** Словарь языка загружается до переключения — интерфейс не мелькает английским. */
   const setLang = useCallback((l: 'auto' | Lang) => {
-    if (l === 'auto') prefs.del('lang'); else prefs.set('lang', l);
-    setLangPref(l);
+    loadLang(l === 'auto' ? browserLang() : l).then(() => {
+      if (l === 'auto') prefs.del('lang'); else prefs.set('lang', l);
+      setLangPref(l);
+    });
   }, []);
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -213,6 +226,26 @@ function useApp_() {
   const can = useMemo(() => canOf(role, perms), [role, perms]);
   canRef.current = can;
   const openCompany = useCallback((id: string | null) => switchCompany(id, personal?.id), [personal]);
+  // ---- валюта компании ----
+  const companyCurrency = cleanCurrency(company?.currency) ?? (company ? null : cleanCurrency(prefs.get('currency')));
+  useEffect(() => { setCurrencyS(companyCurrency || autoCurrency()); }, [companyCurrency]);
+  /** Сменить валюту для всей компании (или на устройстве, если компании нет); null — по региону. */
+  const setCurrency = useCallback(async (c: string | null) => {
+    if (!company) {
+      if (c) prefs.set('currency', c); else prefs.del('currency');
+      setCurrencyS(c || autoCurrency());
+      return true;
+    }
+    const prev = companies;
+    const next = companies.map((x) => (x.id === company.id ? { ...x, currency: c } : x));
+    setCompaniesS(next);
+    prefs.set('companies', JSON.stringify(next));
+    try { await setCompanyCurrency(company.id, c); return true; } catch {
+      setCompaniesS(prev);
+      prefs.set('companies', JSON.stringify(prev));
+      return false;
+    }
+  }, [company, companies]);
   // приглашение по ссылке ждёт, пока его примут на странице «Команда»
   const [invite, setInviteS] = useState<string | null>(inviteOnStart);
   const dropInvite = useCallback(() => { clearInvite(); setInviteS(null); }, []);
@@ -263,6 +296,8 @@ function useApp_() {
   const [notify, setNotifyRaw] = useState<NotifySettings>(NOTIFY_DEFAULT);
   useEffect(() => { store.getMeta('notify', NOTIFY_DEFAULT).then((s) => setNotifyRaw({ ...NOTIFY_DEFAULT, ...s })); }, []);
   useEffect(() => { store.setMeta('lang', langPref); }, [langPref]);
+  // строки уведомлений для фона (service worker не загружает словари) и валюта сумм в них
+  useEffect(() => { store.setMeta('notePack', notePack(lang, currency)); }, [lang, currency]);
   useEffect(() => { store.setMeta('lastBackup', lastBackup); }, [lastBackup]);
   const [pushOn, setPushOn] = useState(false);
   useEffect(() => { getDevice().then((d) => setPushOn(!!d)); }, []);
@@ -349,7 +384,7 @@ function useApp_() {
   }, [ready]);
 
   return {
-    now, today, R, data, ready, i18n, lang, langPref, setLang,
+    now, today, R, data, ready, i18n, lang, langPref, setLang, currency, companyCurrency, setCurrency,
     view, go, cur, setCur, dir, wk, setWk, mode, setMode, selD, setSelD, sel, setSel, toggleSel,
     sheet, openSheet, closeSheet, toastS, toast, setToast,
     dismissed, dismiss, needBk, bkRem, lastBackup, markBackup, notify, setNotify, pushOn,
