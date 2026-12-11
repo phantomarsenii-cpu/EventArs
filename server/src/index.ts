@@ -77,7 +77,8 @@ async function googleRedirect(req: Request, env: Env): Promise<Response> {
   const back = (frag: string) => Response.redirect(env.APP_URL + '#' + frag, 303);
   try {
     const f = await req.formData();
-    const g = await verifyGoogle(String(f.get('credential') || ''), env.GOOGLE_CLIENT_ID, env.GOOGLE_JWKS_URL);
+    // кнопка приложения (OpenID Connect) присылает id_token, официальная кнопка Google — credential
+    const g = await verifyGoogle(String(f.get('id_token') || f.get('credential') || ''), env.GOOGLE_CLIENT_ID, env.GOOGLE_JWKS_URL);
     const uid = await upsertUser(env, g);
     const code = randomToken(24);
     await env.DB.prepare('INSERT INTO logins (code, user_id, nonce, created) VALUES (?,?,?,?)').bind(code, uid, g.nonce || null, Date.now()).run();

@@ -51,6 +51,14 @@ const bad1 = await fetch(API + '/auth/google', { method: 'POST', redirect: 'manu
 ok(bad1.headers.get('location').endsWith('#loginError=1'), 'forged token rejected');
 const bad2 = await fetch(API + '/auth/google', { method: 'POST', redirect: 'manual', body: new URLSearchParams({ credential: await idTok('g1', 'N1', privateKey, 'other-app') }) });
 ok(bad2.headers.get('location').endsWith('#loginError=1'), 'foreign audience rejected');
+// кнопка приложения: Google присылает поле id_token (OpenID Connect, form_post)
+const oi = await fetch(API + '/auth/google', { method: 'POST', redirect: 'manual', body: new URLSearchParams({ id_token: await idTok('g1', 'N9'), state: '' }) });
+const oiCode = (oi.headers.get('location') || '').split('#login=')[1];
+ok(oiCode && (await (await post('/auth/exchange', { code: oiCode, nonce: 'N9' })).json()).user.email === 'g1@gmail.com', 'id_token (app button) login');
+const oiBad = await fetch(API + '/auth/google', { method: 'POST', redirect: 'manual', body: new URLSearchParams({ id_token: await idTok('g1', 'N9', other.privateKey) }) });
+ok(oiBad.headers.get('location').endsWith('#loginError=1'), 'forged id_token rejected');
+const oiErr = await fetch(API + '/auth/google', { method: 'POST', redirect: 'manual', body: new URLSearchParams({ error: 'access_denied' }) });
+ok(oiErr.headers.get('location').endsWith('#loginError=1'), 'cancelled at Google → loginError');
 // второе устройство того же аккаунта, и другой аккаунт
 const s2 = await (await post('/auth/exchange', { code: (await login('g1', 'N2')).split('#login=')[1], nonce: 'N2' })).json();
 const s3 = await (await post('/auth/exchange', { code: (await login('g2', 'N3')).split('#login=')[1], nonce: 'N3' })).json();
