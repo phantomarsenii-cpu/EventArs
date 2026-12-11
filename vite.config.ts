@@ -15,7 +15,7 @@ export default defineConfig({
       strategies: 'injectManifest',
       srcDir: 'src',
       filename: 'sw.ts',
-      includeAssets: ['logo.png', 'favicon.png', 'apple-touch-icon.png'],
+      includeAssets: ['logo.png', 'favicon.png', 'apple-touch-icon.png', 'privacy.html'],
       manifest: {
         name: 'EventArs',
         short_name: 'EventArs',

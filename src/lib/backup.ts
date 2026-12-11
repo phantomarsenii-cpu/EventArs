@@ -13,6 +13,7 @@ const str = (v: unknown, max = 2000) => (typeof v === 'string' ? v : v == null ?
 const num = (v: unknown): Num => (v === '' || v == null || !isFinite(+v!) ? '' : Math.max(0, +v!));
 const img = (v: unknown) => (typeof v === 'string' && /^data:image\/(png|jpe?g|webp|gif);base64,/.test(v) ? v : '');
 const hex = (v: unknown) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : COLORS[0]);
+const upd = (v: unknown) => (typeof v === 'number' && isFinite(v) && v > 0 ? { updatedAt: Math.round(v) } : {});
 const ST: Status[] = ['pending', 'confirmed', 'cancelled'];
 
 export function cleanVenue(x: any): Venue | null {
@@ -27,6 +28,7 @@ export function cleanVenue(x: any): Venue | null {
     desc: str(x.desc),
     photo: img(x.photo),
     on: x.on !== false,
+    ...upd(x.updatedAt),
   };
 }
 
@@ -51,6 +53,7 @@ export function cleanBooking(x: any): Booking | null {
     status: ST.includes(x.status) ? x.status : 'pending',
     note: str(x.note),
     receipt: img(x.receipt),
+    ...upd(x.updatedAt),
   };
   b.endDate = endD({ date: b.date, start, end, endDate: isYmd(x.endDate) ? x.endDate : undefined });
   return b;

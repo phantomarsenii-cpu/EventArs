@@ -1,0 +1,122 @@
+// Сценарии сервера против локального `npm run dev` (нужен .dev.vars, см. README). Запуск: node test/api.mjs
+import http from 'node:http';
+import crypto from 'node:crypto';
+const ua = crypto.createECDH('prime256v1'); ua.generateKeys();
+const uaPub = ua.getPublicKey(); const authSecret = crypto.randomBytes(16);
+const b64u = (b) => Buffer.from(b).toString('base64url');
+const hmac = (k, d) => crypto.createHmac('sha256', k).update(d).digest();
+function decrypt(buf) { // RFC 8291 aes128gcm
+  const salt = buf.subarray(0, 16), idlen = buf[20], asPub = buf.subarray(21, 21 + idlen), ct = buf.subarray(21 + idlen);
+  const ecdh = ua.computeSecret(asPub);
+  const ikm = hmac(hmac(authSecret, ecdh), Buffer.concat([Buffer.from('WebPush: info\0'), uaPub, asPub, Buffer.from([1])]));
+  const prk = hmac(salt, ikm);
+  const cek = hmac(prk, Buffer.from('Content-Encoding: aes128gcm\0\x01', 'binary')).subarray(0, 16);
+  const nonce = hmac(prk, Buffer.from('Content-Encoding: nonce\0\x01', 'binary')).subarray(0, 12);
+  const d = crypto.createDecipheriv('aes-128-gcm', cek, nonce); d.setAuthTag(ct.subarray(ct.length - 16));
+  const pt = Buffer.concat([d.update(ct.subarray(0, ct.length - 16)), d.final()]);
+  return JSON.parse(pt.subarray(0, pt.lastIndexOf(2)).toString());
+}
+import { generateKeyPair, exportJWK, SignJWT, importJWK, jwtVerify } from 'jose';
+const API = 'http://localhost:8787';
+const ok = (c, m) => { if (!c) { console.error('FAIL', m); process.exitCode = 1; } else console.log('ok  ', m); };
+
+// mock Google JWKS
+const { publicKey, privateKey } = await generateKeyPair('RS256');
+const jwk = { ...(await exportJWK(publicKey)), kid: 'k1', alg: 'RS256', use: 'sig' };
+const other = await generateKeyPair('RS256');
+http.createServer((q, r) => { r.setHeader('Content-Type', 'application/json'); r.end(JSON.stringify({ keys: [jwk] })); }).listen(8799);
+// mock push service
+const pushes = [];
+http.createServer((q, r) => { let b = []; q.on('data', (c) => b.push(c)); q.on('end', () => { const raw = Buffer.concat(b);  let msg = null; try { msg = decrypt(raw); } catch (e) { msg = 'ERR ' + e.message; } pushes.push({ path: q.url, h: q.headers, len: raw.length, msg }); r.statusCode = q.url.includes('gone') ? 410 : 201; r.end(); }); }).listen(8798);
+
+const idTok = (sub, nonce, key = privateKey, aud = 'test-client.apps.googleusercontent.com') =>
+  new SignJWT({ email: sub + '@gmail.com', name: 'User ' + sub, nonce }).setProtectedHeader({ alg: 'RS256', kid: 'k1' })
+    .setIssuer('https://accounts.google.com').setAudience(aud).setSubject(sub).setIssuedAt().setExpirationTime('1h').sign(key);
+const post = (p, b, h = {}, m = 'POST') => fetch(API + p, { method: m, headers: { 'Content-Type': 'application/json', ...h }, body: b === undefined ? undefined : JSON.stringify(b) });
+async function login(sub, nonce) {
+  const r = await fetch(API + '/auth/google', { method: 'POST', redirect: 'manual', body: new URLSearchParams({ credential: await idTok(sub, nonce), g_csrf_token: 'x' }) });
+  return r.headers.get('location');
+}
+
+// --- вход ---
+let loc = await login('g1', 'N1');
+ok(/^http:\/\/localhost:4179\/#login=/.test(loc), 'redirect with code');
+let code = loc.split('#login=')[1];
+ok((await post('/auth/exchange', { code, nonce: 'BAD' })).status === 401, 'wrong nonce rejected');
+ok((await post('/auth/exchange', { code, nonce: 'N1' })).status === 401, 'code is single-use');
+code = (await login('g1', 'N1')).split('#login=')[1];
+const s1 = await (await post('/auth/exchange', { code, nonce: 'N1' })).json();
+ok(s1.token && s1.user.email === 'g1@gmail.com', 'session issued');
+const bad1 = await fetch(API + '/auth/google', { method: 'POST', redirect: 'manual', body: new URLSearchParams({ credential: await idTok('g1', 'N1', other.privateKey) }) });
+ok(bad1.headers.get('location').endsWith('#loginError=1'), 'forged token rejected');
+const bad2 = await fetch(API + '/auth/google', { method: 'POST', redirect: 'manual', body: new URLSearchParams({ credential: await idTok('g1', 'N1', privateKey, 'other-app') }) });
+ok(bad2.headers.get('location').endsWith('#loginError=1'), 'foreign audience rejected');
+// второе устройство того же аккаунта, и другой аккаунт
+const s2 = await (await post('/auth/exchange', { code: (await login('g1', 'N2')).split('#login=')[1], nonce: 'N2' })).json();
+const s3 = await (await post('/auth/exchange', { code: (await login('g2', 'N3')).split('#login=')[1], nonce: 'N3' })).json();
+const A = { Authorization: 'Bearer ' + s1.token }, B = { Authorization: 'Bearer ' + s2.token }, C = { Authorization: 'Bearer ' + s3.token };
+ok((await post('/sync', { since: 0, changes: [] }, { Authorization: 'Bearer nope' })).status === 401, 'bad session 401');
+ok((await (await fetch(API + '/me', { headers: A })).json()).user.email === 'g1@gmail.com', '/me');
+
+// --- синхронизация ---
+const bk = (id, u, extra = {}) => ({ kind: 'booking', id, updated: u, data: { id, venue: 'v1', date: '2027-01-10', client: 'Anna', updatedAt: u, ...extra } });
+let r = await (await post('/sync', { since: 0, changes: [{ kind: 'venue', id: 'v1', updated: 100, data: { id: 'v1', name: 'Sala' } }, bk('b1', 100)] }, A)).json();
+const curA = r.cursor;
+ok(r.changes.length === 2, 'A pushed 2');
+r = await (await post('/sync', { since: 0, changes: [] }, B)).json();
+ok(r.changes.length === 2 && r.changes.find((c) => c.id === 'b1').data.client === 'Anna', 'B pulled 2');
+let curB = r.cursor;
+r = await (await post('/sync', { since: curB, changes: [bk('b1', 200, { client: 'Anna B' })] }, B)).json(); curB = r.cursor;
+r = await (await post('/sync', { since: curA, changes: [bk('b1', 150, { client: 'Anna old' })] }, A)).json();
+ok(r.changes.length === 1 && r.changes[0].data.client === 'Anna B', 'last write wins (newer B kept, A gets it)');
+let curA2 = r.cursor;
+r = await (await post('/sync', { since: curB, changes: [{ kind: 'booking', id: 'b1', updated: 300, data: null }] }, B)).json();
+r = await (await post('/sync', { since: curA2, changes: [] }, A)).json();
+ok(r.changes.length === 1 && r.changes[0].data === null, 'deletion propagated');
+r = await (await post('/sync', { since: 0, changes: [] }, C)).json();
+ok(r.changes.length === 0, 'other account sees nothing');
+ok((await post('/sync', { since: 0, changes: [{ kind: 'evil', id: 'x', updated: 1, data: {} }] }, A)).status === 400, 'invalid kind rejected');
+ok((await post('/sync', { since: 0, changes: [{ kind: 'booking', id: 'x', updated: 1, data: { id: 'y' } }] }, A)).status === 400, 'id mismatch rejected');
+// много записей — по страницам
+const many = Array.from({ length: 450 }, (_, i) => bk('m' + i, 500));
+await post('/sync', { since: 0, changes: many }, C);
+let since = 0, got = 0, pages = 0, more = true;
+while (more) { r = await (await post('/sync', { since, changes: [] }, C)).json(); got += r.changes.length; since = r.cursor; more = r.more; pages++; }
+ok(got === 450 && pages === 3, `pagination ${got} in ${pages} pages`);
+
+// --- push ---
+const reg = async (ep, h = {}) => (await post('/push/register', { subscription: { endpoint: ep, keys: { p256dh: b64u(uaPub), auth: b64u(authSecret) } } }, h)).json();
+const d1 = await reg('https://push.test/p1');
+const D1 = { 'X-Device': d1.device, 'X-Device-Secret': d1.secret };
+const now = Date.now();
+r = await post('/push/schedule', { items: [
+  { tag: 'soon:b1', at: now - 60e3, title: 'Скоро бронь', body: 'Анна', url: '#calendar' },
+  { tag: 'day:b2', at: now + 36e5, title: 'Завтра', body: '', url: '#calendar' },
+  { tag: 'old', at: now - 13 * 36e5, title: 'Старое', body: '', url: '#calendar' },
+] }, D1, 'PUT');
+ok(r.status === 200, 'schedule uploaded');
+ok((await post('/push/schedule', { items: [] }, { 'X-Device': d1.device, 'X-Device-Secret': 'wrong' }, 'PUT')).status === 401, 'device secret checked');
+const cron = () => fetch(API + '/__scheduled?cron=*+*+*+*+*');
+await cron(); await new Promise((z) => setTimeout(z, 1500));
+ok(pushes.length === 1 && pushes[0].path === '/p1', 'due reminder pushed (stale skipped)');
+ok(/^vapid t=/.test(pushes[0].h.authorization || '') && pushes[0].h['content-encoding'] === 'aes128gcm' && pushes[0].len > 0, 'vapid + encrypted payload');
+const vt = /t=([^,]+), k=(.+)$/.exec(pushes[0].h.authorization);
+const vk = await importJWK({ kty: 'EC', crv: 'P-256', x: 'YqXzhiIdTy-mbWyB1dNreHCteYJgdIRvWlrTTx0P8a4', y: '0JqShv0FKQUqT93_-UX8sgx-EAes9Ktt85jxHywX7-s' }, 'ES256');
+const vv = await jwtVerify(vt[1], vk).catch((e) => ({ err: e.message }));
+ok(vv.payload?.aud === 'https://push.test' && /^https:/.test(vv.payload.sub) && pushes[0].h.ttl && pushes[0].h.urgency === 'high', 'VAPID JWT valid: ' + JSON.stringify(vv.payload || vv));
+ok(pushes[0].msg?.title === 'Скоро бронь' && pushes[0].msg.body === 'Анна' && pushes[0].msg.tag === 'soon:b1', 'payload decrypts: ' + JSON.stringify(pushes[0].msg));
+await post('/push/schedule', { items: [{ tag: 'soon:b1', at: now - 60e3, title: 'Скоро бронь', body: 'Анна', url: '#calendar' }] }, D1, 'PUT');
+await cron(); await new Promise((z) => setTimeout(z, 1500));
+ok(pushes.length === 1, 'no repeat after re-upload');
+// аккаунт: два устройства получают одно напоминание
+const d2 = await reg('https://push.test/p2', B);
+const dg = await reg('https://push.test/gone', A);
+await post('/push/schedule', { items: [{ tag: 'acc:1', at: Date.now() - 1000, title: 'Общее', body: '', url: '#calendar' }] }, { ...D1, ...A }, 'PUT');
+await cron(); await new Promise((z) => setTimeout(z, 1500));
+const paths = pushes.slice(1).map((p) => p.path).sort();
+ok(JSON.stringify(paths) === JSON.stringify(['/gone', '/p1', '/p2']), 'account reminder to all devices: ' + paths);
+ok((await post('/push/test', {}, { 'X-Device': dg.device, 'X-Device-Secret': dg.secret })).status === 401, 'expired subscription removed');
+// удаление аккаунта
+ok((await post('/account', undefined, A, 'DELETE')).status === 200, 'account deleted');
+ok((await post('/sync', { since: 0, changes: [] }, B)).status === 401, 'sessions gone');
+process.exit();

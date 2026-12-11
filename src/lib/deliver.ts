@@ -13,10 +13,12 @@ const MAX_PER_RUN = 5;
 export async function deliver(show: Show | null, now = Date.now(), baseline = false): Promise<number> {
   const s = await getMeta<NotifySettings>('notify', NOTIFY_DEFAULT);
   if (!s.on) return 0;
-  const [data, lb, lp, sent] = await Promise.all([readAll(), getMeta<number>('lastBackup', 0), getMeta<string>('lang', 'auto'), getMeta<string[]>('sent', [])]);
+  // Подключён push с сервера — показывает он (иначе одно напоминание придёт дважды).
+  if (!baseline && (await getMeta<unknown>('pushDevice', null))) return 0;
+  const [data, lb, lp, sent, auth] = await Promise.all([readAll(), getMeta<number>('lastBackup', 0), getMeta<string>('lang', 'auto'), getMeta<string[]>('sent', []), getMeta<unknown>('auth', null)]);
   const i = makeI18n(lp === 'ru' || lp === 'pl' ? lp : browserLang());
   const done = new Set(sent);
-  const due = dueReminders(data, s, now, lb).filter((x) => !done.has(x.tag));
+  const due = dueReminders(data, auth ? { ...s, backup: false } : s, now, lb).filter((x) => !done.has(x.tag));
   let n = 0;
   for (const x of due) {
     if (!baseline && show && n < MAX_PER_RUN) {
@@ -30,4 +32,10 @@ export async function deliver(show: Show | null, now = Date.now(), baseline = fa
   }
   if (due.length) await setMeta('sent', [...done].slice(-400));
   return n;
+}
+
+/** Запомнить, что уведомление показано (пришло с сервера) — чтобы не показать его повторно самим. */
+export async function markSent(tag: string) {
+  const sent = await getMeta<string[]>('sent', []);
+  if (!sent.includes(tag)) await setMeta('sent', [...sent, tag].slice(-400));
 }

@@ -1,0 +1,162 @@
+import { db, delMeta, getMeta, isDemoId, setMeta, type Kind } from '../db/db';
+import { api, ApiError, getAuth, type Auth } from './api';
+import { cleanBooking, cleanVenue } from './backup';
+import { prefs } from './prefs';
+import type { Booking, Venue } from './types';
+
+/**
+ * Синхронизация с облаком.
+ * - Главная копия — на устройстве; облако — копия для других устройств и на случай потери телефона.
+ * - Конфликт: побеждает более позднее изменение.
+ * - Удаление приходит с другого устройства только если там явно удалили запись.
+ */
+interface Change { kind: Kind; id: string; data: Record<string, unknown> | null; updated: number }
+
+export type SyncState = { status: 'idle' | 'syncing' | 'ok' | 'offline' | 'expired'; at: number };
+export const syncEvents = new EventTarget();
+let state: SyncState = { status: 'idle', at: 0 };
+const setState = (s: SyncState) => { state = s; syncEvents.dispatchEvent(new Event('state')); };
+export const syncState = () => state;
+
+const BATCH = 200;
+const BATCH_BYTES = 4_000_000;
+
+let running: Promise<void> | null = null;
+let again = false;
+
+/** Синхронизировать сейчас (параллельные вызовы склеиваются). */
+export function syncNow(): Promise<void> {
+  if (running) { again = true; return running; }
+  running = (async () => {
+    try {
+      do { again = false; await round(); } while (again);
+    } finally { running = null; }
+  })();
+  return running;
+}
+
+async function round() {
+  const auth = await getAuth();
+  if (!auth) return;
+  setState({ status: 'syncing', at: state.at });
+  try {
+    let cursor = await getMeta<number>('syncCursor', 0);
+    for (let guard = 0; guard < 100; guard++) {
+      const out = await db.outbox.limit(BATCH).toArray();
+      const changes: Change[] = [];
+      let size = 0;
+      for (const o of out) {
+        const rec = (await (o.kind === 'venue' ? db.venues : db.bookings).get(o.id)) as unknown as Record<string, unknown> | undefined;
+        const c: Change = { kind: o.kind, id: o.id, data: rec ?? null, updated: (rec?.updatedAt as number | undefined) ?? o.at };
+        size += JSON.stringify(c).length;
+        if (changes.length && size > BATCH_BYTES) break;
+        changes.push(c);
+      }
+      const sent = out.slice(0, changes.length);
+      const r = await api<{ cursor: number; more: boolean; changes: Change[] }>('/sync', { body: { since: cursor, changes }, auth });
+      // убираем из очереди только то, что не менялось, пока шёл запрос
+      await db.transaction('rw', db.outbox, async () => {
+        for (const o of sent) { const cur = await db.outbox.get(o.key); if (cur && cur.at === o.at) await db.outbox.delete(o.key); }
+      });
+      await applyRemote(r.changes);
+      cursor = r.cursor;
+      await setMeta('syncCursor', cursor);
+      if (!r.more && sent.length === out.length && out.length < BATCH) break;
+    }
+    const at = Date.now();
+    await setMeta('syncAt', at);
+    setState({ status: 'ok', at });
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 401) {
+      await delMeta('auth');
+      setState({ status: 'expired', at: state.at });
+    } else setState({ status: 'offline', at: state.at });
+  }
+}
+
+/** Применить изменения из облака. Более новые локальные правки не затираются. */
+export async function applyRemote(changes: Change[]) {
+  if (!changes.length) return;
+  await db.transaction('rw', db.venues, db.bookings, db.outbox, async () => {
+    for (const c of changes) {
+      if (c.kind !== 'venue' && c.kind !== 'booking') continue;
+      const table = c.kind === 'venue' ? db.venues : db.bookings;
+      const key = `${c.kind}:${c.id}`;
+      const pending = await db.outbox.get(key);
+      if (pending && pending.at > c.updated) continue; // у нас новее — отправим своё
+      const local = (await table.get(c.id)) as { updatedAt?: number } | undefined;
+      if (local && (local.updatedAt || 0) > c.updated) continue;
+      if (c.data == null) await table.delete(c.id);
+      else {
+        const clean = c.kind === 'venue' ? cleanVenue(c.data) : cleanBooking(c.data);
+        if (clean && clean.id === c.id) {
+          if (c.kind === 'venue') await db.venues.put({ ...(clean as Venue), updatedAt: c.updated });
+          else await db.bookings.put({ ...(clean as Booking), updatedAt: c.updated });
+        }
+      }
+      if (pending) await db.outbox.delete(key);
+    }
+  });
+}
+
+/** Поставить в очередь все свои записи (при входе: загрузить данные устройства в облако). */
+async function queueAll() {
+  await db.transaction('rw', db.venues, db.bookings, db.outbox, async () => {
+    for (const [kind, table] of [['venue', db.venues], ['booking', db.bookings]] as const) {
+      for (const r of (await table.toArray()) as { id: string; updatedAt?: number }[]) {
+        if (isDemoId(r.id)) continue;
+        const key = `${kind}:${r.id}`;
+        if (!(await db.outbox.get(key))) await db.outbox.put({ key, kind, id: r.id, at: r.updatedAt || 1 });
+      }
+    }
+  });
+}
+
+// ---------- вход ----------
+
+export const loginOnStart = takeLoginFromUrl();
+
+/** Перед переходом на страницу Google запоминаем одноразовое число (nonce) — защита от подмены входа. */
+export function newNonce() {
+  const n = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+  prefs.set('loginNonce', n);
+  return n;
+}
+
+/** После возврата от Google: адрес вида …#login=КОД. Забираем код до запуска приложения. */
+export function takeLoginFromUrl(): { code?: string; error?: boolean } {
+  if (typeof location === 'undefined') return {};
+  const m = /^#login=([\w-]+)$/.exec(location.hash);
+  const e = location.hash === '#loginError=1';
+  if (m || e) history.replaceState(null, '', location.pathname + location.search + '#settings');
+  return m ? { code: m[1] } : e ? { error: true } : {};
+}
+
+export async function completeLogin(code: string): Promise<Auth> {
+  const nonce = prefs.get('loginNonce') || '';
+  const r = await api<{ token: string; user: { email: string; name: string } }>('/auth/exchange', { body: { code, nonce } });
+  prefs.del('loginNonce');
+  const auth: Auth = { token: r.token, email: r.user.email, name: r.user.name };
+  await setMeta('auth', auth);
+  await setMeta('syncCursor', 0); // после входа забираем из облака всё
+  await queueAll();
+  await syncNow();
+  return auth;
+}
+
+export async function logout() {
+  const auth = await getAuth();
+  await delMeta('auth');
+  setState({ status: 'idle', at: 0 });
+  if (auth) api('/auth/logout', { method: 'POST', body: {}, auth }).catch(() => {});
+}
+
+/** Удалить облачную копию и аккаунт. Данные на устройстве остаются. */
+export async function deleteCloud() {
+  const auth = await getAuth();
+  if (!auth) return;
+  await api('/account', { method: 'DELETE', auth });
+  await delMeta('auth');
+  await db.outbox.clear();
+  setState({ status: 'idle', at: 0 });
+}

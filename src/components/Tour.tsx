@@ -5,6 +5,7 @@ import { prefs } from '../lib/prefs';
 import { isDemo } from '../lib/demo';
 import { EZ, motion } from '../lib/motion';
 import { VenueForm } from '../sheets/VenueForm';
+import { cloudOn } from '../lib/api';
 
 type Step = { k: string; sel?: string[]; cal?: boolean };
 const STEPS: Step[] = [
@@ -42,7 +43,7 @@ export function Tour() {
   const [i, setI] = useState(0);
   const [on, setOn] = useState(false);
   const [mounted, setMounted] = useState(false);
-  const [choice, setChoice] = useState<'clean' | 'demo'>('clean');
+  const [choice, setChoice] = useState<'clean' | 'demo' | 'login'>('clean');
   const hole = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -136,6 +137,11 @@ export function Tour() {
       setTimeout(() => app.openSheet(<VenueForm hint={t('tr_cleanDone')} />, 'venue'), motion() ? 520 : 0);
       return;
     }
+    if (atEnd && empty && choice === 'login') {
+      app.go('settings');
+      setTimeout(() => document.getElementById('acc')?.scrollIntoView({ block: 'start', behavior: motion() ? 'smooth' : 'auto' }), 300);
+      return;
+    }
     if (atEnd && empty && choice === 'demo') { app.loadDemo().then(() => app.toast(t('resetDone'))); return; }
     const f = focusBack.current as HTMLElement | null;
     if (f?.focus && document.contains(f)) f.focus({ preventScroll: true });
@@ -195,6 +201,7 @@ export function Tour() {
               <div className="tr-ch">
                 <label><input type="radio" name="tr-d" checked={choice === 'clean'} onChange={() => setChoice('clean')} /><span><b>{t('tr_clean')}</b><small>{t('tr_cleanS')}</small></span></label>
                 <label><input type="radio" name="tr-d" checked={choice === 'demo'} onChange={() => setChoice('demo')} /><span><b>{t('tr_keep')}</b><small>{t('tr_keepS')}</small></span></label>
+                {cloudOn() && !app.auth && <label><input type="radio" name="tr-d" checked={choice === 'login'} onChange={() => setChoice('login')} /><span><b>{t('tr_login')}</b><small>{t('tr_loginS')}</small></span></label>}
               </div>
             </>
           )}

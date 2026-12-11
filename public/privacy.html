@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>EventArs — Политика конфиденциальности / Polityka prywatności</title>
+<link rel="icon" href="favicon.png">
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #0A0E1F; color: #E8EAF6; font: 16px/1.6 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: calc(24px + env(safe-area-inset-top)) 20px calc(40px + env(safe-area-inset-bottom)); }
+  h1 { font-size: 26px; line-height: 1.25; } h2 { font-size: 19px; margin-top: 28px; }
+  a { color: #9C8CFF; } nav { display: flex; gap: 12px; margin-bottom: 8px; }
+  section + section { border-top: 1px solid #262B4A; margin-top: 40px; padding-top: 8px; }
+  small { color: #9AA0C3; }
+</style>
+</head>
+<body>
+<main>
+<nav><a href="#ru">Русский</a><a href="#pl">Polski</a><a href="./">← EventArs</a></nav>
+
+<section id="ru" lang="ru">
+<h1>Политика конфиденциальности EventArs</h1>
+<p><small>Действует с 11 декабря 2026 г.</small></p>
+<p>EventArs — приложение AP Studio для учёта бронирований помещений. Здесь описано, какие данные оно хранит и зачем.</p>
+<h2>Без входа в аккаунт</h2>
+<p>Все помещения и брони хранятся только в браузере вашего устройства. Мы их не получаем.</p>
+<h2>Уведомления</h2>
+<p>Если вы включили уведомления, на сервер EventArs отправляются расписание напоминаний (время и текст: помещение, клиент, время брони) и технический адрес подписки браузера на уведомления. Это нужно, чтобы напоминание пришло, даже когда приложение закрыто. Отключите уведомления в настройках — расписание и подписка удалятся. Отправленные напоминания стираются через 14 дней.</p>
+<h2>Вход через Google</h2>
+<p>При входе Google передаёт нам идентификатор аккаунта, адрес электронной почты и имя. Других данных Google аккаунта (почты, файлов, контактов) мы не получаем.</p>
+<p>После входа на сервере хранится копия ваших помещений и броней — всё, что вы вводите, включая имена и телефоны клиентов, суммы, заметки и фото чеков. Копия нужна, чтобы данные были на всех ваших устройствах и не пропали при потере телефона.</p>
+<h2>Где хранятся данные</h2>
+<p>На инфраструктуре Cloudflare (Workers, D1), база данных — в Европейском союзе. Все соединения зашифрованы (HTTPS). Уведомления доставляются через сервисы push Apple, Google или Mozilla (в зависимости от устройства) в зашифрованном виде.</p>
+<h2>Чего мы не делаем</h2>
+<p>Не продаём данные, не показываем рекламу, не передаём данные третьим лицам, кроме перечисленных сервисов инфраструктуры.</p>
+<h2>Удаление</h2>
+<p>«Настройки» → «Аккаунт и облако» → «Удалить данные из облака»: облачная копия и аккаунт EventArs удаляются сразу. Данные на устройстве при этом остаются — их можно удалить в разделе «Данные». Неиспользуемые входы удаляются через 400 дней.</p>
+<h2>Данные ваших клиентов</h2>
+<p>Данные клиентов вводите вы и вы определяете, зачем они обрабатываются (по RODO/GDPR вы — администратор данных). EventArs хранит их только для работы приложения по вашему поручению.</p>
+<h2>Контакт</h2>
+<p>Вопросы и запросы: <a href="https://github.com/phantomarsenii-cpu/EventArs/issues">страница проекта EventArs</a>.</p>
+</section>
+
+<section id="pl" lang="pl">
+<h1>Polityka prywatności EventArs</h1>
+<p><small>Obowiązuje od 11 grudnia 2026 r.</small></p>
+<p>EventArs to aplikacja AP Studio do prowadzenia rezerwacji sal. Poniżej opisujemy, jakie dane przechowuje i w jakim celu.</p>
+<h2>Bez logowania</h2>
+<p>Wszystkie sale i rezerwacje są zapisane tylko w przeglądarce Twojego urządzenia. Nie otrzymujemy ich.</p>
+<h2>Powiadomienia</h2>
+<p>Jeśli włączysz powiadomienia, do serwera EventArs trafia harmonogram przypomnień (czas i treść: sala, klient, godzina rezerwacji) oraz techniczny adres subskrypcji powiadomień przeglądarki. Dzięki temu przypomnienie dotrze nawet przy zamkniętej aplikacji. Po wyłączeniu powiadomień w ustawieniach harmonogram i subskrypcja są usuwane. Wysłane przypomnienia są kasowane po 14 dniach.</p>
+<h2>Logowanie przez Google</h2>
+<p>Przy logowaniu Google przekazuje nam identyfikator konta, adres e-mail i imię. Nie otrzymujemy innych danych konta Google (poczty, plików, kontaktów).</p>
+<p>Po zalogowaniu na serwerze przechowywana jest kopia Twoich sal i rezerwacji — wszystko, co wpisujesz, w tym imiona i telefony klientów, kwoty, notatki i zdjęcia potwierdzeń. Kopia pozwala mieć dane na wszystkich urządzeniach i nie stracić ich po zgubieniu telefonu.</p>
+<h2>Gdzie są dane</h2>
+<p>W infrastrukturze Cloudflare (Workers, D1), baza danych w Unii Europejskiej. Wszystkie połączenia są szyfrowane (HTTPS). Powiadomienia dostarczają usługi push Apple, Google lub Mozilla (zależnie od urządzenia) w postaci zaszyfrowanej.</p>
+<h2>Czego nie robimy</h2>
+<p>Nie sprzedajemy danych, nie wyświetlamy reklam, nie przekazujemy danych osobom trzecim poza wymienionymi usługami infrastruktury.</p>
+<h2>Usuwanie</h2>
+<p>„Ustawienia” → „Konto i chmura” → „Usuń dane z chmury”: kopia w chmurze i konto EventArs są usuwane natychmiast. Dane na urządzeniu zostają — można je usunąć w sekcji „Dane”. Nieużywane logowania są usuwane po 400 dniach.</p>
+<h2>Dane Twoich klientów</h2>
+<p>Dane klientów wprowadzasz Ty i to Ty decydujesz o celu ich przetwarzania (zgodnie z RODO jesteś administratorem danych). EventArs przechowuje je wyłącznie w celu działania aplikacji, na Twoje polecenie.</p>
+<h2>Kontakt</h2>
+<p>Pytania i wnioski: <a href="https://github.com/phantomarsenii-cpu/EventArs/issues">strona projektu EventArs</a>.</p>
+</section>
+</main>
+</body>
+</html>

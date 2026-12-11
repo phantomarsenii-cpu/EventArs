@@ -1,0 +1,22 @@
+name = "eventars-api"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Проверка напоминаний каждую минуту.
+[triggers]
+crons = ["* * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "eventars"
+database_id = "00000000-0000-0000-0000-000000000000" # заменяется при первом развёртывании
+migrations_dir = "migrations"
+
+[vars]
+APP_URL = "https://phantomarsenii-cpu.github.io/EventArs/"
+APP_ORIGINS = "https://phantomarsenii-cpu.github.io"
+GOOGLE_CLIENT_ID = ""
+VAPID_PUBLIC = ""
+VAPID_SUBJECT = "https://phantomarsenii-cpu.github.io/EventArs/"
+# Секрет (не в этом файле): VAPID_PRIVATE — ключ JWK, ставится через `wrangler secret put`.

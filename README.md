@@ -47,3 +47,20 @@ npm run preview    # проверить сборку
 Workflow `.github/workflows/pages.yml` собирает и публикует сайт при каждом push в `main`.
 В Settings → Pages → Build and deployment → Source должно быть выбрано **GitHub Actions**
 (не «Deploy from a branch»: тогда публикуются исходники без сборки и страница пустая).
+
+## Облако (вход через Google, синхронизация, уведомления при закрытом приложении)
+
+Сервер — в папке `server/` (Cloudflare Workers + D1, бесплатный тариф). Развёртывание:
+
+```bash
+cd server && npm ci
+npx wrangler d1 create eventars --jurisdiction eu   # id базы — в wrangler.toml
+npx wrangler d1 migrations apply eventars --remote
+npx wrangler secret put VAPID_PRIVATE               # приватный ключ push (JWK)
+npx wrangler deploy
+```
+
+В `wrangler.toml` (публичные значения): `GOOGLE_CLIENT_ID` (Google Cloud → OAuth client «Web application»; Authorized JavaScript origins: `https://phantomarsenii-cpu.github.io`; Authorized redirect URIs: `https://<адрес воркера>/auth/google`) и `VAPID_PUBLIC`.
+Адрес воркера — в `.env.production` как `VITE_API_URL`.
+
+Локально: `server/.dev.vars` (APP_URL, GOOGLE_CLIENT_ID, GOOGLE_JWKS_URL, VAPID_*, PUSH_TEST_REWRITE), `npm run dev`, затем `npm run test:api`.

@@ -1,0 +1,336 @@
+import { verifyGoogle } from './google';
+import { sendPush, type Sub } from './push';
+import { bad, HttpError, isNum, isStr, randomToken, sha256 } from './util';
+
+export interface Env {
+  DB: D1Database;
+  APP_URL: string;
+  APP_ORIGINS: string;
+  GOOGLE_CLIENT_ID: string;
+  GOOGLE_JWKS_URL?: string; // только для тестов
+  PUSH_TEST_REWRITE?: string; // только для тестов: "https://push.test/ http://127.0.0.1:8798/"
+  VAPID_PUBLIC: string;
+  VAPID_PRIVATE: string;
+  VAPID_SUBJECT: string;
+}
+
+const KINDS = new Set(['venue', 'booking']);
+const MAX_RECORD = 3_000_000; // одна запись (с фото чека) — до ~3 МБ
+const PULL_ROWS = 200;
+const PULL_BYTES = 8_000_000;
+const MAX_REMINDERS = 500;
+const LOGIN_TTL = 5 * 60_000;
+
+// ---------- HTTP ----------
+
+function cors(req: Request, env: Env): Record<string, string> {
+  const o = req.headers.get('Origin') || '';
+  const ok = env.APP_ORIGINS.split(',').map((s) => s.trim()).includes(o) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o);
+  return ok
+    ? {
+        'Access-Control-Allow-Origin': o,
+        'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS',
+        'Access-Control-Allow-Headers': 'Authorization,Content-Type,X-Device,X-Device-Secret',
+        'Access-Control-Max-Age': '86400',
+        Vary: 'Origin',
+      }
+    : { Vary: 'Origin' };
+}
+const json = (data: unknown, status = 200) =>
+  new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+
+async function body<T>(req: Request): Promise<T> {
+  try { return (await req.json()) as T; } catch { throw bad('invalid json'); }
+}
+
+// ---------- сессии ----------
+
+async function userOf(req: Request, env: Env, required: true): Promise<string>;
+async function userOf(req: Request, env: Env, required: false): Promise<string | null>;
+async function userOf(req: Request, env: Env, required: boolean): Promise<string | null> {
+  const m = /^Bearer (.+)$/.exec(req.headers.get('Authorization') || '');
+  if (!m) { if (required) throw new HttpError(401, 'no session'); return null; }
+  const hash = await sha256(m[1]);
+  const s = await env.DB.prepare('SELECT user_id, used FROM sessions WHERE hash=?').bind(hash).first<{ user_id: string; used: number }>();
+  if (!s) throw new HttpError(401, 'session expired');
+  const now = Date.now();
+  if (now - s.used > 864e5) await env.DB.prepare('UPDATE sessions SET used=? WHERE hash=?').bind(now, hash).run();
+  return s.user_id;
+}
+
+async function deviceOf(req: Request, env: Env) {
+  const id = req.headers.get('X-Device') || '';
+  const secret = req.headers.get('X-Device-Secret') || '';
+  if (!id || !secret) throw new HttpError(401, 'no device');
+  const d = await env.DB.prepare('SELECT * FROM devices WHERE id=?').bind(id).first<{ id: string; secret_hash: string; user_id: string | null } & Sub>();
+  if (!d || d.secret_hash !== (await sha256(secret))) throw new HttpError(401, 'unknown device');
+  return d;
+}
+
+// ---------- вход через Google ----------
+
+/** Google (режим redirect) присылает сюда форму с ID-токеном. Отвечаем переходом в приложение с одноразовым кодом. */
+async function googleRedirect(req: Request, env: Env): Promise<Response> {
+  const back = (frag: string) => Response.redirect(env.APP_URL + '#' + frag, 303);
+  try {
+    const f = await req.formData();
+    const g = await verifyGoogle(String(f.get('credential') || ''), env.GOOGLE_CLIENT_ID, env.GOOGLE_JWKS_URL);
+    const uid = await upsertUser(env, g);
+    const code = randomToken(24);
+    await env.DB.prepare('INSERT INTO logins (code, user_id, nonce, created) VALUES (?,?,?,?)').bind(code, uid, g.nonce || null, Date.now()).run();
+    return back('login=' + code);
+  } catch (e) {
+    console.error('login failed', e);
+    return back('loginError=1');
+  }
+}
+
+async function upsertUser(env: Env, g: { sub: string; email?: string; name?: string }): Promise<string> {
+  const u = await env.DB.prepare('SELECT id FROM users WHERE sub=?').bind(g.sub).first<{ id: string }>();
+  if (u) {
+    await env.DB.prepare('UPDATE users SET email=?, name=? WHERE id=?').bind(g.email || null, g.name || null, u.id).run();
+    return u.id;
+  }
+  const id = 'u_' + randomToken(12);
+  await env.DB.prepare('INSERT INTO users (id, sub, email, name, created) VALUES (?,?,?,?,?)').bind(id, g.sub, g.email || null, g.name || null, Date.now()).run();
+  return id;
+}
+
+async function newSession(env: Env, uid: string) {
+  const token = randomToken(32);
+  const now = Date.now();
+  await env.DB.prepare('INSERT INTO sessions (hash, user_id, created, used) VALUES (?,?,?,?)').bind(await sha256(token), uid, now, now).run();
+  const u = await env.DB.prepare('SELECT email, name FROM users WHERE id=?').bind(uid).first<{ email: string; name: string }>();
+  return { token, user: { email: u?.email || '', name: u?.name || '' } };
+}
+
+/** Приложение меняет одноразовый код на долгую сессию. nonce защищает от подмены входа. */
+async function exchange(req: Request, env: Env) {
+  const b = await body<{ code?: string; nonce?: string }>(req);
+  if (!isStr(b.code, 100)) throw bad();
+  const l = await env.DB.prepare('DELETE FROM logins WHERE code=? RETURNING user_id, nonce, created').bind(b.code).first<{ user_id: string; nonce: string | null; created: number }>();
+  if (!l || Date.now() - l.created > LOGIN_TTL) throw new HttpError(401, 'code expired');
+  if (!l.nonce || l.nonce !== b.nonce) throw new HttpError(401, 'nonce mismatch');
+  return json(await newSession(env, l.user_id));
+}
+
+// ---------- синхронизация ----------
+
+interface Change { kind: string; id: string; data: unknown; updated: number }
+
+/**
+ * Принимает изменения с устройства и отдаёт всё новое с сервера.
+ * Конфликты: побеждает более позднее изменение (updated). Ничего не удаляется без явного удаления на устройстве.
+ */
+async function sync(req: Request, env: Env) {
+  const uid = await userOf(req, env, true);
+  const b = await body<{ since?: number; changes?: Change[] }>(req);
+  const since = isNum(b.since) && b.since >= 0 ? b.since : 0;
+  const changes = Array.isArray(b.changes) ? b.changes : [];
+  if (changes.length > 500) throw bad('too many changes');
+
+  const rows: { kind: string; id: string; data: string | null; updated: number }[] = [];
+  for (const c of changes) {
+    if (!c || !KINDS.has(c.kind) || !isStr(c.id, 100) || !isNum(c.updated)) throw bad('invalid change');
+    const data = c.data == null ? null : JSON.stringify(c.data);
+    if (data && (data.length > MAX_RECORD || typeof c.data !== 'object' || (c.data as { id?: unknown }).id !== c.id)) throw bad('invalid record');
+    rows.push({ kind: c.kind, id: c.id, data, updated: Math.round(c.updated) });
+  }
+  if (rows.length) {
+    const n = rows.length;
+    // Всё одной транзакцией: номера изменений (seq) выдаются без пропусков и гонок.
+    const st = [env.DB.prepare('UPDATE users SET seq = seq + ? WHERE id=?').bind(n, uid)];
+    rows.forEach((r, i) =>
+      st.push(
+        env.DB.prepare(
+          `INSERT INTO records (user_id, kind, id, data, updated, deleted, seq)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, (SELECT seq FROM users WHERE id=?1) - ?7)
+           ON CONFLICT (user_id, kind, id) DO UPDATE SET data=excluded.data, updated=excluded.updated, deleted=excluded.deleted, seq=excluded.seq
+           WHERE excluded.updated > records.updated`,
+        ).bind(uid, r.kind, r.id, r.data, r.updated, r.data == null ? 1 : 0, n - 1 - i),
+      ),
+    );
+    await env.DB.batch(st);
+  }
+  const res = await env.DB.prepare('SELECT kind, id, data, updated, deleted, seq FROM records WHERE user_id=? AND seq>? ORDER BY seq LIMIT ?')
+    .bind(uid, since, PULL_ROWS)
+    .all<{ kind: string; id: string; data: string | null; updated: number; deleted: number; seq: number }>();
+  const out: Change[] = [];
+  let cursor = since;
+  let size = 0;
+  let more = res.results.length === PULL_ROWS;
+  for (const r of res.results) {
+    size += r.data?.length || 0;
+    if (out.length && size > PULL_BYTES) { more = true; break; }
+    out.push({ kind: r.kind, id: r.id, data: r.deleted ? null : JSON.parse(r.data || 'null'), updated: r.updated });
+    cursor = r.seq;
+  }
+  return json({ cursor, more, changes: out });
+}
+
+// ---------- push ----------
+
+async function register(req: Request, env: Env) {
+  const uid = await userOf(req, env, false).catch(() => null);
+  const b = await body<{ subscription?: { endpoint?: string; keys?: { p256dh?: string; auth?: string } } }>(req);
+  const s = b.subscription;
+  if (!s || !isStr(s.endpoint, 1000) || !/^https:\/\//.test(s.endpoint) || !isStr(s.keys?.p256dh, 200) || !isStr(s.keys?.auth, 100)) throw bad('invalid subscription');
+  const secret = randomToken(24);
+  const hash = await sha256(secret);
+  const now = Date.now();
+  const old = await env.DB.prepare('SELECT id FROM devices WHERE endpoint=?').bind(s.endpoint).first<{ id: string }>();
+  const id = old?.id || 'd_' + randomToken(12);
+  await env.DB.prepare(
+    `INSERT INTO devices (id, secret_hash, endpoint, p256dh, auth, user_id, created, seen) VALUES (?,?,?,?,?,?,?,?)
+     ON CONFLICT (id) DO UPDATE SET secret_hash=excluded.secret_hash, p256dh=excluded.p256dh, auth=excluded.auth, user_id=excluded.user_id, seen=excluded.seen`,
+  ).bind(id, hash, s.endpoint, s.keys!.p256dh, s.keys!.auth, uid, now, now).run();
+  return json({ device: id, secret });
+}
+
+interface Item { tag: string; at: number; title: string; body: string; url: string }
+
+/** Устройство присылает расписание напоминаний (уже с текстом на языке пользователя). */
+async function schedule(req: Request, env: Env) {
+  const d = await deviceOf(req, env);
+  const uid = await userOf(req, env, false).catch(() => null);
+  const b = await body<{ items?: Item[] }>(req);
+  const items = Array.isArray(b.items) ? b.items.slice(0, MAX_REMINDERS) : [];
+  for (const x of items) {
+    if (!isStr(x?.tag, 200) || !isNum(x.at) || !isStr(x.title, 300) || typeof x.body !== 'string' || x.body.length > 1000 || !isStr(x.url, 200)) throw bad('invalid item');
+  }
+  const owner = uid || d.id;
+  const st: D1PreparedStatement[] = [];
+  if (d.user_id !== uid) {
+    // вход/выход из аккаунта на этом устройстве: старое расписание устройства больше не нужно
+    st.push(env.DB.prepare('UPDATE devices SET user_id=? WHERE id=?').bind(uid, d.id));
+    st.push(env.DB.prepare('DELETE FROM reminders WHERE owner=?').bind(d.id));
+  }
+  st.push(env.DB.prepare('UPDATE devices SET seen=? WHERE id=?').bind(Date.now(), d.id));
+  st.push(env.DB.prepare('DELETE FROM reminders WHERE owner=? AND sent=0').bind(owner));
+  for (const x of items) {
+    st.push(env.DB.prepare('INSERT OR IGNORE INTO reminders (owner, tag, at, title, body, url) VALUES (?,?,?,?,?,?)').bind(owner, x.tag, Math.round(x.at), x.title, x.body, x.url));
+  }
+  await env.DB.batch(st);
+  return json({ ok: true, count: items.length });
+}
+
+async function unregister(req: Request, env: Env) {
+  const d = await deviceOf(req, env);
+  await env.DB.batch([env.DB.prepare('DELETE FROM reminders WHERE owner=?').bind(d.id), env.DB.prepare('DELETE FROM devices WHERE id=?').bind(d.id)]);
+  return json({ ok: true });
+}
+
+async function testPush(req: Request, env: Env) {
+  const d = await deviceOf(req, env);
+  const b = await body<{ title?: string; body?: string }>(req);
+  const status = await sendPush(env, d, { title: String(b.title || 'EventArs').slice(0, 300), body: String(b.body || '').slice(0, 1000), tag: 'test', url: '#settings' }, 600);
+  return json({ ok: status >= 200 && status < 300, status });
+}
+
+/** Каждую минуту: отправить наступившие напоминания. */
+export async function deliverDue(env: Env, now = Date.now()) {
+  const due = await env.DB.prepare('SELECT owner, tag, title, body, url FROM reminders WHERE sent=0 AND at<=? AND at>? ORDER BY at LIMIT 200')
+    .bind(now, now - 12 * 36e5)
+    .all<{ owner: string; tag: string; title: string; body: string; url: string }>();
+  let sent = 0;
+  const devCache = new Map<string, (Sub & { id: string })[]>();
+  for (const r of due.results) {
+    // сначала отмечаем — повторно не уйдёт даже при сбое
+    await env.DB.prepare('UPDATE reminders SET sent=1 WHERE owner=? AND tag=?').bind(r.owner, r.tag).run();
+    let devs = devCache.get(r.owner);
+    if (!devs) {
+      devs = (await env.DB.prepare('SELECT id, endpoint, p256dh, auth FROM devices WHERE user_id=?1 OR (id=?1 AND user_id IS NULL)').bind(r.owner).all<Sub & { id: string }>()).results;
+      devCache.set(r.owner, devs);
+    }
+    for (const d of devs) {
+      try {
+        const st = await sendPush(env, d, { title: r.title, body: r.body, tag: r.tag, url: r.url });
+        if (st === 404 || st === 410) await env.DB.prepare('DELETE FROM devices WHERE id=?').bind(d.id).run(); // подписка больше не действует
+        else if (st < 300) sent++;
+        else console.warn('push status', st);
+      } catch (e) { console.error('push failed', e); }
+    }
+  }
+  return sent;
+}
+
+async function cleanup(env: Env, now = Date.now()) {
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM reminders WHERE at<?').bind(now - 14 * 864e5),
+    env.DB.prepare('DELETE FROM logins WHERE created<?').bind(now - 2 * LOGIN_TTL),
+    env.DB.prepare('DELETE FROM sessions WHERE used<?').bind(now - 400 * 864e5),
+  ]);
+}
+
+// ---------- аккаунт ----------
+
+async function me(req: Request, env: Env) {
+  const uid = await userOf(req, env, true);
+  const u = await env.DB.prepare('SELECT email, name FROM users WHERE id=?').bind(uid).first();
+  return json({ user: u });
+}
+async function logout(req: Request, env: Env) {
+  const m = /^Bearer (.+)$/.exec(req.headers.get('Authorization') || '');
+  if (m) await env.DB.prepare('DELETE FROM sessions WHERE hash=?').bind(await sha256(m[1])).run();
+  return json({ ok: true });
+}
+/** Удалить аккаунт и все данные из облака (на устройствах данные остаются). */
+async function deleteAccount(req: Request, env: Env) {
+  const uid = await userOf(req, env, true);
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM records WHERE user_id=?').bind(uid),
+    env.DB.prepare('DELETE FROM reminders WHERE owner=?').bind(uid),
+    env.DB.prepare('UPDATE devices SET user_id=NULL WHERE user_id=?').bind(uid),
+    env.DB.prepare('DELETE FROM sessions WHERE user_id=?').bind(uid),
+    env.DB.prepare('DELETE FROM logins WHERE user_id=?').bind(uid),
+    env.DB.prepare('DELETE FROM users WHERE id=?').bind(uid),
+  ]);
+  return json({ ok: true });
+}
+
+// ---------- маршруты ----------
+
+async function route(req: Request, env: Env): Promise<Response> {
+  const { pathname } = new URL(req.url);
+  const k = `${req.method} ${pathname}`;
+  switch (k) {
+    case 'GET /':
+    case 'GET /health': return json({ ok: true, app: 'EventArs' });
+    case 'GET /config': return json({ googleClientId: env.GOOGLE_CLIENT_ID, vapidPublic: env.VAPID_PUBLIC });
+    case 'POST /auth/google': return googleRedirect(req, env);
+    case 'POST /auth/exchange': return exchange(req, env);
+    case 'GET /me': return me(req, env);
+    case 'POST /auth/logout': return logout(req, env);
+    case 'DELETE /account': return deleteAccount(req, env);
+    case 'POST /sync': return sync(req, env);
+    case 'POST /push/register': return register(req, env);
+    case 'PUT /push/schedule': return schedule(req, env);
+    case 'DELETE /push': return unregister(req, env);
+    case 'POST /push/test': return testPush(req, env);
+  }
+  return json({ error: 'not found' }, 404);
+}
+
+export default {
+  async fetch(req: Request, env: Env): Promise<Response> {
+    const h = cors(req, env);
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h });
+    let res: Response;
+    try {
+      res = await route(req, env);
+    } catch (e) {
+      if (e instanceof HttpError) res = json({ error: e.message }, e.status);
+      else { console.error(e); res = json({ error: 'server error' }, 500); }
+    }
+    if (res.status >= 300 && res.status < 400) return res; // redirect — без CORS
+    const out = new Response(res.body, res);
+    for (const [a, b] of Object.entries(h)) out.headers.set(a, b);
+    return out;
+  },
+  async scheduled(_c: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil((async () => {
+      await deliverDue(env);
+      if (new Date().getMinutes() === 0) await cleanup(env);
+    })());
+  },
+} satisfies ExportedHandler<Env>;

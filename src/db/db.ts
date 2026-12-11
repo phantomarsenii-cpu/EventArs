@@ -1,17 +1,27 @@
 import Dexie, { type EntityTable } from 'dexie';
 import type { Booking, Data, Venue } from '../lib/types';
 
-/** Всё хранится в браузере этого устройства (IndexedDB). Сервера нет. */
+/** Изменение, которое ещё не отправлено в облако. */
+export interface Outbox { key: string; kind: Kind; id: string; at: number }
+export type Kind = 'venue' | 'booking';
+
+/**
+ * Главная копия данных — в браузере этого устройства (IndexedDB): приложение работает и без интернета.
+ * Если пользователь вошёл через Google, изменения дополнительно синхронизируются с облаком (src/lib/sync.ts).
+ */
 export class EventArsDB extends Dexie {
   venues!: EntityTable<Venue, 'id'>;
   bookings!: EntityTable<Booking, 'id'>;
   meta!: EntityTable<{ key: string; value: unknown }, 'key'>;
+  outbox!: EntityTable<Outbox, 'key'>;
   constructor(name = 'eventars') {
     super(name);
     // Версии только добавляются, старые не меняются: так данные переживают любые обновления.
     this.version(1).stores({ venues: 'id', bookings: 'id, venue, date' });
     // v2: служебная таблица (настройки уведомлений, показанные уведомления) — нужна и service worker'у.
     this.version(2).stores({ meta: 'key' });
+    // v3: очередь изменений для отправки в облако.
+    this.version(3).stores({ outbox: 'key' });
   }
 }
 
@@ -21,31 +31,75 @@ export async function getMeta<T>(key: string, def: T): Promise<T> {
   try { const r = await db.meta.get(key); return (r?.value as T) ?? def; } catch { return def; }
 }
 export const setMeta = (key: string, value: unknown) => db.meta.put({ key, value });
+export const delMeta = (key: string) => db.meta.delete(key);
 
 export async function readAll(): Promise<Data> {
   const [venues, bookings] = await Promise.all([db.venues.toArray(), db.bookings.toArray()]);
   return { venues, bookings };
 }
 
-export const putBooking = (b: Booking) => db.bookings.put(b);
-export const deleteBooking = (id: string) => db.bookings.delete(id);
-export const putVenue = (v: Venue) => db.venues.put(v);
+/** Примеры (id «demo-…») живут только на устройстве и в облако не попадают. */
+export const isDemoId = (id: string) => id.startsWith('demo-');
+
+/** Сообщает синхронизации, что на устройстве что-то изменилось. */
+export const localChange = new EventTarget();
+const changed = <T>(x: T) => { localChange.dispatchEvent(new Event('change')); return x; };
+const mark = (kind: Kind, id: string, at: number) => (isDemoId(id) ? undefined : db.outbox.put({ key: `${kind}:${id}`, kind, id, at }));
+
+export const putBooking = (b: Booking) => {
+  const at = Date.now();
+  return db.transaction('rw', db.bookings, db.outbox, async () => {
+    await db.bookings.put({ ...b, updatedAt: at });
+    await mark('booking', b.id, at);
+  }).then(changed);
+};
+export const deleteBooking = (id: string) =>
+  db.transaction('rw', db.bookings, db.outbox, async () => {
+    await db.bookings.delete(id);
+    await mark('booking', id, Date.now());
+  }).then(changed);
+export const putVenue = (v: Venue) => {
+  const at = Date.now();
+  return db.transaction('rw', db.venues, db.outbox, async () => {
+    await db.venues.put({ ...v, updatedAt: at });
+    await mark('venue', v.id, at);
+  }).then(changed);
+};
 
 /** Удаляет помещение вместе с его бронями. */
 export const deleteVenue = (id: string) =>
-  db.transaction('rw', db.venues, db.bookings, async () => {
-    await db.bookings.where('venue').equals(id).delete();
+  db.transaction('rw', db.venues, db.bookings, db.outbox, async () => {
+    const at = Date.now();
+    const ids = (await db.bookings.where('venue').equals(id).primaryKeys()) as string[];
+    await db.bookings.bulkDelete(ids);
+    for (const b of ids) await mark('booking', b, at);
     await db.venues.delete(id);
-  });
+    await mark('venue', id, at);
+  }).then(changed);
 
-/** Полностью заменяет данные (восстановление из бэкапа, примеры, очистка). */
+/**
+ * Полностью заменяет данные (восстановление из бэкапа, примеры, очистка) — только по действию пользователя.
+ * При входе в аккаунт замена уходит и в облако: восстановленные записи считаются самыми новыми.
+ */
 export const replaceAll = (d: Data) =>
-  db.transaction('rw', db.venues, db.bookings, async () => {
+  db.transaction('rw', db.venues, db.bookings, db.outbox, async () => {
+    const at = Date.now();
+    for (const id of (await db.bookings.toCollection().primaryKeys()) as string[]) await mark('booking', id, at);
+    for (const id of (await db.venues.toCollection().primaryKeys()) as string[]) await mark('venue', id, at);
     await db.bookings.clear();
     await db.venues.clear();
-    await db.venues.bulkPut(d.venues);
-    await db.bookings.bulkPut(d.bookings);
-  });
+    await db.venues.bulkPut(d.venues.map((v) => ({ ...v, updatedAt: at })));
+    await db.bookings.bulkPut(d.bookings.map((b) => ({ ...b, updatedAt: at })));
+    for (const v of d.venues) await mark('venue', v.id, at);
+    for (const b of d.bookings) await mark('booking', b.id, at);
+  }).then(changed);
+
+/** Убрать только примеры (свои данные не трогает). */
+export const removeDemo = () =>
+  db.transaction('rw', db.venues, db.bookings, async () => {
+    await db.bookings.filter((b) => isDemoId(b.id)).delete();
+    await db.venues.filter((v) => isDemoId(v.id)).delete();
+  }).then(changed);
 
 /** Просит браузер не удалять данные при нехватке места. */
 export async function persist() {

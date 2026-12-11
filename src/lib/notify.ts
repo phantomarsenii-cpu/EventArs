@@ -23,10 +23,10 @@ export interface Due { tag: string; kind: DueKind; at: number; until: number; bo
 const WEEK = 7 * 864e5;
 
 /**
- * Все напоминания, у которых наступило время показа и которые ещё актуальны.
- * Повторно не показываются: у каждого свой tag, показанные запоминаются.
+ * Все будущие и текущие напоминания по правилам из настроек (без учёта «уже наступило»).
+ * at — когда показать, until — до какого момента это ещё актуально.
  */
-export function dueReminders(d: Data, s: NotifySettings, now: number, lastBackup: number): Due[] {
+export function allReminders(d: Data, s: NotifySettings, now: number, lastBackup: number): Due[] {
   if (!s.on) return [];
   const out: Due[] = [];
   for (const b of d.bookings) {
@@ -36,27 +36,34 @@ export function dueReminders(d: Data, s: NotifySettings, now: number, lastBackup
     const key = `${b.id}:${b.date}:${b.start}`;
     if (s.dayBefore) {
       const mid = pdT(b.date, '00:00');
-      const at = mid - 6 * 36e5; // 18:00 накануне; в сам день брони уже не «завтра» — там сработает «скоро»
-      if (now >= at) out.push({ tag: 'day:' + key, kind: 'day', at, until: Math.min(mid, start), bookingId: b.id });
+      // 18:00 накануне; в сам день брони уже не «завтра» — там сработает «скоро»
+      out.push({ tag: 'day:' + key, kind: 'day', at: mid - 6 * 36e5, until: Math.min(mid, start), bookingId: b.id });
     }
-    if (s.hoursBefore > 0) {
-      const at = start - s.hoursBefore * 36e5;
-      if (now >= at) out.push({ tag: `soon${s.hoursBefore}:` + key, kind: 'soon', at, until: start, bookingId: b.id });
-    }
+    if (s.hoursBefore > 0) out.push({ tag: `soon${s.hoursBefore}:` + key, kind: 'soon', at: start - s.hoursBefore * 36e5, until: start, bookingId: b.id });
     if (s.deposit && +b.deposit > 0 && +b.paid < +b.deposit) {
-      const at = pdT(dayStr(addD(pd(b.date), -3)), '10:00');
-      if (now >= at) out.push({ tag: 'dep:' + key + ':' + b.deposit, kind: 'deposit', at, until: start, bookingId: b.id });
+      out.push({ tag: 'dep:' + key + ':' + b.deposit, kind: 'deposit', at: pdT(dayStr(addD(pd(b.date), -3)), '10:00'), until: start, bookingId: b.id });
     }
   }
   if (s.backup && (d.venues.length || d.bookings.length)) {
     const at = (lastBackup || 0) + WEEK;
-    if (now >= at) {
-      const n = Math.floor((now - at) / WEEK);
-      out.push({ tag: `bk:${lastBackup}:${n}`, kind: 'backup', at: at + n * WEEK, until: Infinity });
-    }
+    const n = now >= at ? Math.floor((now - at) / WEEK) : 0;
+    out.push({ tag: `bk:${lastBackup}:${n}`, kind: 'backup', at: at + n * WEEK, until: Infinity });
   }
   return out.filter((x) => now < x.until).sort((a, b) => a.at - b.at);
 }
+
+/**
+ * Напоминания, у которых наступило время показа и которые ещё актуальны.
+ * Повторно не показываются: у каждого свой tag, показанные запоминаются.
+ */
+export const dueReminders = (d: Data, s: NotifySettings, now: number, lastBackup: number): Due[] =>
+  allReminders(d, s, now, lastBackup).filter((x) => now >= x.at);
+
+/** Расписание для сервера: наступившие (отправить сразу) и будущие на horizon дней вперёд. */
+export const upcoming = (d: Data, s: NotifySettings, now: number, lastBackup: number, sent: Set<string>, horizon = 45): Due[] =>
+  allReminders(d, s, now, lastBackup)
+    .filter((x) => !sent.has(x.tag) && x.at <= now + horizon * 864e5)
+    .map((x) => ({ ...x, at: Math.max(x.at, now) }));
 
 const dayStr = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 

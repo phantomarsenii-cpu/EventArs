@@ -8,6 +8,9 @@ import { monday, range, ymd } from './lib/dates';
 import type { Booking, Data, Venue } from './lib/types';
 import { nextAt, NOTIFY_DEFAULT, type NotifySettings } from './lib/notify';
 import { checkNow, enableNotifications, notifySupported, registerBackground, unregisterBackground } from './lib/notifier';
+import { getAuth, type Auth } from './lib/api';
+import { completeLogin, deleteCloud, loginOnStart, logout, syncEvents, syncNow, syncState, type SyncState } from './lib/sync';
+import { disablePush, enablePush, getDevice, pushSupported, uploadSchedule } from './lib/pushsub';
 
 export type View = 'cal' | 'stats' | 'venues' | 'clients' | 'settings';
 export const HASH: Record<View, string> = { cal: 'calendar', stats: 'stats', venues: 'venues', clients: 'clients', settings: 'settings' };
@@ -80,13 +83,46 @@ function useApp_() {
   const [toastS, setToast] = useState<ToastState | null>(null);
   const toast = useCallback((msg: string, undo?: () => void) => setToast((p) => ({ msg, undo, n: (p?.n || 0) + 1 })), []);
 
+  // ---- аккаунт и облако ----
+  const [auth, setAuth] = useState<Auth | null>(null);
+  const [sync, setSync] = useState<SyncState>(syncState());
+  const [loginBusy, setLoginBusy] = useState(!!loginOnStart.code);
+  useEffect(() => { getAuth().then(setAuth); }, []);
+  useEffect(() => {
+    const f = () => {
+      const st = syncState();
+      setSync(st);
+      if (st.status === 'expired') { setAuth(null); toast(i18n.t('acc_expired')); }
+    };
+    syncEvents.addEventListener('state', f);
+    return () => syncEvents.removeEventListener('state', f);
+  }, []);
+  // Синхронизация: при изменениях на устройстве, раз в 30 секунд, при возвращении в приложение и появлении сети.
+  useEffect(() => {
+    if (!auth) return;
+    let tm = 0;
+    const soon = () => { clearTimeout(tm); tm = window.setTimeout(() => syncNow(), 800); };
+    syncNow();
+    store.localChange.addEventListener('change', soon);
+    const iv = window.setInterval(() => { if (document.visibilityState === 'visible') syncNow(); }, 30_000);
+    const vis = () => { if (document.visibilityState === 'visible') syncNow(); };
+    document.addEventListener('visibilitychange', vis);
+    addEventListener('online', vis);
+    return () => {
+      clearTimeout(tm); clearInterval(iv);
+      store.localChange.removeEventListener('change', soon);
+      document.removeEventListener('visibilitychange', vis);
+      removeEventListener('online', vis);
+    };
+  }, [auth]);
+
   // ---- напоминания и бэкап ----
   const [dismissed, setDismissed] = useState<Set<string>>(() => new Set(prefs.json<string[]>('dismissed', [])));
   const saveDism = (d: Set<string>) => { prefs.set('dismissed', JSON.stringify([...d].slice(-500))); setDismissed(new Set(d)); };
   const [bkSnooze, setBkSnooze] = useState(() => +(prefs.get('bkSnooze') || 0));
   const [lastBackup, setLastBackup] = useState(() => +(prefs.get('lastBackup') || 0));
   const needBk = Date.now() - lastBackup > 7 * 864e5;
-  const bkRem = needBk && Date.now() - bkSnooze > 7 * 864e5;
+  const bkRem = !auth && needBk && Date.now() - bkSnooze > 7 * 864e5; // с облаком файл-бэкап не обязателен
   const dismiss = useCallback((keys: string[]) => {
     const d = new Set(dismissed);
     const prevSn = bkSnooze;
@@ -107,17 +143,31 @@ function useApp_() {
   useEffect(() => { store.getMeta('notify', NOTIFY_DEFAULT).then((s) => setNotifyRaw({ ...NOTIFY_DEFAULT, ...s })); }, []);
   useEffect(() => { store.setMeta('lang', langPref); }, [langPref]);
   useEffect(() => { store.setMeta('lastBackup', lastBackup); }, [lastBackup]);
+  const [pushOn, setPushOn] = useState(false);
+  useEffect(() => { getDevice().then((d) => setPushOn(!!d)); }, []);
   const setNotify = useCallback(async (s: NotifySettings): Promise<NotificationPermission | 'unsupported' | 'ok'> => {
     if (s.on && !notify.on) {
       const r = await enableNotifications(s);
-      if (r === 'granted') setNotifyRaw(s);
+      if (r === 'granted') {
+        setNotifyRaw(s);
+        if (pushSupported()) setPushOn(await enablePush());
+      }
       return r;
     }
     await store.setMeta('notify', s);
     setNotifyRaw(s);
-    if (!s.on) unregisterBackground();
+    if (!s.on) { unregisterBackground(); await disablePush(); setPushOn(false); }
     return 'ok';
   }, [notify.on]);
+  // Push с сервера: держим подписку и отправляем расписание при любых изменениях.
+  useEffect(() => {
+    if (!ready || !notify.on || !pushSupported() || !notifySupported() || Notification.permission !== 'granted') return;
+    const tm = window.setTimeout(async () => {
+      const ok = (await getDevice()) ? true : await enablePush();
+      setPushOn(ok && (await uploadSchedule()) ? true : !!(await getDevice()));
+    }, 1500);
+    return () => clearTimeout(tm);
+  }, [ready, data, notify, langPref, lastBackup, auth]);
   // Пока приложение открыто: проверка при изменениях данных, по таймеру к ближайшему напоминанию,
   // раз в минуту и при возвращении в приложение.
   useEffect(() => {
@@ -149,16 +199,32 @@ function useApp_() {
     removeVenue: (id: string) => store.deleteVenue(id),
     replace: (d: Data) => store.replaceAll(d),
     loadDemo: () => store.replaceAll(demoData(new Date())),
+    removeDemo: () => store.removeDemo(),
     clearAll: () => store.replaceAll({ venues: [], bookings: [] }),
   }), []);
 
   useEffect(() => { store.persist(); }, []);
 
+  // Возврат со страницы Google: завершаем вход и забираем данные из облака.
+  const loginDone = useRef(false);
+  useEffect(() => {
+    if (!ready || loginDone.current) return;
+    loginDone.current = true;
+    if (loginOnStart.error) { go('settings'); toast(i18n.t('acc_err')); }
+    if (!loginOnStart.code) return;
+    go('settings');
+    completeLogin(loginOnStart.code)
+      .then((a) => { setAuth(a); toast(i18n.t('acc_in')); })
+      .catch(() => toast(i18n.t('acc_err')))
+      .finally(() => setLoginBusy(false));
+  }, [ready]);
+
   return {
     now, today, R, data, ready, i18n, lang, langPref, setLang,
     view, go, cur, setCur, dir, wk, setWk, mode, setMode, selD, setSelD, sel, setSel, toggleSel,
     sheet, openSheet, closeSheet, toastS, toast, setToast,
-    dismissed, dismiss, needBk, bkRem, lastBackup, markBackup, notify, setNotify,
+    dismissed, dismiss, needBk, bkRem, lastBackup, markBackup, notify, setNotify, pushOn,
+    auth, setAuth, sync, loginBusy, setLoginBusy, completeLogin, logout, deleteCloud, syncNow,
     tourOn, setTourOn, flashRef, ...actions,
   };
 }

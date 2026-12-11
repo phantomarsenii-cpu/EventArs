@@ -15,6 +15,8 @@ export interface Venue {
   photo: string;
   /** Принимает брони */
   on: boolean;
+  /** Время последнего изменения (для синхронизации между устройствами) */
+  updatedAt?: number;
 }
 
 export interface Booking {
@@ -39,6 +41,8 @@ export interface Booking {
   status: Status;
   note: string;
   receipt: string;
+  /** Время последнего изменения (для синхронизации между устройствами) */
+  updatedAt?: number;
 }
 
 export interface Data {

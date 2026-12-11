@@ -12,6 +12,10 @@ import { VenueForm } from '../sheets/VenueForm';
 import { RestoreSheet } from '../sheets/Small';
 import { HOURS, type NotifySettings } from '../lib/notify';
 import { isIOS, notifySupported, showNow, standalone } from '../lib/notifier';
+import { cloudOn } from '../lib/api';
+import { testPush } from '../lib/pushsub';
+import { isDemoId } from '../db/db';
+import { GoogleButton } from '../components/GoogleButton';
 
 /** Статистика месяца: суммы, загрузка помещений. */
 export function Stats() {
@@ -137,7 +141,7 @@ export function Settings() {
   const { data, langPref } = app;
   const [armClear, setArmClear] = useState(false);
   const file = useRef<HTMLInputElement>(null);
-  const demo = isDemo(data), empty = !data.venues.length && !data.bookings.length;
+  const demo = data.venues.some((v) => isDemoId(v.id)) || data.bookings.some((b) => isDemoId(b.id)), empty = !data.venues.length && !data.bookings.length;
 
   const backup = async () => {
     const d = new Date(), name = `EventArs-backup-${ymd(d)}.json`;
@@ -158,6 +162,7 @@ export function Settings() {
   return (
     <>
       <div className="hd"><h2>{t('nav_settings')}</h2></div>
+      {cloudOn() && <AccountSection />}
       <h3 className="sec" id="bk">{t('backupTitle')}</h3>
       <div className="kpi" style={{ marginBottom: 10 }}>
         <small>{t('lastBackup', { d: '' }).replace(/[:\s]+$/, '')}</small>
@@ -182,13 +187,13 @@ export function Settings() {
       <p className="empty">{t('calInfo', { a: app.R.y0 - 1, b: app.R.y0 + 10 })}</p>
       <h3 className="sec">{t('dataTitle')}</h3>
       <p className="empty">{demo ? t('demoNow') : t('demo')}</p>
-      {demo && <button className="btn ghost" onClick={() => app.clearAll().then(() => { app.setSel(new Set()); app.toast(t('demoDeleted')); })}><Icon n="trash" />{t('demoDel')}</button>}
+      {demo && <button className="btn ghost" onClick={() => app.removeDemo().then(() => { app.setSel(new Set()); app.toast(t('demoDeleted')); })}><Icon n="trash" />{t('demoDel')}</button>}
       {empty && <button className="btn ghost" onClick={() => app.loadDemo().then(() => app.toast(t('resetDone')))}>{t('reset')}</button>}
-      {!demo && !empty && (
+      {!isDemo(data) && !empty && (
         <button className="btn danger" onClick={() => {
           if (!armClear) return setArmClear(true);
           app.clearAll().then(() => { setArmClear(false); app.setSel(new Set()); app.toast(t('cleared')); });
-        }}><Icon n="trash" />{armClear ? t('clearAsk') : t('clearData')}</button>
+        }}><Icon n="trash" />{armClear ? t(app.auth ? 'clearAskCloud' : 'clearAsk') : t('clearData')}</button>
       )}
     </>
   );
@@ -229,10 +234,52 @@ function NotifySection() {
           </label>
           {chk('deposit', t('nt_deposit'))}
           {chk('backup', t('nt_backup'))}
-          <button className="btn ghost" style={{ marginBottom: 8 }} onClick={() => showNow('EventArs', { body: t('nt_testB'), tag: 'test', icon: 'icon-192.png', data: { url: '#settings' } }).catch(() => setMsg(t('nt_unsupported')))}><Icon n="bell" />{t('nt_test')}</button>
-          <p className="empty">{t('nt_limit')}</p>
+          <button className="btn ghost" style={{ marginBottom: 8 }} onClick={async () => {
+            if (app.pushOn && (await testPush('EventArs', t('nt_testB')))) return;
+            showNow('EventArs', { body: t('nt_testB'), tag: 'test', icon: 'icon-192.png', data: { url: '#settings' } }).catch(() => setMsg(t('nt_unsupported')));
+          }}><Icon n="bell" />{t('nt_test')}</button>
+          <p className="empty" id="nt-mode">{app.pushOn ? t('nt_always') + (isIOS() && !standalone() ? ' ' + t('nt_iosClosed') : '') : cloudOn() ? t('nt_pushFail') : t('nt_limit')}</p>
         </>
       )}
+    </>
+  );
+}
+
+function AccountSection() {
+  const app = useApp();
+  const { t } = useI18n();
+  const [armDel, setArmDel] = useState(false);
+  const { auth, sync } = app;
+  const time = (ms: number) => new Date(ms).toLocaleTimeString(app.i18n.loc, { hour: '2-digit', minute: '2-digit' });
+  return (
+    <>
+      <h3 className="sec" id="acc"><Icon n="backup" /> {t('acc_title')}</h3>
+      {!auth ? (
+        <>
+          <p className="empty">{t('acc_info')} {t('acc_local')}</p>
+          {app.loginBusy ? <p className="empty" id="acc-busy">{t('acc_logging')}</p> : <GoogleButton />}
+        </>
+      ) : (
+        <>
+          <div className="kpi" style={{ marginBottom: 10 }} id="acc-card">
+            <small>{t('acc_as', { e: '' }).replace(/[:\s]+$/, '')}</small>
+            <b style={{ fontSize: 18, overflowWrap: 'anywhere' }}>{auth.email}</b>
+            <small id="acc-status" style={{ marginTop: 6, color: sync.status === 'offline' ? 'var(--warn)' : sync.status === 'ok' ? 'var(--ok)' : undefined }}>
+              {sync.status === 'offline' ? t('acc_offline') : sync.status === 'ok' ? t('acc_synced', { t: time(sync.at) }) : t('acc_syncing')}
+            </small>
+          </div>
+          <div className="acts" style={{ marginBottom: 10, gridTemplateColumns: '1fr' }}>
+            <button className="btn ghost" onClick={() => app.syncNow()}><Icon n="restoreI" />{t('acc_syncNow')}</button>
+            <button className="btn ghost" onClick={() => app.logout().then(() => app.setAuth(null))}>{t('acc_out')}</button>
+          </div>
+          <p className="empty">{t('acc_outInfo')}</p>
+          <button className="btn danger" style={{ marginBottom: 8 }} onClick={() => {
+            if (!armDel) return setArmDel(true);
+            app.deleteCloud().then(() => { app.setAuth(null); setArmDel(false); app.toast(t('acc_deleted')); }).catch(() => app.toast(t('acc_offline')));
+          }}><Icon n="trash" />{armDel ? t('acc_delAsk') : t('acc_del')}</button>
+        </>
+      )}
+      <p className="empty"><a href="privacy.html" target="_blank" rel="noopener" style={{ color: 'inherit' }}>{t('acc_privacy')}</a></p>
     </>
   );
 }
