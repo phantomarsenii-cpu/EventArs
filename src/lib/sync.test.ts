@@ -1,7 +1,8 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { db, deleteBooking, deleteVenue, putBooking, putVenue, removeDemo, replaceAll, setMeta } from '../db/db';
-import { applyRemote, syncNow } from './sync';
+import { accessLost, applyRemote, syncNow, syncState } from './sync';
+import { can, canChange, canManage, grantable } from './roles';
 import type { Booking, Venue } from './types';
 
 const V = (id: string, o: Partial<Venue> = {}): Venue => ({ id, name: 'Sala ' + id, cap: 50, color: '#7B6CF6', icon: 'venues', feat: [], desc: '', photo: '', on: true, ...o });
@@ -102,6 +103,55 @@ describe('синхронизация', () => {
     expect(await db.meta.get('auth')).toBeUndefined();
     expect(await db.bookings.count()).toBe(1);
     expect(await db.outbox.count()).toBe(1);
+  });
+});
+
+describe('роли', () => {
+  it('правку без прав сервер вернул — восстанавливается серверная версия, даже если локальная новее', async () => {
+    await setMeta('auth', { token: 't', email: 'a@b.c', name: '' });
+    await putBooking(B('b1', { client: 'Локально' })); // updatedAt = сейчас
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      cursor: 3, more: false, changes: [], role: 'viewer',
+      restore: [{ kind: 'booking', id: 'b1', data: { ...B('b1', { client: 'Сервер' }) }, updated: 5 }],
+    }), { status: 200 })));
+    await syncNow();
+    expect((await db.bookings.get('b1'))?.client).toBe('Сервер');
+    expect(await db.outbox.count()).toBe(0);
+    expect(syncState().role).toBe('viewer');
+  });
+  it('удалённую без прав запись сервер не знает — restore с null убирает её с устройства', async () => {
+    await setMeta('auth', { token: 't', email: 'a@b.c', name: '' });
+    await putBooking(B('bx'));
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ cursor: 1, more: false, changes: [], restore: [{ kind: 'booking', id: 'bx', data: null, updated: 0 }] }), { status: 200 })));
+    await syncNow();
+    expect(await db.bookings.get('bx')).toBeUndefined();
+  });
+  it('доступ к компании закрыт (403): данные на месте, статус denied', async () => {
+    await setMeta('auth', { token: 't', email: 'a@b.c', name: '' });
+    await putBooking(B('b1'));
+    let lost = 0;
+    accessLost.addEventListener('lost', () => lost++);
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{"error":"no access"}', { status: 403 })));
+    await syncNow();
+    expect(syncState().status).toBe('denied');
+    expect(lost).toBe(1);
+    expect(await db.bookings.count()).toBe(1);
+    expect(await db.meta.get('auth')).toBeDefined();
+  });
+  it('права ролей', () => {
+    expect(can('owner')).toEqual({ editBookings: true, deleteBookings: true, editVenues: true, manageTeam: true, manageData: true });
+    expect(can('admin')).toMatchObject({ editVenues: true, manageTeam: true, manageData: false });
+    expect(can('manager')).toEqual({ editBookings: true, deleteBookings: false, editVenues: false, manageTeam: false, manageData: false });
+    expect(can('viewer')).toEqual({ editBookings: false, deleteBookings: false, editVenues: false, manageTeam: false, manageData: false });
+    expect(grantable('owner')).toEqual(['admin', 'manager', 'viewer']);
+    expect(grantable('admin')).toEqual(['manager', 'viewer']);
+    expect(grantable('manager')).toEqual([]);
+    expect(canManage('admin', 'admin')).toBe(false);
+    expect(canManage('owner', 'admin')).toBe(true);
+    expect(canManage('owner', 'owner')).toBe(false);
+    expect(canChange('manager', 'booking', false)).toBe(true);
+    expect(canChange('manager', 'booking', true)).toBe(false);
+    expect(canChange('manager', 'venue', false)).toBe(false);
   });
 });
 

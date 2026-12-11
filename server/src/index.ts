@@ -1,6 +1,8 @@
 import { verifyGoogle } from './google';
 import { sendPush, type Sub } from './push';
 import { bad, HttpError, isNum, isStr, randomToken, sha256 } from './util';
+import { canChange } from './roles';
+import * as teams from './teams';
 
 export interface Env {
   DB: D1Database;
@@ -92,7 +94,11 @@ async function upsertUser(env: Env, g: { sub: string; email?: string; name?: str
     return u.id;
   }
   const id = 'u_' + randomToken(12);
-  await env.DB.prepare('INSERT INTO users (id, sub, email, name, created) VALUES (?,?,?,?,?)').bind(id, g.sub, g.email || null, g.name || null, Date.now()).run();
+  const now = Date.now();
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO users (id, sub, email, name, created) VALUES (?,?,?,?,?)').bind(id, g.sub, g.email || null, g.name || null, now),
+    ...teams.personalCompany(env, id, g.name || g.email || 'EventArs', now),
+  ]);
   return id;
 }
 
@@ -101,7 +107,7 @@ async function newSession(env: Env, uid: string) {
   const now = Date.now();
   await env.DB.prepare('INSERT INTO sessions (hash, user_id, created, used) VALUES (?,?,?,?)').bind(await sha256(token), uid, now, now).run();
   const u = await env.DB.prepare('SELECT email, name FROM users WHERE id=?').bind(uid).first<{ email: string; name: string }>();
-  return { token, user: { email: u?.email || '', name: u?.name || '' } };
+  return { token, user: { id: uid, email: u?.email || '', name: u?.name || '' } };
 }
 
 /** Приложение меняет одноразовый код на долгую сессию. nonce защищает от подмены входа. */
@@ -124,36 +130,46 @@ interface Change { kind: string; id: string; data: unknown; updated: number }
  */
 async function sync(req: Request, env: Env) {
   const uid = await userOf(req, env, true);
-  const b = await body<{ since?: number; changes?: Change[] }>(req);
+  const b = await body<{ company?: string; since?: number; changes?: Change[] }>(req);
+  const company = isStr(b.company, 100) ? b.company : uid; // без company — личная компания (старые версии приложения)
+  const role = await teams.roleIn(env, uid, company);
   const since = isNum(b.since) && b.since >= 0 ? b.since : 0;
   const changes = Array.isArray(b.changes) ? b.changes : [];
   if (changes.length > 500) throw bad('too many changes');
 
   const rows: { kind: string; id: string; data: string | null; updated: number }[] = [];
+  const rejected: { kind: string; id: string }[] = [];
   for (const c of changes) {
     if (!c || !KINDS.has(c.kind) || !isStr(c.id, 100) || !isNum(c.updated)) throw bad('invalid change');
     const data = c.data == null ? null : JSON.stringify(c.data);
     if (data && (data.length > MAX_RECORD || typeof c.data !== 'object' || (c.data as { id?: unknown }).id !== c.id)) throw bad('invalid record');
+    // права роли: недопустимое не сохраняем, а возвращаем устройству серверную версию
+    if (!canChange(role, c.kind, data == null)) { rejected.push({ kind: c.kind, id: c.id }); continue; }
     rows.push({ kind: c.kind, id: c.id, data, updated: Math.round(c.updated) });
   }
   if (rows.length) {
     const n = rows.length;
     // Всё одной транзакцией: номера изменений (seq) выдаются без пропусков и гонок.
-    const st = [env.DB.prepare('UPDATE users SET seq = seq + ? WHERE id=?').bind(n, uid)];
+    const st = [env.DB.prepare('UPDATE companies SET seq = seq + ? WHERE id=?').bind(n, company)];
     rows.forEach((r, i) =>
       st.push(
         env.DB.prepare(
-          `INSERT INTO records (user_id, kind, id, data, updated, deleted, seq)
-           VALUES (?1, ?2, ?3, ?4, ?5, ?6, (SELECT seq FROM users WHERE id=?1) - ?7)
-           ON CONFLICT (user_id, kind, id) DO UPDATE SET data=excluded.data, updated=excluded.updated, deleted=excluded.deleted, seq=excluded.seq
+          `INSERT INTO records (company_id, kind, id, data, updated, deleted, seq)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, (SELECT seq FROM companies WHERE id=?1) - ?7)
+           ON CONFLICT (company_id, kind, id) DO UPDATE SET data=excluded.data, updated=excluded.updated, deleted=excluded.deleted, seq=excluded.seq
            WHERE excluded.updated > records.updated`,
-        ).bind(uid, r.kind, r.id, r.data, r.updated, r.data == null ? 1 : 0, n - 1 - i),
+        ).bind(company, r.kind, r.id, r.data, r.updated, r.data == null ? 1 : 0, n - 1 - i),
       ),
     );
     await env.DB.batch(st);
   }
-  const res = await env.DB.prepare('SELECT kind, id, data, updated, deleted, seq FROM records WHERE user_id=? AND seq>? ORDER BY seq LIMIT ?')
-    .bind(uid, since, PULL_ROWS)
+  const restore: (Change & { force: true })[] = [];
+  for (const r of rejected) {
+    const x = await env.DB.prepare('SELECT data, updated, deleted FROM records WHERE company_id=? AND kind=? AND id=?').bind(company, r.kind, r.id).first<{ data: string | null; updated: number; deleted: number }>();
+    restore.push({ kind: r.kind, id: r.id, data: x && !x.deleted ? JSON.parse(x.data || 'null') : null, updated: x?.updated || 0, force: true });
+  }
+  const res = await env.DB.prepare('SELECT kind, id, data, updated, deleted, seq FROM records WHERE company_id=? AND seq>? ORDER BY seq LIMIT ?')
+    .bind(company, since, PULL_ROWS)
     .all<{ kind: string; id: string; data: string | null; updated: number; deleted: number; seq: number }>();
   const out: Change[] = [];
   let cursor = since;
@@ -165,7 +181,7 @@ async function sync(req: Request, env: Env) {
     out.push({ kind: r.kind, id: r.id, data: r.deleted ? null : JSON.parse(r.data || 'null'), updated: r.updated });
     cursor = r.seq;
   }
-  return json({ cursor, more, changes: out });
+  return json({ cursor, more, changes: out, restore, role });
 }
 
 // ---------- push ----------
@@ -266,8 +282,10 @@ async function cleanup(env: Env, now = Date.now()) {
 
 async function me(req: Request, env: Env) {
   const uid = await userOf(req, env, true);
-  const u = await env.DB.prepare('SELECT email, name FROM users WHERE id=?').bind(uid).first();
-  const c = await env.DB.prepare('SELECT kind, count(*) AS n FROM records WHERE user_id=? AND deleted=0 GROUP BY kind').bind(uid).all<{ kind: string; n: number }>();
+  const company = new URL(req.url).searchParams.get('company') || uid;
+  await teams.roleIn(env, uid, company);
+  const u = await env.DB.prepare('SELECT id, email, name FROM users WHERE id=?').bind(uid).first();
+  const c = await env.DB.prepare('SELECT kind, count(*) AS n FROM records WHERE company_id=? AND deleted=0 GROUP BY kind').bind(company).all<{ kind: string; n: number }>();
   const counts = Object.fromEntries(c.results.map((r) => [r.kind, r.n]));
   return json({ user: u, cloud: { venues: counts.venue || 0, bookings: counts.booking || 0 } });
 }
@@ -279,14 +297,24 @@ async function logout(req: Request, env: Env) {
 /** Удалить аккаунт и все данные из облака (на устройствах данные остаются). */
 async function deleteAccount(req: Request, env: Env) {
   const uid = await userOf(req, env, true);
-  await env.DB.batch([
-    env.DB.prepare('DELETE FROM records WHERE user_id=?').bind(uid),
+  // компании, где он владелец, удаляются целиком (с данными и участниками); из чужих он просто выходит
+  const owned = (await env.DB.prepare('SELECT id FROM companies WHERE owner_id=?').bind(uid).all<{ id: string }>()).results.map((c) => c.id);
+  const st: D1PreparedStatement[] = [];
+  for (const c of owned) {
+    st.push(env.DB.prepare('DELETE FROM records WHERE company_id=?').bind(c));
+    st.push(env.DB.prepare('DELETE FROM members WHERE company_id=?').bind(c));
+    st.push(env.DB.prepare('DELETE FROM invites WHERE company_id=?').bind(c));
+    st.push(env.DB.prepare('DELETE FROM companies WHERE id=?').bind(c));
+  }
+  st.push(
+    env.DB.prepare('DELETE FROM members WHERE user_id=?').bind(uid),
     env.DB.prepare('DELETE FROM reminders WHERE owner=?').bind(uid),
     env.DB.prepare('UPDATE devices SET user_id=NULL WHERE user_id=?').bind(uid),
     env.DB.prepare('DELETE FROM sessions WHERE user_id=?').bind(uid),
     env.DB.prepare('DELETE FROM logins WHERE user_id=?').bind(uid),
     env.DB.prepare('DELETE FROM users WHERE id=?').bind(uid),
-  ]);
+  );
+  await env.DB.batch(st);
   return json({ ok: true });
 }
 
@@ -309,6 +337,29 @@ async function route(req: Request, env: Env): Promise<Response> {
     case 'PUT /push/schedule': return schedule(req, env);
     case 'DELETE /push': return unregister(req, env);
     case 'POST /push/test': return testPush(req, env);
+  }
+  // команды: /companies, /companies/:id[/members[/:uid]|/invites[/:id]], /invites/:token[/accept]
+  const p = pathname.split('/').filter(Boolean).map(decodeURIComponent);
+  if (p[0] === 'invites' && p[1]) {
+    if (req.method === 'GET' && p.length === 2) return json(await teams.previewInvite(env, p[1]));
+    if (req.method === 'POST' && p[2] === 'accept') return json(await teams.acceptInvite(env, await userOf(req, env, true), p[1]));
+  }
+  if (p[0] === 'companies') {
+    const uid = await userOf(req, env, true);
+    const c = p[1];
+    if (!c) {
+      if (req.method === 'GET') return json({ companies: await teams.listCompanies(env, uid) });
+      if (req.method === 'POST') return json(await teams.createCompany(env, uid, (await body<{ name?: string }>(req)).name));
+    } else if (p.length === 2 && req.method === 'PUT') return json(await teams.renameCompany(env, uid, c, (await body<{ name?: string }>(req)).name));
+    else if (p[2] === 'members') {
+      if (p.length === 3 && req.method === 'GET') return json(await teams.listMembers(env, uid, c));
+      if (p.length === 4 && req.method === 'PUT') return json(await teams.setRole(env, uid, c, p[3], (await body<{ role?: string }>(req)).role));
+      if (p.length === 4 && req.method === 'DELETE') return json(await teams.removeMember(env, uid, c, p[3]));
+    } else if (p[2] === 'invites') {
+      if (p.length === 3 && req.method === 'GET') return json(await teams.listInvites(env, uid, c));
+      if (p.length === 3 && req.method === 'POST') return json(await teams.createInvite(env, uid, c, (await body<{ role?: string }>(req)).role));
+      if (p.length === 4 && req.method === 'DELETE') return json(await teams.revokeInvite(env, uid, c, p[3]));
+    }
   }
   return json({ error: 'not found' }, 404);
 }

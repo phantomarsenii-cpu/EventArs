@@ -25,13 +25,25 @@ export class EventArsDB extends Dexie {
   }
 }
 
-export const db = new EventArsDB();
+/**
+ * Своя компания — база «eventars» (как всегда). Компания, куда пригласили сотрудником, — отдельная база
+ * «eventars-<id компании>»: данные разных компаний никогда не смешиваются. Какая открыта — prefs «company».
+ */
+export const companyDbName = (company: string | null) => (company ? 'eventars-' + company : 'eventars');
+export function activeCompanyPref(): string | null {
+  try { return (globalThis as { localStorage?: { getItem(k: string): string | null } }).localStorage?.getItem('eventars.company') ?? null; } catch { return null; } // в service worker localStorage нет
+}
+/** База своей компании: здесь же общие настройки (вход, уведомления, язык). */
+export const home = new EventArsDB('eventars');
+const activeName = companyDbName(activeCompanyPref());
+/** База открытой компании (помещения, брони, очередь синхронизации). */
+export const db = activeName === 'eventars' ? home : new EventArsDB(activeName);
 
 export async function getMeta<T>(key: string, def: T): Promise<T> {
-  try { const r = await db.meta.get(key); return (r?.value as T) ?? def; } catch { return def; }
+  try { const r = await home.meta.get(key); return (r?.value as T) ?? def; } catch { return def; }
 }
-export const setMeta = (key: string, value: unknown) => db.meta.put({ key, value });
-export const delMeta = (key: string) => db.meta.delete(key);
+export const setMeta = (key: string, value: unknown) => home.meta.put({ key, value });
+export const delMeta = (key: string) => home.meta.delete(key);
 
 export async function readAll(): Promise<Data> {
   const [venues, bookings] = await Promise.all([db.venues.toArray(), db.bookings.toArray()]);

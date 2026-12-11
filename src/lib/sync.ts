@@ -1,4 +1,5 @@
-import { db, delMeta, getMeta, isDemoId, setMeta, type Kind } from '../db/db';
+import Dexie from 'dexie';
+import { activeCompanyPref, companyDbName, db, delMeta, getMeta, isDemoId, setMeta, type Kind } from '../db/db';
 import { api, ApiError, getAuth, type Auth } from './api';
 import { cleanBooking, cleanVenue } from './backup';
 import { prefs } from './prefs';
@@ -10,9 +11,16 @@ import type { Booking, Venue } from './types';
  * - Конфликт: побеждает более позднее изменение.
  * - Удаление приходит с другого устройства только если там явно удалили запись.
  */
-interface Change { kind: Kind; id: string; data: Record<string, unknown> | null; updated: number }
+interface Change { kind: Kind; id: string; data: Record<string, unknown> | null; updated: number; force?: boolean }
 
-export type SyncState = { status: 'idle' | 'syncing' | 'ok' | 'offline' | 'expired'; at: number };
+/** Ключи состояния синхронизации — свои у каждой компании (у своей — как раньше, без суффикса). */
+const company = activeCompanyPref();
+const K = { cursor: company ? 'syncCursor:' + company : 'syncCursor', at: company ? 'syncAt:' + company : 'syncAt' };
+export const syncKeys = K;
+/** Сервер сообщил, что доступа к компании больше нет (удалили из команды). */
+export const accessLost = new EventTarget();
+
+export type SyncState = { status: 'idle' | 'syncing' | 'ok' | 'offline' | 'expired' | 'denied'; at: number; role?: string };
 export const syncEvents = new EventTarget();
 let state: SyncState = { status: 'idle', at: 0 };
 const setState = (s: SyncState) => { state = s; syncEvents.dispatchEvent(new Event('state')); };
@@ -40,7 +48,8 @@ async function round() {
   if (!auth) return;
   setState({ status: 'syncing', at: state.at });
   try {
-    let cursor = await getMeta<number>('syncCursor', 0);
+    let cursor = await getMeta<number>(K.cursor, 0);
+    let role: string | undefined;
     for (let guard = 0; guard < 100; guard++) {
       const out = await db.outbox.limit(BATCH).toArray();
       const changes: Change[] = [];
@@ -53,21 +62,27 @@ async function round() {
         changes.push(c);
       }
       const sent = out.slice(0, changes.length);
-      const r = await api<{ cursor: number; more: boolean; changes: Change[] }>('/sync', { body: { since: cursor, changes }, auth });
+      const r = await api<{ cursor: number; more: boolean; changes: Change[]; restore?: Change[]; role?: string }>('/sync', { body: { company: company || undefined, since: cursor, changes }, auth });
+      role = r.role;
       // убираем из очереди только то, что не менялось, пока шёл запрос
       await db.transaction('rw', db.outbox, async () => {
         for (const o of sent) { const cur = await db.outbox.get(o.key); if (cur && cur.at === o.at) await db.outbox.delete(o.key); }
       });
+      // правки, на которые у роли нет прав, сервер не принял — возвращаем серверную версию
+      if (r.restore?.length) await applyRemote(r.restore.map((x) => ({ ...x, force: true })));
       await applyRemote(r.changes);
       cursor = r.cursor;
-      await setMeta('syncCursor', cursor);
+      await setMeta(K.cursor, cursor);
       if (!r.more && sent.length === out.length && out.length < BATCH) break;
     }
     const at = Date.now();
-    await setMeta('syncAt', at);
-    setState({ status: 'ok', at });
+    await setMeta(K.at, at);
+    setState({ status: 'ok', at, role });
   } catch (e) {
-    if (e instanceof ApiError && e.status === 401) {
+    if (e instanceof ApiError && e.status === 403) {
+      setState({ status: 'denied', at: state.at });
+      accessLost.dispatchEvent(new Event('lost'));
+    } else if (e instanceof ApiError && e.status === 401) {
       await delMeta('auth');
       setState({ status: 'expired', at: state.at });
     } else setState({ status: 'offline', at: state.at });
@@ -83,9 +98,11 @@ export async function applyRemote(changes: Change[]) {
       const table = c.kind === 'venue' ? db.venues : db.bookings;
       const key = `${c.kind}:${c.id}`;
       const pending = await db.outbox.get(key);
-      if (pending && pending.at > c.updated) continue; // у нас новее — отправим своё
-      const local = (await table.get(c.id)) as { updatedAt?: number } | undefined;
-      if (local && (local.updatedAt || 0) > c.updated) continue;
+      if (!c.force) {
+        if (pending && pending.at > c.updated) continue; // у нас новее — отправим своё
+        const local = (await table.get(c.id)) as { updatedAt?: number } | undefined;
+        if (local && (local.updatedAt || 0) > c.updated) continue;
+      }
       if (c.data == null) await table.delete(c.id);
       else {
         const clean = c.kind === 'venue' ? cleanVenue(c.data) : cleanBooking(c.data);
@@ -134,11 +151,11 @@ export function takeLoginFromUrl(): { code?: string; error?: boolean } {
 
 export async function completeLogin(code: string): Promise<Auth> {
   const nonce = prefs.get('loginNonce') || '';
-  const r = await api<{ token: string; user: { email: string; name: string } }>('/auth/exchange', { body: { code, nonce } });
+  const r = await api<{ token: string; user: { id: string; email: string; name: string } }>('/auth/exchange', { body: { code, nonce } });
   prefs.del('loginNonce');
-  const auth: Auth = { token: r.token, email: r.user.email, name: r.user.name };
+  const auth: Auth = { token: r.token, email: r.user.email, name: r.user.name, id: r.user.id };
   await setMeta('auth', auth);
-  await setMeta('syncCursor', 0); // после входа забираем из облака всё
+  await setMeta(K.cursor, 0); // после входа забираем из облака всё
   await queueAll();
   await syncNow();
   return auth;
@@ -163,7 +180,7 @@ export async function deleteCloud() {
 
 /** Забрать из облака всё заново (свежие правки на устройстве не затираются). */
 export async function reloadFromCloud() {
-  await setMeta('syncCursor', 0);
+  await setMeta(K.cursor, 0);
   await syncNow();
 }
 
@@ -171,5 +188,19 @@ export async function reloadFromCloud() {
 export async function cloudCounts(): Promise<{ venues: number; bookings: number } | null> {
   const auth = await getAuth();
   if (!auth) return null;
-  try { return (await api<{ cloud: { venues: number; bookings: number } }>('/me', { auth })).cloud; } catch { return null; }
+  try { return (await api<{ cloud: { venues: number; bookings: number } }>('/me' + (company ? '?company=' + encodeURIComponent(company) : ''), { auth })).cloud; } catch { return null; }
+}
+
+/** Открыть другую компанию: у каждой своя база на устройстве. Приложение перезапускается. */
+export function switchCompany(id: string | null, personalId?: string) {
+  if (!id || id === personalId) prefs.del('company'); else prefs.set('company', id);
+  location.hash = '#calendar';
+  location.reload();
+}
+
+/** Доступа к компании больше нет: убрать её копию с устройства (данные принадлежат компании) и вернуться в свою. */
+export async function dropCompany(id: string) {
+  if (activeCompanyPref() === id) { db.close(); prefs.del('company'); }
+  await Dexie.delete(companyDbName(id)).catch(() => {});
+  await delMeta('syncCursor:' + id); await delMeta('syncAt:' + id);
 }

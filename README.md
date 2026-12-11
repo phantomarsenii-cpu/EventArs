@@ -63,4 +63,8 @@ npx wrangler deploy
 В `wrangler.toml` (публичные значения): `GOOGLE_CLIENT_ID` (Google Cloud → OAuth client «Web application»; Authorized JavaScript origins: `https://phantomarsenii-cpu.github.io`; Authorized redirect URIs: `https://<адрес воркера>/auth/google`) и `VAPID_PUBLIC`.
 Адрес воркера — в `.env.production` как `VITE_API_URL`.
 
+Команда: в разделе «Команда» владелец или администратор приглашает сотрудников ссылкой или QR-кодом с ролью (администратор, менеджер, просмотр).
+Сотрудник открывает ссылку, входит через свой Google и принимает приглашение. У каждой компании свои данные; переключение — там же, в «Мои компании».
+При обновлении сервера сначала применить миграции (`npx wrangler d1 migrations apply eventars --remote`), затем `npx wrangler deploy`.
+
 Локально: `server/.dev.vars` (APP_URL, GOOGLE_CLIENT_ID, GOOGLE_JWKS_URL, VAPID_*, PUSH_TEST_REWRITE), `npm run dev`, затем `npm run test:api`.

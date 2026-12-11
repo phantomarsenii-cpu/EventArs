@@ -116,6 +116,55 @@ await cron(); await new Promise((z) => setTimeout(z, 1500));
 const paths = pushes.slice(1).map((p) => p.path).sort();
 ok(JSON.stringify(paths) === JSON.stringify(['/gone', '/p1', '/p2']), 'account reminder to all devices: ' + paths);
 ok((await post('/push/test', {}, { 'X-Device': dg.device, 'X-Device-Secret': dg.secret })).status === 401, 'expired subscription removed');
+// --- команды и роли ---
+const get = async (p, h) => (await fetch(API + p, { headers: h })).json();
+let cs = (await get('/companies', A)).companies;
+ok(cs.length === 1 && cs[0].personal && cs[0].role === 'owner', 'личная компания, роль владелец');
+const CO = cs[0].id;
+let inv = await (await post(`/companies/${CO}/invites`, { role: 'manager' }, A)).json();
+ok(inv.token && inv.url.includes('#invite=' + inv.token), 'приглашение-ссылка создана');
+const pv = await get('/invites/' + inv.token, {});
+ok(pv.company && pv.role === 'manager', 'превью приглашения без входа: ' + JSON.stringify(pv));
+ok((await post('/invites/' + inv.token + '/accept', {}, {})).status === 401, 'принять без входа нельзя');
+const acc = await (await post('/invites/' + inv.token + '/accept', {}, C)).json();
+ok(acc.company === CO && acc.role === 'manager', 'C принял приглашение как менеджер');
+ok((await post('/invites/' + inv.token + '/accept', {}, C)).status === 410, 'приглашение одноразовое');
+cs = (await get('/companies', C)).companies;
+ok(cs.length === 2 && cs.find((c) => c.id === CO)?.role === 'manager', 'у C две компании: своя и чужая');
+// менеджер: брони можно, помещения и удаление броней — нет
+r = await (await post('/sync', { company: CO, since: 0, changes: [] }, C)).json();
+ok(r.role === 'manager' && r.changes.some((c) => c.id === 'v1'), 'менеджер видит данные компании');
+r = await (await post('/sync', { company: CO, since: 0, changes: [bk('mgr1', 9000), { kind: 'venue', id: 'v1', updated: 9000, data: { id: 'v1', name: 'Взлом' } }, { kind: 'booking', id: 'mgr1', updated: 9001, data: null }] }, C)).json();
+ok(r.restore.length === 2 && r.restore.find((x) => x.id === 'v1').data.name === 'Sala', 'менеджеру: помещение и удаление отклонены, сервер вернул свою версию');
+r = await (await post('/sync', { company: CO, since: 0, changes: [] }, A)).json();
+ok(r.changes.find((c) => c.id === 'mgr1')?.data?.client === 'Anna' && r.changes.find((c) => c.id === 'v1').data.name === 'Sala', 'владелец видит бронь менеджера, помещение не тронуто');
+ok((await post(`/companies/${CO}/invites`, { role: 'viewer' }, C)).status === 403, 'менеджер не может приглашать');
+ok((await (await fetch(API + `/companies/${CO}/members`, { headers: C })).json()).members.length === 2, 'менеджер видит список команды');
+// смена роли на «просмотр»
+const cid = (await get(`/companies/${CO}/members`, A)).members.find((m) => !m.me).id;
+ok((await post(`/companies/${CO}/members/${cid}`, { role: 'viewer' }, A, 'PUT')).status === 200, 'владелец сменил роль на «просмотр»');
+r = await (await post('/sync', { company: CO, since: 0, changes: [bk('view1', 9100)] }, C)).json();
+ok(r.restore.length === 1 && r.restore[0].data === null, 'просмотр: изменения не принимаются');
+// администратор
+const s4 = await (await post('/auth/exchange', { code: (await login('g4', 'N4')).split('#login=')[1], nonce: 'N4' })).json();
+const AD = { Authorization: 'Bearer ' + s4.token };
+inv = await (await post(`/companies/${CO}/invites`, { role: 'admin' }, A)).json();
+await post('/invites/' + inv.token + '/accept', {}, AD);
+ok((await post(`/companies/${CO}/invites`, { role: 'admin' }, AD)).status === 403, 'админ не может назначать админов');
+ok((await post(`/companies/${CO}/invites`, { role: 'manager' }, AD)).status === 200, 'админ приглашает менеджера');
+const owner = (await get(`/companies/${CO}/members`, AD)).members.find((m) => m.role === 'owner').id;
+ok((await post(`/companies/${CO}/members/${owner}`, undefined, AD, 'DELETE')).status === 403, 'админ не может удалить владельца');
+r = await (await post('/sync', { company: CO, since: 0, changes: [{ kind: 'venue', id: 'v2', updated: 9200, data: { id: 'v2', name: 'Админский' } }] }, AD)).json();
+ok(r.restore.length === 0, 'админ может менять помещения');
+ok((await post(`/companies/${CO}/members/${cid}`, undefined, AD, 'DELETE')).status === 200, 'админ удалил участника «просмотр»');
+ok((await post('/sync', { company: CO, since: 0, changes: [] }, C)).status === 403, 'удалённый участник больше не видит данные');
+ok((await post(`/companies/${CO}/members/${owner}`, undefined, A, 'DELETE')).status === 403, 'владелец не может выйти из своей компании');
+const aid = (await get(`/companies/${CO}/members`, A)).members.find((m) => m.role === 'admin').id;
+ok((await post(`/companies/${CO}/members/${aid}`, undefined, AD, 'DELETE')).status === 200, 'админ может выйти сам');
+ok((await get(`/companies/${CO}/invites`, A)).invites.length === 1, 'активные приглашения видны владельцу');
+const created = await (await post('/companies', { name: 'Второй бизнес' }, A)).json();
+ok((await get('/companies', A)).companies.length === 2 && created.id, 'можно завести вторую компанию');
+ok((await post('/sync', { company: created.id, since: 0, changes: [] }, C)).status === 403, 'чужой не видит вторую компанию');
 // удаление аккаунта
 ok((await post('/account', undefined, A, 'DELETE')).status === 200, 'account deleted');
 ok((await post('/sync', { since: 0, changes: [] }, B)).status === 401, 'sessions gone');

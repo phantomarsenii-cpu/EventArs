@@ -9,11 +9,15 @@ import type { Booking, Data, Venue } from './lib/types';
 import { nextAt, NOTIFY_DEFAULT, type NotifySettings } from './lib/notify';
 import { checkNow, enableNotifications, notifySupported, registerBackground, unregisterBackground } from './lib/notifier';
 import { getAuth, type Auth } from './lib/api';
-import { completeLogin, deleteCloud, loginOnStart, logout, syncEvents, syncNow, syncState, type SyncState } from './lib/sync';
+import { accessLost, completeLogin, deleteCloud as deleteCloud_, dropCompany, loginOnStart, logout as logout_, switchCompany, syncEvents, syncKeys, syncNow, syncState, type SyncState } from './lib/sync';
+import { can as canOf, isRole, type Role } from './lib/roles';
+import { clearInvite, inviteOnStart, listCompanies, type Company } from './lib/teams';
 import { disablePush, enablePush, getDevice, pushSupported, uploadSchedule } from './lib/pushsub';
 
-export type View = 'cal' | 'stats' | 'venues' | 'clients' | 'settings' | 'account';
-export const HASH: Record<View, string> = { cal: 'calendar', stats: 'stats', venues: 'venues', clients: 'clients', settings: 'settings', account: 'account' };
+export type View = 'cal' | 'stats' | 'venues' | 'clients' | 'settings' | 'account' | 'team';
+export const HASH: Record<View, string> = { cal: 'calendar', stats: 'stats', venues: 'venues', clients: 'clients', settings: 'settings', account: 'account', team: 'team' };
+/** Открытая компания: null — своя (база «eventars»), иначе id компании, куда пригласили (или вторая своя). */
+const ACTIVE = store.activeCompanyPref();
 const fromHash = (): View => (Object.keys(HASH) as View[]).find((k) => HASH[k] === location.hash.slice(1)) || 'cal';
 
 export interface ToastState { msg: string; undo?: () => void; n: number }
@@ -76,12 +80,19 @@ function useApp_() {
 
   // ---- нижняя панель (sheet) ----
   const [sheet, setSheet] = useState<{ node: ReactNode; key: string; open: boolean }>({ node: null, key: '', open: false });
-  const openSheet = useCallback((node: ReactNode, key = '') => setSheet({ node, key, open: true }), []);
+  const canRef = useRef(canOf('owner'));
+  const toastRef = useRef<(m: string) => void>(() => {});
+  const openSheet = useCallback((node: ReactNode, key = '') => {
+    // формы редактирования открываются только при наличии прав
+    if ((key === 'form' && !canRef.current.editBookings) || (key === 'venue' && !canRef.current.editVenues)) return toastRef.current('noRights');
+    setSheet({ node, key, open: true });
+  }, []);
   const closeSheet = useCallback(() => setSheet((s) => ({ ...s, open: false })), []);
 
   // ---- всплывающие сообщения ----
   const [toastS, setToast] = useState<ToastState | null>(null);
   const toast = useCallback((msg: string, undo?: () => void) => setToast((p) => ({ msg, undo, n: (p?.n || 0) + 1 })), []);
+  toastRef.current = (k: string) => toast(i18n.t(k as 'noRights'));
 
   // ---- аккаунт и облако ----
   const [auth, setAuth] = useState<Auth | null>(null);
@@ -91,7 +102,7 @@ function useApp_() {
   useEffect(() => {
     getAuth().then(setAuth);
     store.getMeta('syncAuto', true).then(setSyncAutoS);
-    store.getMeta('syncAt', 0).then((at) => { if (at) setSync((s) => (s.at ? s : { status: 'ok', at })); });
+    store.getMeta(syncKeys.at, 0).then((at) => { if (at) setSync((s) => (s.at ? s : { status: 'ok', at })); });
   }, []);
   const setSyncAuto = useCallback((on: boolean) => { store.setMeta('syncAuto', on); setSyncAutoS(on); }, []);
   useEffect(() => {
@@ -121,6 +132,48 @@ function useApp_() {
       removeEventListener('online', vis);
     };
   }, [auth, syncAuto]);
+
+  // ---- компании и роли ----
+  const [companies, setCompaniesS] = useState<Company[]>(() => prefs.json<Company[]>('companies', []));
+  const refreshCompanies = useCallback(async () => {
+    try {
+      const c = await listCompanies();
+      setCompaniesS(c);
+      prefs.set('companies', JSON.stringify(c));
+      return c;
+    } catch { return null; }
+  }, []);
+  useEffect(() => { if (auth) refreshCompanies(); }, [auth, refreshCompanies]);
+  const personal = companies.find((c) => c.personal) || null;
+  const company = (ACTIVE ? companies.find((c) => c.id === ACTIVE) : personal) || null;
+  // в своей компании (и без входа) — владелец; в чужой — роль с сервера (последняя известная)
+  const role: Role = !ACTIVE ? 'owner' : isRole(sync.role) ? sync.role : company?.role || 'viewer';
+  const can = useMemo(() => canOf(role), [role]);
+  canRef.current = can;
+  const openCompany = useCallback((id: string | null) => switchCompany(id, personal?.id), [personal]);
+  // приглашение по ссылке ждёт, пока его примут на странице «Команда»
+  const [invite, setInviteS] = useState<string | null>(inviteOnStart);
+  const dropInvite = useCallback(() => { clearInvite(); setInviteS(null); }, []);
+  // из компании удалили: её копия на устройстве больше не нужна — возвращаемся в свою
+  useEffect(() => {
+    const f = () => {
+      if (!ACTIVE) return;
+      toast(i18n.t('tm_lost'));
+      setTimeout(() => dropCompany(ACTIVE).finally(() => switchCompany(null)), 2500);
+    };
+    accessLost.addEventListener('lost', f);
+    return () => accessLost.removeEventListener('lost', f);
+  }, [i18n]);
+  const logout = useCallback(async () => {
+    await logout_();
+    setAuth(null);
+    if (ACTIVE) switchCompany(null); // данные чужой компании остаются на устройстве, но открываем свою
+  }, []);
+  const deleteCloud = useCallback(async () => {
+    await deleteCloud_();
+    setAuth(null);
+    if (ACTIVE) switchCompany(null);
+  }, []);
 
   // ---- напоминания и бэкап ----
   const [dismissed, setDismissed] = useState<Set<string>>(() => new Set(prefs.json<string[]>('dismissed', [])));
@@ -198,16 +251,20 @@ function useApp_() {
   const flashRef = useRef<{ id: string; date: string } | null>(null);
 
   // ---- действия с данными ----
-  const actions = useMemo(() => ({
-    saveBooking: (b: Booking) => store.putBooking(b),
-    removeBooking: (id: string) => store.deleteBooking(id),
-    saveVenue: (v: Venue) => store.putVenue(v),
-    removeVenue: (id: string) => store.deleteVenue(id),
-    replace: (d: Data) => store.replaceAll(d),
-    loadDemo: () => store.replaceAll(demoData(new Date())),
-    removeDemo: () => store.removeDemo(),
-    clearAll: () => store.replaceAll({ venues: [], bookings: [] }),
-  }), []);
+  // Права проверяются и здесь, и на сервере (он не примет правку, на которую у роли нет прав).
+  const actions = useMemo(() => {
+    const no = (): Promise<never> => { toastRef.current('noRights'); return Promise.reject(new Error('noRights')); };
+    return {
+      saveBooking: (b: Booking) => (can.editBookings ? store.putBooking(b) : no()),
+      removeBooking: (id: string) => (can.deleteBookings ? store.deleteBooking(id) : no()),
+      saveVenue: (v: Venue) => (can.editVenues ? store.putVenue(v) : no()),
+      removeVenue: (id: string) => (can.editVenues ? store.deleteVenue(id) : no()),
+      replace: (d: Data) => (can.manageData ? store.replaceAll(d) : no()),
+      loadDemo: () => (can.manageData ? store.replaceAll(demoData(new Date())) : no()),
+      removeDemo: () => (can.manageData ? store.removeDemo() : no()),
+      clearAll: () => (can.manageData ? store.replaceAll({ venues: [], bookings: [] }) : no()),
+    };
+  }, [can]);
 
   useEffect(() => { store.persist(); }, []);
 
@@ -218,7 +275,7 @@ function useApp_() {
     loginDone.current = true;
     if (loginOnStart.error) { go('account'); toast(i18n.t('acc_err')); }
     if (!loginOnStart.code) return;
-    go('account');
+    go(invite ? 'team' : 'account');
     completeLogin(loginOnStart.code)
       .then((a) => { setAuth(a); toast(i18n.t('acc_in')); })
       .catch(() => toast(i18n.t('acc_err')))
@@ -231,6 +288,7 @@ function useApp_() {
     sheet, openSheet, closeSheet, toastS, toast, setToast,
     dismissed, dismiss, needBk, bkRem, lastBackup, markBackup, notify, setNotify, pushOn,
     auth, setAuth, sync, syncAuto, setSyncAuto, loginBusy, setLoginBusy, completeLogin, logout, deleteCloud, syncNow,
+    companies, refreshCompanies, company, activeCompany: ACTIVE, personal, role, can, openCompany, invite, dropInvite,
     tourOn, setTourOn, flashRef, ...actions,
   };
 }

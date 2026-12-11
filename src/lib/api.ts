@@ -1,7 +1,7 @@
 import { API } from '../config';
 import { getMeta, setMeta } from '../db/db';
 
-export interface Auth { token: string; email: string; name: string }
+export interface Auth { token: string; email: string; name: string; id?: string }
 export interface ServerConfig { googleClientId: string; vapidPublic: string }
 
 export class ApiError extends Error {

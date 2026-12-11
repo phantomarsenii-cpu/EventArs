@@ -384,3 +384,4 @@ main{overflow-x:hidden}
 .fld input[type=date],.fld input[type=time]{-webkit-appearance:none;appearance:none;display:block;line-height:48px;text-align:left}
 .fld input::-webkit-date-and-time-value{text-align:left;margin:0}
 .fld input::-webkit-datetime-edit{padding:0}
+.qr svg{width:100%;height:auto;display:block}

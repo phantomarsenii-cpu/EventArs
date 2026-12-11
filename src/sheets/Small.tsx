@@ -72,6 +72,13 @@ export function MoreSheet() {
           <Icon n="r" />
         </button>
       )}
+      {cloudOn() && (
+        <button className="li" id="more-team" onClick={() => { app.closeSheet(); app.go('team'); }}>
+          <span className="av"><Icon n="team" /></span>
+          <span style={{ minWidth: 0 }}><b>{t('nav_team')}</b>{app.auth && app.company && <small style={{ display: 'block', color: 'var(--mute)', fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{app.company.name} · {t(('role_' + app.role) as 'role_owner')}</small>}</span>
+          <Icon n="r" />
+        </button>
+      )}
       {it('stats', 'nav_stats', () => { app.closeSheet(); app.go('stats'); })}
       {it('backup', 'backupTitle', () => { app.closeSheet(); goBackup(app); })}
       {it('settings', 'nav_settings', () => { app.closeSheet(); app.go('settings'); })}

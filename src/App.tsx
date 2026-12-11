@@ -9,6 +9,7 @@ import { Tour } from './components/Tour';
 import { Calendar } from './views/Calendar';
 import { Clients, Settings, Stats, Venues } from './views/Pages';
 import { Account } from './views/Account';
+import { Team } from './views/Team';
 import { cloudOn } from './lib/api';
 import { BookingForm } from './sheets/BookingForm';
 import { BellSheet } from './sheets/BellSheet';
@@ -19,7 +20,7 @@ import { prefs } from './lib/prefs';
 import { enter, motion } from './lib/motion';
 
 const VIEWS_D: [View, IconName, Parameters<ReturnType<typeof useI18n>['t']>[0]][] = [
-  ['cal', 'cal', 'nav_cal'], ['venues', 'venues', 'nav_venues'], ['clients', 'clients', 'nav_clients'], ['stats', 'stats', 'nav_stats'], ['settings', 'settings', 'nav_settings'], ...(cloudOn() ? [['account', 'account', 'nav_account'] as [View, IconName, 'nav_account']] : []),
+  ['cal', 'cal', 'nav_cal'], ['venues', 'venues', 'nav_venues'], ['clients', 'clients', 'nav_clients'], ['stats', 'stats', 'nav_stats'], ['settings', 'settings', 'nav_settings'], ...(cloudOn() ? [['team', 'team', 'nav_team'] as [View, IconName, 'nav_team'], ['account', 'account', 'nav_account'] as [View, IconName, 'nav_account']] : []),
 ];
 
 export function App() {
@@ -47,7 +48,7 @@ export function App() {
   const yn = data.bookings.filter((b) => b.status !== 'cancelled' && b.date === ymd(addD(app.now, -1))).length, df = tn - yn;
   const bkText = t('lastBackup', { d: app.lastBackup ? fmtDay(new Date(app.lastBackup)) : t('never') });
 
-  const page = { cal: <Calendar />, stats: <Stats />, venues: <Venues />, clients: <Clients />, settings: <Settings />, account: <Account /> }[view];
+  const page = { cal: <Calendar />, stats: <Stats />, venues: <Venues />, clients: <Clients />, settings: <Settings />, account: <Account />, team: <Team /> }[view];
 
   return (
     <>
@@ -75,7 +76,7 @@ export function App() {
             <button className="user" style={{ width: '100%', textAlign: 'left' }} onClick={() => app.go('account')}>
               <span className="av" id="uav" style={{ background: 'var(--grad)', color: '#fff', fontWeight: 800 }}>{(app.auth.name || app.auth.email).trim().charAt(0).toUpperCase()}</span>
               <div style={{ minWidth: 0 }}><b style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{app.auth.name || app.auth.email}</b>
-                <small id="ubk" style={{ color: app.sync.status === 'offline' ? 'var(--warn)' : undefined }}>{app.sync.status === 'offline' ? t('acc_offline').split(' — ')[0] : app.sync.status === 'syncing' ? t('acc_syncing') : t('acc_synced', { t: app.sync.at ? new Date(app.sync.at).toLocaleTimeString(app.i18n.loc, { hour: '2-digit', minute: '2-digit' }) : '' }).replace(/ · $/, '')}</small></div>
+                <small id="ubk" style={{ color: app.sync.status === 'offline' ? 'var(--warn)' : undefined }}>{app.activeCompany && app.company ? app.company.name + ' · ' : ''}{app.sync.status === 'offline' ? t('acc_offline').split(' — ')[0] : app.sync.status === 'syncing' ? t('acc_syncing') : t('acc_synced', { t: app.sync.at ? new Date(app.sync.at).toLocaleTimeString(app.i18n.loc, { hour: '2-digit', minute: '2-digit' }) : '' }).replace(/ · $/, '')}</small></div>
             </button>
           ) : cloudOn() ? (
             <button className="user" style={{ width: '100%', textAlign: 'left' }} onClick={() => app.go('account')}>
@@ -107,7 +108,7 @@ export function App() {
             <button aria-current={view === 'clients' ? 'page' : undefined} onClick={() => app.go('clients')}><Icon n="clients" /><span>{t('nav_clients')}</span></button>
             <button className="tadd" aria-label={t('newBooking')} onClick={newB}><span className="pl"><Icon n="plus" /></span><span>{t('add')}</span></button>
             <button aria-current={view === 'venues' ? 'page' : undefined} onClick={() => app.go('venues')}><Icon n="venues" /><span>{t('nav_venues')}</span></button>
-            <button data-act="more" aria-current={view === 'settings' || view === 'account' ? 'page' : undefined} onClick={more}><Icon n="more" /><span>{t('nav_more')}</span></button>
+            <button data-act="more" aria-current={view === 'settings' || view === 'account' || view === 'team' ? 'page' : undefined} onClick={more}><Icon n="more" /><span>{t('nav_more')}</span></button>
           </nav>
         </div>
       </div>
