@@ -42,7 +42,7 @@ npm run preview    # проверить сборку
 
 ## Публикация на GitHub Pages
 
-Сайт: **https://phantomarsenii-cpu.github.io/EventArs/**
+Сайт: **https://apstudiomobile.pl/eventars/** (сайт студии AP Studio собирает приложение из этого репозитория). Старый адрес https://phantomarsenii-cpu.github.io/EventArs/ только переносит брони и уводит на новый.
 
 Workflow `.github/workflows/pages.yml` собирает и публикует сайт при каждом push в `main`.
 В Settings → Pages → Build and deployment → Source должно быть выбрано **GitHub Actions**
@@ -60,7 +60,7 @@ npx wrangler secret put VAPID_PRIVATE               # приватный клю�
 npx wrangler deploy
 ```
 
-В `wrangler.toml` (публичные значения): `GOOGLE_CLIENT_ID` (Google Cloud → OAuth client «Web application»; Authorized JavaScript origins: `https://phantomarsenii-cpu.github.io`; Authorized redirect URIs: `https://<адрес воркера>/auth/google`) и `VAPID_PUBLIC`.
+В `wrangler.toml` (публичные значения): `GOOGLE_CLIENT_ID` (Google Cloud → OAuth client «Web application»; Authorized JavaScript origins: `https://apstudiomobile.pl` (и старый `https://phantomarsenii-cpu.github.io`); Authorized redirect URIs: `https://<адрес воркера>/auth/google`) и `VAPID_PUBLIC`.
 Адрес воркера — в `.env.production` как `VITE_API_URL`.
 
 Команда: в разделе «Команда» владелец приглашает сотрудников ссылкой или QR-кодом, выбирая роль и галочками — что человек может (создавать, изменять, отменять, удалять брони, помещения, команда). Права меняются в любой момент.

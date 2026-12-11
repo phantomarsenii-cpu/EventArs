@@ -123,7 +123,7 @@ export function Clients() {
 }
 
 /** Сохраняет файл бэкапа: на телефоне через «Поделиться», иначе обычной загрузкой. */
-async function saveFile(blob: Blob, name: string): Promise<boolean> {
+export async function saveFile(blob: Blob, name: string): Promise<boolean> {
   try {
     const f = new File([blob], name, { type: 'application/json' });
     if (navigator.canShare?.({ files: [f] })) { await navigator.share({ files: [f], title: name }); return true; }

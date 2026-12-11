@@ -16,9 +16,11 @@ database_id = "19a33382-f70e-42b7-9efc-fa48b342f92d" # база в ЕС (jurisdi
 migrations_dir = "migrations"
 
 [vars]
-APP_URL = "https://phantomarsenii-cpu.github.io/EventArs/"
-APP_ORIGINS = "https://phantomarsenii-cpu.github.io"
+# Адрес приложения — на сайте студии. Старый адрес (GitHub Pages) оставлен в APP_ORIGINS:
+# оттуда переносятся брони на новый адрес (POST /transfer).
+APP_URL = "https://apstudiomobile.pl/eventars/"
+APP_ORIGINS = "https://apstudiomobile.pl,https://phantomarsenii-cpu.github.io"
 GOOGLE_CLIENT_ID = "239191956320-q79vaq7b2p836nottqsl0vq30osqn474.apps.googleusercontent.com"
 VAPID_PUBLIC = "BKV77FuKLIOPrcj_gYfWxtnY3Z-4kFB_pIiJZOkTvQumfUbFMi595LxAce0JLwMAHiKRFNzR_zBBXeEb0qNhqks"
-VAPID_SUBJECT = "https://phantomarsenii-cpu.github.io/EventArs/"
+VAPID_SUBJECT = "https://apstudiomobile.pl/eventars/"
 # Секрет (не в этом файле): VAPID_PRIVATE — ключ JWK, ставится через `wrangler secret put`.

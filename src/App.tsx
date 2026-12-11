@@ -10,6 +10,8 @@ import { Calendar } from './views/Calendar';
 import { Clients, Settings, Stats, Venues } from './views/Pages';
 import { Account } from './views/Account';
 import { JoinSheet, Team } from './views/Team';
+import { clearTransfer, transferOnStart } from './lib/moved';
+import { fetchTransfer } from './lib/transfer';
 import { cloudOn } from './lib/api';
 import { BookingForm } from './sheets/BookingForm';
 import { BellSheet } from './sheets/BellSheet';
@@ -30,6 +32,14 @@ export function App() {
   const viewRef = useRef<HTMLElement>(null);
 
   useEffect(() => { enter(viewRef.current); }, [view]);
+
+  // брони, перенесённые со старого адреса приложения
+  useEffect(() => {
+    if (!app.ready || !transferOnStart) return;
+    fetchTransfer(transferOnStart)
+      .then((d) => (d ? app.mergeData(d).then((n) => app.toast(t('mv_done', { n }))) : app.toast(t('tf_bad'))))
+      .then(clearTransfer, () => app.toast(t('tf_err')));
+  }, [app.ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // пришли по приглашению — сразу окно: вход через Google и «Принять»
   useEffect(() => {
