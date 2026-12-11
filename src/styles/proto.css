@@ -376,3 +376,11 @@ main{padding:6px calc(28px + var(--sar)) calc(24px + var(--sab)) 28px}
 .toast.act{pointer-events:auto;display:flex;align-items:center;gap:14px;padding:8px 8px 8px 18px}
 .toast .tu{flex:none;white-space:nowrap;min-height:36px;padding:0 14px;border-radius:10px;background:#0A0E1F;color:#fff;font-weight:800}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* Панель и экран листаются только вверх-вниз (на iPhone не «гуляют» влево-вправо) */
+.sheet{overflow-x:hidden;overflow-y:auto;touch-action:pan-y pinch-zoom}
+main{overflow-x:hidden}
+/* Safari на iPhone не даёт полям даты и времени сжаться по ширине колонки — убираем встроенный вид */
+.fld input{min-width:0;max-width:100%}
+.fld input[type=date],.fld input[type=time]{-webkit-appearance:none;appearance:none;display:block;line-height:48px;text-align:left}
+.fld input::-webkit-date-and-time-value{text-align:left;margin:0}
+.fld input::-webkit-datetime-edit{padding:0}
