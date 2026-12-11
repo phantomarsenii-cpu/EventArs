@@ -75,6 +75,17 @@ r = await (await post('/sync', { since: curA2, changes: [] }, A)).json();
 ok(r.changes.length === 1 && r.changes[0].data === null, 'deletion propagated');
 r = await (await post('/sync', { since: 0, changes: [] }, C)).json();
 ok(r.changes.length === 0, 'other account sees nothing');
+// изоляция: другой аккаунт не может ни прочитать, ни изменить чужие брони, даже зная id
+const uidA = (await (await fetch(API + '/me', { headers: A })).json()).user.id;
+const D = { Authorization: 'Bearer ' + (await (await post('/auth/exchange', { code: (await login('g4', 'N9')).split('#login=')[1], nonce: 'N9' })).json()).token };
+ok((await post('/sync', { company: uidA, since: 0, changes: [] }, D)).status === 403, 'чужой аккаунт не читает брони по id компании');
+ok((await post('/sync', { company: uidA, since: 0, changes: [bk('b1', 999, { client: 'Hacker' })] }, D)).status === 403, 'чужой аккаунт не пишет в чужую компанию');
+ok((await fetch(API + '/me?company=' + uidA, { headers: D })).status === 403, 'чужой аккаунт не видит даже число броней');
+await post('/sync', { since: 0, changes: [bk('b1', 999, { client: 'D own' })] }, D);
+r = await (await post('/sync', { since: 0, changes: [] }, A)).json();
+ok(!r.changes.some((c) => c.data?.client === 'D own' || c.data?.client === 'Hacker'), 'бронь с тем же id у другого аккаунта к A не попадает');
+r = await (await post('/sync', { since: 0, changes: [] }, D)).json();
+ok(r.changes.length === 1 && r.changes[0].data.client === 'D own', 'у другого аккаунта — только своё');
 ok((await post('/sync', { since: 0, changes: [{ kind: 'evil', id: 'x', updated: 1, data: {} }] }, A)).status === 400, 'invalid kind rejected');
 ok((await post('/sync', { since: 0, changes: [{ kind: 'booking', id: 'x', updated: 1, data: { id: 'y' } }] }, A)).status === 400, 'id mismatch rejected');
 // много записей — по страницам

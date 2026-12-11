@@ -79,7 +79,7 @@ export function Venues() {
           </button>
         ))}
       </div>
-      <p className="note">{t('demo')}</p>
+      <p className="note">{t(cloudOn() ? 'demoCloud' : 'demo')}</p>
     </>
   );
 }
@@ -201,7 +201,7 @@ export function Settings() {
       <p className="empty">{t('calInfo', { a: app.R.y0 - 1, b: app.R.y0 + 10 })}</p>
       {app.can.data && <>
       <h3 className="sec">{t('dataTitle')}</h3>
-      <p className="empty">{demo ? t('demoNow') : t('demo')}</p>
+      <p className="empty">{demo ? t('demoNow') : t(cloudOn() ? 'demoCloud' : 'demo')}</p>
       {demo && <button className="btn ghost" onClick={() => app.removeDemo().then(() => { app.setSel(new Set()); app.toast(t('demoDeleted')); })}><Icon n="trash" />{t('demoDel')}</button>}
       {empty && <button className="btn ghost" onClick={() => app.loadDemo().then(() => app.toast(t('resetDone')))}>{t('reset')}</button>}
       {!isDemo(data) && !empty && (

@@ -10,11 +10,20 @@ import { AppProvider } from './state';
 import { App } from './App';
 import { Moved } from './components/Moved';
 import { isOldAddress } from './lib/moved';
+import { LoginGate } from './components/LoginGate';
+import { useApp } from './state';
+import { cloudOn } from './lib/api';
+
+/** Без входа через Google приложением не пользуются: сначала окно входа. */
+function Gate() {
+  const app = useApp();
+  return cloudOn() && !app.auth ? <LoginGate /> : <App />;
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AppProvider>
-      {isOldAddress() ? <Moved /> : <App />}
+      {isOldAddress() ? <Moved /> : <Gate />}
     </AppProvider>
   </StrictMode>,
 );

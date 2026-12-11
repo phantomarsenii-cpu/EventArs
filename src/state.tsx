@@ -282,7 +282,7 @@ function useApp_() {
     loginDone.current = true;
     if (loginOnStart.error) { go('account'); toast(i18n.t('acc_err')); }
     if (!loginOnStart.code) return;
-    go(invite ? 'team' : 'account');
+    go(invite ? 'team' : 'cal'); // после входа — сразу к календарю (вход теперь первый экран)
     completeLogin(loginOnStart.code)
       .then((a) => { setAuth(a); toast(i18n.t('acc_in')); })
       .catch(() => toast(i18n.t('acc_err')))
