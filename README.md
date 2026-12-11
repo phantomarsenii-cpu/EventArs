@@ -42,12 +42,8 @@ npm run preview    # проверить сборку
 
 ## Публикация на GitHub Pages
 
-Workflow `.github/workflows/pages.yml` собирает и публикует сайт.
-Для **приватного** репозитория GitHub Pages доступен только на платном тарифе (GitHub Pro);
-для публичного — бесплатно.
+Сайт: **https://phantomarsenii-cpu.github.io/EventArs/**
 
-1. Settings → Pages → Source: **GitHub Actions**.
-2. Settings → Secrets and variables → Actions → Variables: `DEPLOY_PAGES` = `true`
-   (тогда сайт обновляется при каждом push в `main`), либо запускать вручную: Actions → Deploy to GitHub Pages → Run workflow.
-
-Сайт будет по адресу `https://<логин>.github.io/EventArs/`.
+Workflow `.github/workflows/pages.yml` собирает и публикует сайт при каждом push в `main`.
+В Settings → Pages → Build and deployment → Source должно быть выбрано **GitHub Actions**
+(не «Deploy from a branch»: тогда публикуются исходники без сборки и страница пустая).

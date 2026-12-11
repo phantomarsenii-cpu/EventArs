@@ -1,7 +1,6 @@
 name: Deploy to GitHub Pages
-# Публикация сайта. GitHub Pages для приватного репозитория требует платный тариф (Pro),
-# поэтому автодеплой включается переменной репозитория DEPLOY_PAGES = true
-# (Settings → Secrets and variables → Actions → Variables). Вручную: Actions → Deploy to GitHub Pages → Run workflow.
+# Публикация сайта при каждом push в main (Settings → Pages → Source: GitHub Actions).
+# Вручную: Actions → Deploy to GitHub Pages → Run workflow.
 on:
   push:
     branches: [main]
@@ -15,7 +14,6 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    if: github.event_name == 'workflow_dispatch' || vars.DEPLOY_PAGES == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
