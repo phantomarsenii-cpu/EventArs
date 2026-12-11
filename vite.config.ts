@@ -1,12 +1,29 @@
 import { defineConfig } from 'vitest/config';
+import { loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+/**
+ * Политика безопасности страницы (CSP): код и стили — только с нашего сайта, связь — только с нашим сервером.
+ * Если в данные когда-нибудь попадёт чужой скрипт, браузер его не запустит и никуда не отправит.
+ */
+function csp(mode: string): Plugin {
+  const api = loadEnv(mode, '.', 'VITE_').VITE_API_URL;
+  const connect = ["'self'", api ? new URL(api).origin : ''].filter(Boolean).join(' ');
+  const policy = [
+    "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:",
+    "font-src 'self' data:", `connect-src ${connect}`, "worker-src 'self'", "manifest-src 'self'",
+    "object-src 'none'", "base-uri 'self'", "frame-src 'none'",
+  ].join('; ');
+  return { name: 'eventars-csp', apply: 'build', transformIndexHtml: (html) => html.replace('<meta charset="utf-8">', `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${policy}">`) };
+}
+
 // base './' — приложение работает и из корня домена, и из подпапки GitHub Pages (/EventArs/).
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   base: './',
   plugins: [
+    csp(mode),
     react(),
     tailwindcss(),
     VitePWA({
@@ -35,4 +52,4 @@ export default defineConfig({
     }),
   ],
   test: { environment: 'node' },
-});
+}));

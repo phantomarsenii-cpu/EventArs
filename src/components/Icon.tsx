@@ -1,10 +1,10 @@
 import { P, type IconName } from './iconPaths';
 
-/** Иконка из набора прототипа. Пути статичные, поэтому вставляются как разметка. */
+/** Иконка из набора прототипа. Пути статичные, поэтому вставляются как разметка; имя не из набора — пустая иконка. */
 export function Icon({ n, className }: { n: IconName; className?: string }) {
   return (
     <svg className={'i' + (className ? ' ' + className : '')} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9}
-      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: P[n] }} />
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: Object.prototype.hasOwnProperty.call(P, n) ? P[n] : '' }} />
   );
 }
 

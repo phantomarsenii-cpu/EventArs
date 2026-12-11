@@ -48,8 +48,14 @@ export async function listCompanies(env: TeamEnv, uid: string) {
   }));
 }
 
+/** Сколько компаний может создать один аккаунт (с запасом для сетей залов). */
+export const MAX_OWNED = 20;
+
 export async function createCompany(env: TeamEnv, uid: string, name: unknown) {
   if (!isStr(name, 80) || !name.trim()) throw bad('name');
+  // защита от злоупотреблений: компаний-владений у одного аккаунта не больше MAX_OWNED
+  const n = await env.DB.prepare('SELECT count(*) AS n FROM companies WHERE owner_id=?').bind(uid).first<{ n: number }>();
+  if ((n?.n ?? 0) >= MAX_OWNED) throw new HttpError(429, 'too many companies');
   const id = 'c_' + randomToken(12);
   const now = Date.now();
   await env.DB.batch([

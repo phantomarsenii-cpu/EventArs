@@ -52,7 +52,7 @@ export function VenueForm({ id, hint }: { id?: string; hint?: string }) {
           {VICONS.map((k) => <label key={k}><input type="radio" name="v-icon" value={k} checked={k === v.icon} aria-label={k} onChange={() => set('icon', k)} /><span><Icon n={k} /></span></label>)}
         </div></div>
         <label className="fld"><span>{t('photo')}</span><input id="v-photo" type="file" accept="image/*" onChange={(e) => shrink(e.target.files?.[0], 1200).then((u) => u && set('photo', u))} /></label>
-        <div id="v-pp">{v.photo && <img className="bigimg" src={v.photo} alt="" />}</div>
+        <div id="v-pp">{/^data:image\//.test(v.photo) && <img className="bigimg" src={v.photo} alt="" />}</div>
         <div className="fld"><span>{t('equipment')}</span><div className="checks">
           {FEATS.map((fe) => (
             <label key={fe}><input type="checkbox" name="v-feat" value={fe} checked={v.feat.includes(fe)}

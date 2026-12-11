@@ -1,5 +1,5 @@
 import { verifyGoogle } from './google';
-import { sendPush, type Sub } from './push';
+import { pushEndpointOk, sendPush, type Sub } from './push';
 import { bad, HttpError, isNum, isStr, randomToken, sha256 } from './util';
 import { canChange, PERMS } from './roles';
 import { putTransfer, takeTransfer } from './transfer';
@@ -211,7 +211,7 @@ async function register(req: Request, env: Env) {
   const uid = await userOf(req, env, false).catch(() => null);
   const b = await body<{ subscription?: { endpoint?: string; keys?: { p256dh?: string; auth?: string } } }>(req);
   const s = b.subscription;
-  if (!s || !isStr(s.endpoint, 1000) || !/^https:\/\//.test(s.endpoint) || !isStr(s.keys?.p256dh, 200) || !isStr(s.keys?.auth, 100)) throw bad('invalid subscription');
+  if (!s || !isStr(s.endpoint, 1000) || !pushEndpointOk(s.endpoint, env.PUSH_TEST_REWRITE?.split(' ')[0]) || !isStr(s.keys?.p256dh, 200) || !isStr(s.keys?.auth, 100)) throw bad('invalid subscription');
   const secret = randomToken(24);
   const hash = await sha256(secret);
   const now = Date.now();

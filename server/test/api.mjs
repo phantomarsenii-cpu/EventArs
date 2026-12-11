@@ -105,6 +105,8 @@ ok(got === 450 && pages === 3, `pagination ${got} in ${pages} pages`);
 
 // --- push ---
 const reg = async (ep, h = {}) => (await post('/push/register', { subscription: { endpoint: ep, keys: { p256dh: b64u(uaPub), auth: b64u(authSecret) } } }, h)).json();
+for (const ep of ['https://evil.example.com/collect', 'http://fcm.googleapis.com/x', 'https://fcm.googleapis.com.evil.example/x', 'https://fcm.googleapis.com:8443/x'])
+  ok((await post('/push/register', { subscription: { endpoint: ep, keys: { p256dh: b64u(uaPub), auth: b64u(authSecret) } } })).status === 400, 'push: не push-сервис отклонён — ' + ep);
 const d1 = await reg('https://push.test/p1');
 const D1 = { 'X-Device': d1.device, 'X-Device-Secret': d1.secret };
 const now = Date.now();
@@ -239,6 +241,11 @@ const tg = await fetch(API + '/transfer/' + tr.code.toLowerCase().replace('-', '
 const gj = await tg.json();
 ok(tg.status === 200 && gj.data.venues[0].name === 'Перенос' && gj.data.bookings[0].note.length === big.length, 'данные получены целиком (несколько кусков), код без учёта регистра');
 ok((await fetch(API + '/transfer/' + tr.code)).status === 404, 'код одноразовый');
+// защита от злоупотреблений: не больше 20 своих компаний
+const SP = { Authorization: 'Bearer ' + (await (await post('/auth/exchange', { code: (await login('spam', 'NS')).split('#login=')[1], nonce: 'NS' })).json()).token };
+await get('/companies', SP);
+let made = 0; for (let i = 0; i < 22; i++) if ((await post('/companies', { name: 'c' + i }, SP)).status === 200) made++;
+ok(made === 19, 'своих компаний не больше 20 (личная + 19), создано ещё ' + made);
 // удаление аккаунта
 ok((await post('/account', undefined, A, 'DELETE')).status === 200, 'account deleted');
 ok((await post('/sync', { since: 0, changes: [] }, B)).status === 401, 'sessions gone');

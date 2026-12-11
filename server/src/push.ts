@@ -42,6 +42,18 @@ export async function encrypt(plain: Uint8Array, p256dh: string, auth: string): 
   return cat(head, ct);
 }
 
+/**
+ * Адреса настоящих push-сервисов браузеров. Устройство может прислать только такой адрес —
+ * иначе сервер можно было бы заставить отправлять запросы на любой сайт.
+ */
+const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /^android\.googleapis\.com$/, /(^|\.)push\.services\.mozilla\.com$/, /(^|\.)push\.apple\.com$/, /(^|\.)notify\.windows\.com$/];
+export function pushEndpointOk(endpoint: string, testPrefix?: string): boolean {
+  if (testPrefix && endpoint.startsWith(testPrefix)) return true;
+  let u: URL;
+  try { u = new URL(endpoint); } catch { return false; }
+  return u.protocol === 'https:' && !u.port && !u.username && PUSH_HOSTS.some((h) => h.test(u.hostname));
+}
+
 let signKey: CryptoKey | Uint8Array | null = null;
 async function vapid(env: PushEnv, endpoint: string) {
   signKey ??= await importJWK(JSON.parse(env.VAPID_PRIVATE), 'ES256');
@@ -65,6 +77,7 @@ function fit(n: Note): Uint8Array {
 
 /** Отправить одно уведомление. Возвращает статус ответа push-сервиса (201 — принято). */
 export async function sendPush(env: PushEnv, s: Sub, note: Note, ttl = 6 * 3600): Promise<number> {
+  if (!pushEndpointOk(s.endpoint, env.PUSH_TEST_REWRITE?.split(' ')[0])) return 400; // не push-сервис — не отправляем
   const body = await encrypt(fit(note), s.p256dh, s.auth);
   let url = s.endpoint;
   if (env.PUSH_TEST_REWRITE) { const [a, b] = env.PUSH_TEST_REWRITE.split(' '); if (url.startsWith(a)) url = b + url.slice(a.length); }
