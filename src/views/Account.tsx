@@ -71,6 +71,14 @@ function SignedIn() {
         </span>
       </div>
 
+      {app.company && (
+        <button className="li" id="acc-company" onClick={() => app.go('team')}>
+          <span className="av"><Icon n="team" /></span>
+          <span style={{ minWidth: 0 }}><b>{app.company.name}</b><small>{app.can.team ? t('tm_rename') : t('tm_company')}</small></span>
+          <Icon n="r" />
+        </button>
+      )}
+
       <h3 className="sec" id="acc"><Icon n="sync" /> {t('acc_sync')}</h3>
       <div className="kpi" style={{ marginBottom: 10 }}>
         <small id="acc-status" style={{ fontSize: 15, color: sync.status === 'offline' ? 'var(--warn)' : sync.status === 'ok' ? 'var(--ok)' : undefined }}>{status}</small>

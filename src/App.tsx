@@ -9,7 +9,7 @@ import { Tour } from './components/Tour';
 import { Calendar } from './views/Calendar';
 import { Clients, Settings, Stats, Venues } from './views/Pages';
 import { Account } from './views/Account';
-import { Team } from './views/Team';
+import { JoinSheet, Team } from './views/Team';
 import { cloudOn } from './lib/api';
 import { BookingForm } from './sheets/BookingForm';
 import { BellSheet } from './sheets/BellSheet';
@@ -30,6 +30,13 @@ export function App() {
   const viewRef = useRef<HTMLElement>(null);
 
   useEffect(() => { enter(viewRef.current); }, [view]);
+
+  // пришли по приглашению — сразу окно: вход через Google и «Принять»
+  useEffect(() => {
+    if (!app.ready || !app.invite) return;
+    const id = setTimeout(() => app.openSheet(<JoinSheet token={app.invite!} />, 'join'), 400);
+    return () => clearTimeout(id);
+  }, [app.ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // первый запуск — обучение
   useEffect(() => {

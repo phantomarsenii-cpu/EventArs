@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import { renderSVG } from 'uqr';
 import { useApp } from '../state';
 import { useI18n } from '../i18n';
@@ -25,13 +25,16 @@ const permSummary = (t: T, role: Role, perms: Perm[]) =>
 /** Роль (название) и галочки разрешений. Выбор роли подставляет подсказку — галочки меняются вручную. */
 function AccessEditor({ role, perms, allowed, onChange }: { role: Staff; perms: Perm[]; allowed: Perm[]; onChange: (role: Staff, perms: Perm[]) => void }) {
   const { t } = useI18n();
+  const nm = useId();
   return (
     <div className="acc-ed">
-      <label className="fld"><span>{t('tm_roleLabel')}</span>
-        <select className="tm-role" value={role} onChange={(e) => onChange(e.target.value as Staff, perms)}>
-          {STAFF.map((r) => <option key={r} value={r}>{roleName(t, r)}</option>)}
-        </select>
-      </label>
+      <div className="fld"><span>{t('tm_roleLabel')}</span>
+        <div className="seg tm-role" role="radiogroup" aria-label={t('tm_roleLabel')}>
+          {STAFF.map((r) => (
+            <label key={r}><input type="radio" name={nm} data-role={r} checked={role === r} onChange={() => onChange(r, perms)} /><span>{roleName(t, r)}</span></label>
+          ))}
+        </div>
+      </div>
       <p className="empty" style={{ fontSize: 14 }}>{t('tm_roleHint')}</p>
       <h4 style={{ margin: '12px 0 6px', fontSize: 16 }}>{t('tm_perms')}</h4>
       <p className="empty" style={{ fontSize: 14 }}>{t('tm_permsHint')}</p>
@@ -53,7 +56,7 @@ export function Team() {
   return (
     <>
       <div className="hd"><h2>{t('nav_team')}</h2></div>
-      {app.invite && <InviteCard token={app.invite} />}
+      {app.invite && !(app.sheet.open && app.sheet.key === 'join') && <InviteCard token={app.invite} />}
       {app.invite ? null : app.auth ? <SignedIn /> : (
         <>
           <p className="empty" id="tm-login">{t('tm_needLogin')}</p>
@@ -65,8 +68,19 @@ export function Team() {
   );
 }
 
+/** Окно приглашения: открывается сразу, как только человек пришёл по ссылке или QR-коду. Сначала вход через Google. */
+export function JoinSheet({ token }: { token: string }) {
+  const { t } = useI18n();
+  return (
+    <>
+      <h2>{t('tm_inv')}</h2>
+      <InviteCard token={token} inSheet />
+    </>
+  );
+}
+
 /** Приглашение, открытое по ссылке: показать, кто и куда зовёт, и принять (после входа). */
-function InviteCard({ token }: { token: string }) {
+function InviteCard({ token, inSheet }: { token: string; inSheet?: boolean }) {
   const app = useApp();
   const { t } = useI18n();
   const [info, setInfo] = useState<{ company: string; role: Role; perms: Perm[]; by: string } | null>(null);
@@ -82,6 +96,7 @@ function InviteCard({ token }: { token: string }) {
     try {
       const r = await acceptInvite(token);
       app.dropInvite();
+      if (inSheet) app.closeSheet();
       app.toast(t('tm_joined', { c: r.name }));
       await app.refreshCompanies();
       setTimeout(() => app.openCompany(r.company), 900);
@@ -91,9 +106,10 @@ function InviteCard({ token }: { token: string }) {
       else app.toast(t('tm_err'));
     }
   };
+  const decline = () => { app.dropInvite(); if (inSheet) app.closeSheet(); };
   return (
-    <div className="kpi" id="tm-invite" style={{ marginBottom: 14 }}>
-      <b style={{ fontSize: 20, whiteSpace: 'normal' }}><Icon n="team" /> {t('tm_inv')}</b>
+    <div className="kpi" id={inSheet ? 'tm-join' : 'tm-invite'} style={{ marginBottom: 14 }}>
+      {!inSheet && <b style={{ fontSize: 20, whiteSpace: 'normal' }}><Icon n="team" /> {t('tm_inv')}</b>}
       {bad ? <small style={{ marginTop: 8, color: 'var(--warn)' }}>{t('tm_invBad')}</small>
         : !info ? <small style={{ marginTop: 8 }}>{t('tm_invChecking')}</small>
         : <>
@@ -103,15 +119,15 @@ function InviteCard({ token }: { token: string }) {
       {!bad && info && (app.auth ? (
         <div className="acts" style={{ marginTop: 12 }}>
           <button className="btn pri" id="tm-accept" disabled={busy} onClick={accept}><Icon n="check" />{t('tm_accept')}</button>
-          <button className="btn ghost" disabled={busy} onClick={app.dropInvite}>{t('tm_decline')}</button>
+          <button className="btn ghost" disabled={busy} onClick={decline}>{t('tm_decline')}</button>
         </div>
       ) : (
-        <div style={{ marginTop: 12 }}>
-          <small style={{ marginBottom: 10 }}>{t('tm_invLogin')}</small>
+        <div style={{ marginTop: 12 }} id="tm-join-login">
+          <small style={{ marginBottom: 10, fontSize: 15, color: 'var(--ink)', whiteSpace: 'normal' }}>{t('tm_invLogin')}</small>
           {app.loginBusy ? <small>{t('acc_logging')}</small> : <GoogleButton />}
         </div>
       ))}
-      {bad && <button className="btn ghost" style={{ marginTop: 10 }} onClick={app.dropInvite}>{t('tm_decline')}</button>}
+      {bad && <button className="btn ghost" style={{ marginTop: 10 }} onClick={decline}>{t('tm_decline')}</button>}
     </div>
   );
 }
@@ -166,6 +182,8 @@ function CompanyCard({ cid, count }: { cid: string; count?: number }) {
   const [edit, setEdit] = useState(false);
   const [name, setName] = useState('');
   const c = app.company;
+  // название по умолчанию — имя владельца из Google: подсказываем задать название фирмы
+  const plain = !!c && (c.name === 'EventArs' || (!!app.auth?.name && c.name === app.auth.name));
   const save = async () => {
     const n = name.trim();
     if (!n) return;
@@ -186,8 +204,9 @@ function CompanyCard({ cid, count }: { cid: string; count?: number }) {
         <>
           <b style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }} id="tm-cname">{c?.name || '—'}</b>
           <small style={{ marginTop: 6 }}>{t('tm_yourRole', { r: roleName(t, app.role) })}{count ? ' · ' + t('tm_members_n', { n: count }) : ''}</small>
+          {app.can.team && plain && <small style={{ marginTop: 8, color: 'var(--warn)', whiteSpace: 'normal' }}>{t('tm_nameHint')}</small>}
           {app.can.team && (
-            <button className="chipb" style={{ marginTop: 10 }} onClick={() => { setName(c?.name || ''); setEdit(true); }}><Icon n="edit" /> {t('tm_rename')}</button>
+            <button className="btn ghost" id="tm-rename" style={{ marginTop: 10, width: '100%' }} onClick={() => { setName(plain ? '' : c?.name || ''); setEdit(true); }}><Icon n="edit" />{t('tm_rename')}</button>
           )}
         </>
       )}
@@ -224,6 +243,7 @@ function InviteBlock({ cid, onDone }: { cid: string; onDone: () => void }) {
         </>
       ) : (
         <div className="kpi" id="tm-invite-form">
+          <small style={{ marginBottom: 10, whiteSpace: 'normal' }}>{t('tm_invSees', { c: app.company?.name || '—' })}</small>
           <AccessEditor role={role} perms={perms} allowed={allowed} onChange={(r, p) => { setRoleS(r); setPerms(p); }} />
           <div className="acts" style={{ gridTemplateColumns: '1fr 1fr', marginTop: 6 }}>
             <button className="btn pri" id="tm-make" disabled={busy} onClick={make}><Icon n="qr" />{t('tm_makeInvite')}</button>

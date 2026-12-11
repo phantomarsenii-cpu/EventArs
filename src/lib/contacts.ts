@@ -3,6 +3,6 @@ export const STUDIO_MAIL = 'apstudiomobile@gmail.com';
 export const STUDIO_SITE = 'https://apstudiomobile.pl/';
 export const STUDIO_PROJECTS = 'https://apstudiomobile.pl/#projects';
 export const INSTAGRAM = 'https://www.instagram.com/apstudiomobile/';
-export const FACEBOOK = '';
+export const FACEBOOK = 'https://www.facebook.com/share/155GZUDuysJ/';
 
 export const mailHref = (subject: string) => `mailto:${STUDIO_MAIL}?subject=${encodeURIComponent(subject)}`;
