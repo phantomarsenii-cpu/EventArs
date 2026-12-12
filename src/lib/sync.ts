@@ -2,9 +2,9 @@ import type { Billing } from './billing';
 import Dexie from 'dexie';
 import { activeCompanyPref, companyDbName, db, delMeta, getMeta, isDemoId, setMeta, type Kind } from '../db/db';
 import { api, ApiError, getAuth, type Auth } from './api';
-import { cleanBooking, cleanVenue } from './backup';
+import { cleanBooking, cleanVenue, cleanWait } from './backup';
 import { prefs } from './prefs';
-import type { Booking, Venue } from './types';
+import type { Booking, Venue, Wait } from './types';
 
 /**
  * Синхронизация с облаком.
@@ -56,7 +56,7 @@ async function round() {
       const changes: Change[] = [];
       let size = 0;
       for (const o of out) {
-        const rec = (await (o.kind === 'venue' ? db.venues : db.bookings).get(o.id)) as unknown as Record<string, unknown> | undefined;
+        const rec = (await (o.kind === 'venue' ? db.venues : o.kind === 'wait' ? db.waits : db.bookings).get(o.id)) as unknown as Record<string, unknown> | undefined;
         const c: Change = { kind: o.kind, id: o.id, data: rec ?? null, updated: (rec?.updatedAt as number | undefined) ?? o.at };
         size += JSON.stringify(c).length;
         if (changes.length && size > BATCH_BYTES) break;
@@ -93,10 +93,10 @@ async function round() {
 /** Применить изменения из облака. Более новые локальные правки не затираются. */
 export async function applyRemote(changes: Change[]) {
   if (!changes.length) return;
-  await db.transaction('rw', db.venues, db.bookings, db.outbox, async () => {
+  await db.transaction('rw', db.venues, db.bookings, db.waits, db.outbox, async () => {
     for (const c of changes) {
-      if (c.kind !== 'venue' && c.kind !== 'booking') continue;
-      const table = c.kind === 'venue' ? db.venues : db.bookings;
+      if (c.kind !== 'venue' && c.kind !== 'booking' && c.kind !== 'wait') continue;
+      const table = c.kind === 'venue' ? db.venues : c.kind === 'wait' ? db.waits : db.bookings;
       const key = `${c.kind}:${c.id}`;
       const pending = await db.outbox.get(key);
       if (!c.force) {
@@ -106,9 +106,10 @@ export async function applyRemote(changes: Change[]) {
       }
       if (c.data == null) await table.delete(c.id);
       else {
-        const clean = c.kind === 'venue' ? cleanVenue(c.data) : cleanBooking(c.data);
+        const clean = c.kind === 'venue' ? cleanVenue(c.data) : c.kind === 'wait' ? cleanWait(c.data) : cleanBooking(c.data);
         if (clean && clean.id === c.id) {
           if (c.kind === 'venue') await db.venues.put({ ...(clean as Venue), updatedAt: c.updated });
+          else if (c.kind === 'wait') await db.waits.put({ ...(clean as Wait), updatedAt: c.updated });
           else await db.bookings.put({ ...(clean as Booking), updatedAt: c.updated });
         }
       }
@@ -119,8 +120,8 @@ export async function applyRemote(changes: Change[]) {
 
 /** Поставить в очередь все свои записи (при входе: загрузить данные устройства в облако). */
 async function queueAll() {
-  await db.transaction('rw', db.venues, db.bookings, db.outbox, async () => {
-    for (const [kind, table] of [['venue', db.venues], ['booking', db.bookings]] as const) {
+  await db.transaction('rw', db.venues, db.bookings, db.waits, db.outbox, async () => {
+    for (const [kind, table] of [['venue', db.venues], ['booking', db.bookings], ['wait', db.waits]] as const) {
       for (const r of (await table.toArray()) as { id: string; updatedAt?: number }[]) {
         if (isDemoId(r.id)) continue;
         const key = `${kind}:${r.id}`;

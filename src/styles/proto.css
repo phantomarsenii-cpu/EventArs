@@ -538,3 +538,58 @@ main{overflow-x:hidden}
 .rep-seller b{display:block;font-size:16px;overflow-wrap:anywhere}
 .rep-seller .chipb{display:inline-flex;align-items:center;gap:6px}
 .rep-seller .chipb .i{width:18px;height:18px}
+/* Оплаты в форме брони */
+.pays{display:grid;gap:8px}
+.payrow{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) auto;grid-template-areas:"d a x" "m m x";gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:8px}
+.payrow input,.payrow select{width:100%;min-height:44px;font-size:16px;background:var(--card);border:1px solid var(--line);border-radius:11px;padding:0 10px;color:var(--ink)}
+.payrow [data-p=date]{grid-area:d}.payrow [data-p=amount]{grid-area:a}.payrow [data-p=method]{grid-area:m}
+.payrow .ib{grid-area:x;align-self:center;width:40px;height:40px}
+.payadd{display:flex;flex-wrap:wrap;gap:8px}
+.payadd .chipb{display:inline-flex;align-items:center;gap:6px}
+.payadd .chipb .i{width:18px;height:18px}
+.r.payl{padding:4px 0;font-size:14px}
+.seg.rep-mode{grid-template-columns:1fr 1fr;margin-bottom:8px}
+.kpi.wide{grid-column:1/-1}
+.payrows{display:grid;gap:8px}.payrows:empty{display:none}
+/* Сообщение клиенту */
+.msg-acts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#msg-text{font-size:15px;line-height:1.45}
+.rep-doc .cf-kv th{width:36%;background:#F6F8FC;font-weight:600;color:#5B6385}
+.rep-doc .cf-kv td.n{text-align:left}
+.nt-msg{display:inline-flex;align-items:center;gap:6px;margin:8px 0 2px 14px}
+.nt-msg .i{width:18px;height:18px}
+/* Лист ожидания */
+.wl-chip{display:inline-flex;align-items:center;gap:8px}
+.wl-chip .i{width:18px;height:18px;color:var(--vi2)}
+.wl-freed{display:flex;align-items:center;gap:10px;background:rgba(40,199,111,.12);border:1px solid rgba(40,199,111,.45);color:var(--ink);border-radius:16px;padding:12px 14px;margin-bottom:12px;font-weight:700}
+.wl-freed .i{color:var(--ok)}
+.wl-item{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:8px}
+.wl-hd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:start}
+.wl-hd b{display:block;font-size:16px}
+.wl-hd small{display:block;color:var(--mute);font-size:13.5px;overflow-wrap:anywhere}
+.wl-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.wl-acts .chipb{display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--ink)}
+.wl-acts .chipb .i{width:17px;height:17px}
+.chipb.pri{background:var(--grad);border-color:transparent;color:#fff}
+/* Подсказки в статистике */
+.tips{display:grid;gap:8px}
+.tip{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:start;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.tip b{display:block;font-size:15.5px;line-height:1.3}
+.tip small{display:block;color:var(--mute);font-size:13.5px;line-height:1.4;margin-top:3px}
+.tip-ic{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:var(--card2);color:var(--vi2)}
+.tip-ic .i{width:20px;height:20px}
+.tip.up .tip-ic{background:rgba(40,199,111,.14);color:var(--ok)}
+.tip.down .tip-ic{background:rgba(245,165,36,.14);color:var(--warn)}
+
+/* Голосовая бронь */
+.vo { margin: 0 0 14px; display: grid; gap: 8px; }
+.vo .btn .i { width: 18px; height: 18px; margin-right: 6px; vertical-align: -3px; }
+.vo.on .btn .i { animation: vo-pulse 1.1s ease-in-out infinite; }
+@keyframes vo-pulse { 50% { transform: scale(1.25); opacity: .6; } }
+.vo-live { display: grid; gap: 4px; padding: 10px 12px; border-radius: 12px; background: var(--card2); font-size: 14px; }
+.vo-live span { color: var(--mute); }
+.vo-msg { margin: 0; padding: 10px 12px; border-radius: 12px; font-size: 14px; background: color-mix(in srgb, var(--ok) 12%, transparent); }
+.vo-msg.bad { background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.vo-hit { animation: vo-hit 1.6s ease-out; }
+@keyframes vo-hit { 0%, 30% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--vi) 45%, transparent); } 100% { box-shadow: 0 0 0 0 transparent; } }
+@media (prefers-reduced-motion: reduce) { .vo.on .btn .i, .vo-hit { animation: none; } }

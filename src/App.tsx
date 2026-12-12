@@ -18,6 +18,7 @@ import { cloudOn } from './lib/api';
 import { BookingForm } from './sheets/BookingForm';
 import { BellSheet } from './sheets/BellSheet';
 import { MoreSheet } from './sheets/Small';
+import { freeWaits } from './lib/waits';
 import { reminders } from './lib/booking';
 import { addD, ymd } from './lib/dates';
 import { prefs } from './lib/prefs';
@@ -63,7 +64,7 @@ export function App() {
     app.openSheet(<BookingForm />, 'form-new');
   };
   const more = () => app.openSheet(<MoreSheet />, 'more');
-  const badge = reminders(data.bookings, Date.now(), app.dismissed).length + (app.bkRem ? 1 : 0);
+  const badge = reminders(data.bookings, Date.now(), app.dismissed).length + freeWaits(data.waits || [], data.bookings, data.venues, app.today, app.dismissed).length + (app.bkRem ? 1 : 0);
   const tn = data.bookings.filter((b) => b.status !== 'cancelled' && b.date === app.today).length;
   const yn = data.bookings.filter((b) => b.status !== 'cancelled' && b.date === ymd(addD(app.now, -1))).length, df = tn - yn;
   const bkText = t('lastBackup', { d: app.lastBackup ? fmtDay(new Date(app.lastBackup)) : t('never') });

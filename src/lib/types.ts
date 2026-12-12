@@ -41,13 +41,42 @@ export interface Booking {
   status: Status;
   note: string;
   receipt: string;
+  /**
+   * Оплаты по одной (задаток, доплата, остаток) — у каждой своя дата. Если список есть, paid = сумма оплат.
+   * У старых броней списка нет: только paid одной суммой без даты. Пустой список не хранится (ключа нет).
+   */
+  payments?: Payment[];
   /** Время последнего изменения (для синхронизации между устройствами) */
+  updatedAt?: number;
+}
+
+export type PayMethod = 'cash' | 'card' | 'transfer' | 'other';
+export const PAY_METHODS: PayMethod[] = ['cash', 'card', 'transfer', 'other'];
+export interface Payment {
+  id: string;
+  /** YYYY-MM-DD — когда пришли деньги */
+  date: string;
+  amount: number;
+  method: PayMethod;
+}
+
+/** Лист ожидания: клиент хочет занятую дату. Освободится — приложение напомнит. venue = '' — подойдёт любой зал. */
+export interface Wait {
+  id: string;
+  date: string;
+  venue: string;
+  client: string;
+  phone: string;
+  guests: Num;
+  note: string;
   updatedAt?: number;
 }
 
 export interface Data {
   venues: Venue[];
   bookings: Booking[];
+  /** Лист ожидания. В старых бэкапах и у примеров его нет. */
+  waits?: Wait[];
 }
 
 export const TYPES = ['wedding', 'birthday', 'corporate', 'anniversary', 'christening', 'prom', 'other'] as const;

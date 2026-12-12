@@ -26,7 +26,7 @@ export async function list(env: Env, uid: string, company: string, now = Date.no
     `SELECT kind, id, deleted_at,
        json_extract(data,'$.name') AS name, json_extract(data,'$.client') AS client, json_extract(data,'$.title') AS title,
        json_extract(data,'$.date') AS date, json_extract(data,'$.start') AS start, json_extract(data,'$.venue') AS venue, json_extract(data,'$.color') AS color
-     FROM records WHERE company_id=? AND deleted=1 AND data IS NOT NULL AND deleted_at>? ORDER BY deleted_at DESC, kind DESC LIMIT 5000`,
+     FROM records WHERE company_id=? AND deleted=1 AND data IS NOT NULL AND deleted_at>? AND kind IN ('booking','venue') ORDER BY deleted_at DESC, kind DESC LIMIT 5000`,
   ).bind(company, now - KEEP_MS).all<Record<string, string | number | null>>();
   return { days: KEEP_DAYS, canRestore: kinds, items: r.results };
 }

@@ -4,15 +4,19 @@ import { useI18n } from '../i18n';
 import { Icon } from '../components/Icon';
 import { Hall } from '../components/Hall';
 import { typeLabel } from '../components/EvCard';
-import { balance, conflicts, endD, multi, telOf, venueOf } from '../lib/booking';
+import { balance, conflicts, endD, multi, span, telOf, venueOf } from '../lib/booking';
 import { pd } from '../lib/dates';
+import { payLines } from '../lib/pay';
 import { vanish } from '../lib/motion';
 import { BookingForm } from './BookingForm';
+import { ClientMsg } from './ClientMsg';
+import { WaitChip, WaitList } from './Waitlist';
+import { waitFits, waitsOn } from '../lib/waits';
 
 /** Карточка брони: даты, гости, клиент, оплата, чек и действия. */
 export function BookingView({ id }: { id: string }) {
   const app = useApp();
-  const { t, plural, money, fmtLong, fmtMid, dur } = useI18n();
+  const { t, plural, money, fmtLong, fmtMid, fmtDay, dur } = useI18n();
   const [armCancel, setArmCancel] = useState(false);
   const [armDel, setArmDel] = useState(false);
   const [zoom, setZoom] = useState(false);
@@ -23,7 +27,16 @@ export function BookingView({ id }: { id: string }) {
   const pct = +b.total > 0 ? Math.round((Math.min(+b.paid, +b.deposit || +b.paid) / +b.total) * 100) : 0;
   const rc = b.receipt && /^data:image\//.test(b.receipt);
 
-  const cancel = () => { if (!armCancel) return setArmCancel(true); app.saveBooking({ ...b, status: 'cancelled' }).catch(() => {}); setArmCancel(false); };
+  /** Бронь отменили или удалили — если кто-то ждёт эту дату и место освободилось, сразу показываем лист ожидания. */
+  const freed = (rest: typeof app.data.bookings) => {
+    const fit = waitsOn(app.data.waits, b.date).filter((w) => waitFits(w, rest, app.data.venues));
+    if (fit.length) setTimeout(() => app.openSheet(<WaitList date={b.date} freed />, 'waitlist'), 350);
+  };
+  const cancel = () => {
+    if (!armCancel) return setArmCancel(true);
+    app.saveBooking({ ...b, status: 'cancelled' }).then(() => freed(app.data.bookings.map((x) => (x.id === b.id ? { ...x, status: 'cancelled' as const } : x))), () => {});
+    setArmCancel(false);
+  };
   const restore = () => {
     const nb = { ...b, status: 'confirmed' as const };
     if (conflicts(nb, app.data.bookings).length) return app.toast(t('busyRestore'));
@@ -32,7 +45,8 @@ export function BookingView({ id }: { id: string }) {
   const del = () => {
     if (!armDel) return setArmDel(true);
     app.closeSheet();
-    setTimeout(() => vanish(b.id).then(() => { app.removeBooking(b.id); app.toast(t('deleted')); }), 180);
+    const active = b.status !== 'cancelled';
+    setTimeout(() => vanish(b.id).then(() => app.removeBooking(b.id).then(() => { app.toast(t('deleted')); if (active) freed(app.data.bookings.filter((x) => x.id !== b.id)); }, () => {})), 180);
   };
 
   return (
@@ -50,6 +64,7 @@ export function BookingView({ id }: { id: string }) {
         <div className="r"><Icon n="clock" /><span>{multi(b) ? '' : t('timeRange', { a: b.start, b: b.end }) + ' · '}<span className="mute">{t('duration')}: {dur(b)}</span></span><span /></div>
         <div className="r"><Icon n="users" /><span>{plural(+b.guests || 0, 'guest')} <span className="mute">/ {v.cap}</span></span><span /></div>
       </div>
+      {(b.status !== 'cancelled' || waitsOn(app.data.waits, b.date).length > 0) && <WaitChip date={b.date} style={{ margin: '10px 0' }} />}
       <div className="rows">
         <div className="r"><Icon n="user" /><span><b>{b.client}</b><br /><span className="mute">{b.phone}</span></span>
           {b.phone && <a className="callb" href={'tel:' + telOf(b.phone)} aria-label={t('call')}><Icon n="phone" /></a>}</div>
@@ -60,7 +75,10 @@ export function BookingView({ id }: { id: string }) {
           <span>{t(depOk ? 'depositPaid' : 'depositNo')}</span>
           <span className="v" style={{ color: depOk ? 'var(--ok)' : 'var(--warn)' }}>{money(b.deposit)}{pct > 0 && depOk && <> <span className="mute" style={{ fontWeight: 600 }}>({pct}%)</span></>}</span>
         </div>
-        <div className="r"><span /><span>{t('paid')}</span><span className="v">{money(b.paid)}</span></div>
+        <div className="r"><span /><span>{t('paid')}</span><span className="v" id="bv-paid">{money(b.paid)}</span></div>
+        {payLines(b).filter((p) => !p.legacy).map((p) => (
+          <div className="r payl" key={p.id}><span /><span className="mute">{fmtDay(pd(p.date))} · {t(('pm_' + p.method) as 'pm_cash')}</span><span className="v mute">{money(p.amount)}</span></div>
+        ))}
         <div className="r"><span /><span>{t('totalSum')}</span><span className="v">{money(b.total)}</span></div>
         <div className="r"><span /><span>{t('balance')}</span><span className="v" style={{ color: bal ? 'var(--warn)' : 'var(--ok)' }}>{money(bal)}</span></div>
       </div>
@@ -77,6 +95,7 @@ export function BookingView({ id }: { id: string }) {
       ) : (
         <div className="rows"><div className="r"><Icon n="clip" /><span className="mute">{t('receiptNone')}</span><span /></div></div>
       )}
+      <button className="btn ghost full" id="bv-msg" style={{ marginTop: 14 }} onClick={() => app.openSheet(<ClientMsg id={b.id} kind={balance(b) > 0 && span(b)[1] < Date.now() ? 'remind' : 'confirm'} />, 'msg')}><Icon n="chat" />{t('msg_btn')}</button>
       <div className="acts">
         {app.can.edit && <button className="btn pri full" onClick={() => app.openSheet(<BookingForm id={b.id} />, 'form')}><Icon n="edit" />{t('edit')}</button>}
         {app.can.create && <button className="btn ghost" onClick={() => app.openSheet(<BookingForm copyOf={b.id} />, 'form-new')}><Icon n="copy" />{t('copy')}</button>}

@@ -35,3 +35,30 @@ describe('учёт продаж', () => {
     expect(lines.at(-1)).toBe('Razem;;490,10;;');
   });
 });
+
+describe('оплаты', () => {
+  const all = [
+    bk('p1', '2026-12-20', { total: 1000, paid: 700, payments: [{ id: 'a', date: '2026-11-03', amount: 300, method: 'cash' }, { id: 'b', date: '2026-12-02', amount: 400, method: 'card' }] }),
+    bk('p2', '2026-12-05', { total: 200, paid: 200 }), // старая: одна сумма без даты
+    bk('p3', '2026-12-09', { status: 'cancelled', paid: 50, payments: [{ id: 'c', date: '2026-12-01', amount: 50, method: 'transfer' }] }),
+    bk('p4', '2026-12-30', { total: 90, paid: 90, payments: [{ id: 'd', date: '2026-12-25', amount: 90, method: 'cash' }] }), // оплата ещё впереди
+  ];
+  it('учёт по датам оплат', () => {
+    const s = salesOf(all, 2026, 11, '2026-12-12', 'pay');
+    expect(s.rows.map((r) => [r.date, r.amount, !!r.pay?.legacy])).toEqual([['2026-12-01', 50, false], ['2026-12-02', 400, false], ['2026-12-05', 200, true]]);
+    expect(s.total).toBe(650);
+    expect(s.later).toEqual({ n: 1, sum: 90 });
+  });
+  it('поступило за месяц', async () => {
+    const { receivedIn } = await import('./pay');
+    expect(receivedIn(all, 2026, 11)).toEqual({ sum: 540, undated: 200 });
+    expect(receivedIn(all, 2026, 10)).toEqual({ sum: 300, undated: 0 });
+  });
+  it('чистка оплат: без даты и нулевые выбрасываются, пустой список не хранится', async () => {
+    const { cleanBooking } = await import('./backup');
+    const b = cleanBooking({ ...bk('x', '2026-12-01'), payments: [{ id: 'a', date: 'bad', amount: 5 }, { id: 'b', date: '2026-12-01', amount: 0 }, { id: 'c', date: '2026-12-02', amount: '12.345', method: 'zzz' }] })!;
+    expect(b.payments).toEqual([{ id: 'c', date: '2026-12-02', amount: 12.35, method: 'other' }]);
+    expect('payments' in cleanBooking({ ...bk('y', '2026-12-01'), payments: [] })!).toBe(false);
+    expect('payments' in cleanBooking(bk('z', '2026-12-01'))!).toBe(false);
+  });
+});

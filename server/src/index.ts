@@ -23,7 +23,7 @@ export interface Env extends billing.BillEnv {
   TEST_CLEANUP?: string; // только для тестов: уборка при каждом запуске cron, а не раз в час
 }
 
-const KINDS = new Set(['venue', 'booking']);
+const KINDS = new Set(['venue', 'booking', 'wait']); // wait — лист ожидания
 const MAX_RECORD = 3_000_000; // одна запись (с фото чека) — до ~3 МБ
 const PULL_ROWS = 200;
 const PULL_BYTES = 8_000_000;

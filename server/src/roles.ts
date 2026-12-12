@@ -68,6 +68,7 @@ export function bookingNeeds(old: Rec | null, next: Rec | null): Perm[] {
 /** Можно ли внести изменение записи с такими разрешениями. */
 export function canChange(perms: Perm[], kind: string, old: Rec | null, next: Rec | null): boolean {
   if (kind === 'venue') return perms.includes('venues');
+  if (kind === 'wait') return perms.includes('create'); // лист ожидания ведут те, кто может создавать брони
   return bookingNeeds(old, next).every((p) => perms.includes(p));
 }
 

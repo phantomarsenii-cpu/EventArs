@@ -2,6 +2,7 @@ import { csvCell } from './billing';
 import { byStart } from './booking';
 import { ymd } from './dates';
 import type { Booking } from './types';
+import { payLines, type PayLine } from './pay';
 
 /*
  * Учёт продаж за месяц (для налоговой): одна строка — одна продажа, сумма нарастающим итогом с начала месяца.
@@ -9,18 +10,29 @@ import type { Booking } from './types';
  * (или больше, если заплатили больше). Отменённая бронь попадает, только если деньги остались у владельца (задаток).
  * Брони месяца, которые ещё впереди, в учёт не входят: их число и сумма показываются отдельно.
  */
-export interface SaleRow { b: Booking; date: string; amount: number; cum: number; kept: boolean }
+export interface SaleRow { b: Booking; date: string; amount: number; cum: number; kept: boolean; pay?: PayLine }
+/** event — продажа в день мероприятия на сумму брони; pay — в день, когда пришли деньги (каждая оплата отдельно). */
+export type SalesMode = 'event' | 'pay';
 export interface Sales { rows: SaleRow[]; total: number; later: { n: number; sum: number } }
 
 const n = (v: unknown) => (isFinite(+(v as number)) ? Math.max(0, +(v as number)) : 0);
 /** Сумма продажи в копейках, чтобы итог не «плыл» от дробей. */
 const cents = (v: number) => Math.round(v * 100);
 
-export function salesOf(all: Booking[], y: number, m: number, today = ymd(new Date())): Sales {
+export function salesOf(all: Booking[], y: number, m: number, today = ymd(new Date()), mode: SalesMode = 'event'): Sales {
   const a = ymd(new Date(y, m, 1)), z = ymd(new Date(y, m + 1, 0));
   const rows: SaleRow[] = [];
   const later = { n: 0, sum: 0 };
-  for (const b of [...all].sort(byStart)) {
+  if (mode === 'pay') {
+    // по оплатам: и у отменённых — деньги пришли. Старая оплата без даты — в день мероприятия.
+    for (const b of all) for (const p of payLines(b)) {
+      const date = p.legacy ? b.date : p.date, amount = cents(p.amount);
+      if (date < a || date > z || amount <= 0) continue;
+      if (date > today) { later.n++; later.sum += amount; continue; }
+      rows.push({ b, date, amount, cum: 0, kept: false, pay: p });
+    }
+    rows.sort((x, w) => (x.date < w.date ? -1 : x.date > w.date ? 1 : byStart(x.b, w.b)));
+  } else for (const b of [...all].sort(byStart)) {
     if (b.date < a || b.date > z) continue;
     const kept = b.status === 'cancelled';
     const amount = cents(kept ? n(b.paid) : Math.max(n(b.total), n(b.paid)));

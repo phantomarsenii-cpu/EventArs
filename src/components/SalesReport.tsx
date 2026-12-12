@@ -5,14 +5,8 @@ import { useI18n } from '../i18n';
 import { Icon } from './Icon';
 import { prefs } from '../lib/prefs';
 import { pd } from '../lib/dates';
-import { salesCsv, salesOf, type SaleRow } from '../lib/sales';
-
-/** Имя файла только латиницей: с буквами вроде «ż» или кириллицей часть браузеров сохраняет файл как «download». */
-const asciiName = (title: string, y: number, m: number) => {
-  const base = /[^\u0000-\u024f]/.test(title) ? 'EventArs sales'
-    : title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').replace(/Ł/g, 'L').replace(/ı/g, 'i').replace(/[^A-Za-z0-9 ]/g, '');
-  return `${base.trim().replace(/\s+/g, '-')}-${y}-${String(m + 1).padStart(2, '0')}`;
-};
+import { asciiName, download, printAs } from '../lib/print';
+import { salesCsv, salesOf, type SaleRow, type SalesMode } from '../lib/sales';
 
 /**
  * Окно «Учёт продаж» за месяц: предпросмотр, имя для шапки, «Сохранить PDF / печать» и файл для Excel.
@@ -27,7 +21,9 @@ export function SalesSheet({ y, m }: { y: number; m: number }) {
   const [name, setName] = useState(saved);
   const [draft, setDraft] = useState(() => saved || app.company?.name || app.auth?.name || '');
   const [step, setStep] = useState<'who' | 'doc'>(saved ? 'doc' : 'who');
-  const s = useMemo(() => salesOf(app.data.bookings, y, m), [app.data.bookings, y, m]);
+  const [mode, setModeS] = useState<SalesMode>(() => (prefs.get('repMode') === 'pay' ? 'pay' : 'event'));
+  const setMode = (v: SalesMode) => { setModeS(v); prefs.set('repMode', v); };
+  const s = useMemo(() => salesOf(app.data.bookings, y, m, undefined, mode), [app.data.bookings, y, m, mode]);
   const period = `${monthName(y, m)} ${y}`;
   const nf = useMemo(() => {
     try { return new Intl.NumberFormat(loc, { style: 'currency', currency, currencyDisplay: 'narrowSymbol', minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
@@ -37,9 +33,10 @@ export function SalesSheet({ y, m }: { y: number; m: number }) {
   const money = (v: number) => nf.format(v);
   const date = (d: string) => fmt(pd(d), { day: '2-digit', month: '2-digit', year: 'numeric' });
   const venue = (id: string) => app.data.venues.find((v) => v.id === id)?.name || '—';
-  const desc = (r: SaleRow) => r.kept
-    ? t('rep_kept', { v: venue(r.b.venue) })
-    : t('rep_rent', { v: venue(r.b.venue), t: t(('ty_' + r.b.type) as 'ty_other') || t('ty_other') });
+  const tyName = (r: SaleRow) => t(('ty_' + r.b.type) as 'ty_other') || t('ty_other');
+  const desc = (r: SaleRow) => r.pay
+    ? t('rep_payDesc', { v: venue(r.b.venue), t: tyName(r), d: date(r.b.date), m: t(('pm_' + r.pay.method) as 'pm_cash') }) + (r.pay.legacy ? ' · ' + t('rep_noDate') : '')
+    : r.kept ? t('rep_kept', { v: venue(r.b.venue) }) : t('rep_rent', { v: venue(r.b.venue), t: tyName(r) });
   const file = `${t('rep_sheet')} ${y}-${String(m + 1).padStart(2, '0')}`;
   // предпросмотр: лист шириной 600px уменьшается под ширину окна целиком
   const prev = useRef<HTMLDivElement>(null);
@@ -53,29 +50,17 @@ export function SalesSheet({ y, m }: { y: number; m: number }) {
   }, [step]);
   const confirmWho = () => { const v = draft.trim(); if (!v) return; setName(v); prefs.set(key, v); setStep('doc'); };
 
-  const print = () => {
-    const old = document.title;
-    document.title = file; // так назовётся PDF
-    const back = () => { document.title = old; window.removeEventListener('afterprint', back); };
-    window.addEventListener('afterprint', back);
-    window.print();
-    setTimeout(back, 60000);
-  };
+  const print = () => printAs(file); // так назовётся PDF
   const csv = () => {
     const body = salesCsv(s, [t('rep_lp'), t('rep_date'), t('rep_value'), t('rep_cum'), t('rep_desc')], date, desc, (v) => plain.format(v), t('rep_total'));
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([body], { type: 'text/csv;charset=utf-8' }));
-    a.download = asciiName(t('rep_sheet'), y, m) + '.csv';
-    a.style.display = 'none';
-    document.body.append(a); // без этого часть браузеров берёт имя «download»
-    a.click();
-    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 5000);
+    download(`${asciiName(t('rep_sheet'), 'EventArs sales')}-${y}-${String(m + 1).padStart(2, '0')}.csv`, body, 'text/csv;charset=utf-8');
   };
 
   const doc = (
     <div className="rep-doc">
       <h1>{t('rep_title', { p: period })}</h1>
       <p className="rep-who">{t('rep_name')}: {name.trim() || '..............................'}</p>
+      <p className="rep-gen">{t(mode === 'pay' ? 'rep_basisPay' : 'rep_basisEv')}</p>
       <p className="rep-gen">{t('rep_gen', { d: fmt(new Date(), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) })}</p>
       <div className="rep-bar">{t('rep_list')}</div>
       <table>
@@ -88,7 +73,7 @@ export function SalesSheet({ y, m }: { y: number; m: number }) {
         </tbody>
         <tfoot><tr><td colSpan={2}>{t('rep_total')}</td><td colSpan={3} className="n">{money(s.total)}</td></tr></tfoot>
       </table>
-      {s.later.n > 0 && <p className="rep-foot">{t('rep_later', { n: s.later.n, s: money(s.later.sum) })}</p>}
+      {s.later.n > 0 && <p className="rep-foot">{t(mode === 'pay' ? 'rep_laterPay' : 'rep_later', { n: s.later.n, s: money(s.later.sum) })}</p>}
       <p className="rep-foot">{t('rep_foot')}</p>
     </div>
   );
@@ -108,6 +93,12 @@ export function SalesSheet({ y, m }: { y: number; m: number }) {
     <div id="rep">
       <h2>{t('rep_sheet')}</h2>
       <p className="acc-note">{t('rep_info')}</p>
+      <div className="seg rep-mode" role="radiogroup" aria-label={t('rep_mode')}>
+        {(['event', 'pay'] as const).map((k) => (
+          <label key={k}><input type="radio" name="rep-mode" data-mode={k} checked={mode === k} onChange={() => setMode(k)} /><span>{t(k === 'pay' ? 'rep_byPay' : 'rep_byEvent')}</span></label>
+        ))}
+      </div>
+      <p className="acc-note">{t(mode === 'pay' ? 'rep_hintPay' : 'rep_hintEv')}</p>
       <div className="kpi" style={{ marginBottom: 12 }}>
         <small>{period}</small>
         <b id="rep-total">{money(s.total)}</b>

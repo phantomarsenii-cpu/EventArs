@@ -1,9 +1,9 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { Booking, Data, Venue } from '../lib/types';
+import type { Booking, Data, Venue, Wait } from '../lib/types';
 
 /** Изменение, которое ещё не отправлено в облако. */
 export interface Outbox { key: string; kind: Kind; id: string; at: number }
-export type Kind = 'venue' | 'booking';
+export type Kind = 'venue' | 'booking' | 'wait';
 
 /**
  * Главная копия данных — в браузере этого устройства (IndexedDB): приложение работает и без интернета.
@@ -14,6 +14,7 @@ export class EventArsDB extends Dexie {
   bookings!: EntityTable<Booking, 'id'>;
   meta!: EntityTable<{ key: string; value: unknown }, 'key'>;
   outbox!: EntityTable<Outbox, 'key'>;
+  waits!: EntityTable<Wait, 'id'>;
   constructor(name = 'eventars') {
     super(name);
     // Версии только добавляются, старые не меняются: так данные переживают любые обновления.
@@ -22,6 +23,8 @@ export class EventArsDB extends Dexie {
     this.version(2).stores({ meta: 'key' });
     // v3: очередь изменений для отправки в облако.
     this.version(3).stores({ outbox: 'key' });
+    // v4: лист ожидания (клиенты, которые ждут занятую дату).
+    this.version(4).stores({ waits: 'id, date' });
   }
 }
 
@@ -46,8 +49,8 @@ export const setMeta = (key: string, value: unknown) => home.meta.put({ key, val
 export const delMeta = (key: string) => home.meta.delete(key);
 
 export async function readAll(): Promise<Data> {
-  const [venues, bookings] = await Promise.all([db.venues.toArray(), db.bookings.toArray()]);
-  return { venues, bookings };
+  const [venues, bookings, waits] = await Promise.all([db.venues.toArray(), db.bookings.toArray(), db.waits.toArray()]);
+  return { venues, bookings, waits };
 }
 
 /** Примеры (id «demo-…») живут только на устройстве и в облако не попадают. */
@@ -78,6 +81,19 @@ export const putVenue = (v: Venue) => {
   }).then(changed);
 };
 
+export const putWait = (w: Wait) => {
+  const at = Date.now();
+  return db.transaction('rw', db.waits, db.outbox, async () => {
+    await db.waits.put({ ...w, updatedAt: at });
+    await mark('wait', w.id, at);
+  }).then(changed);
+};
+export const deleteWait = (id: string) =>
+  db.transaction('rw', db.waits, db.outbox, async () => {
+    await db.waits.delete(id);
+    await mark('wait', id, Date.now());
+  }).then(changed);
+
 /** Удаляет помещение вместе с его бронями. */
 export const deleteVenue = (id: string) =>
   db.transaction('rw', db.venues, db.bookings, db.outbox, async () => {
@@ -92,9 +108,17 @@ export const deleteVenue = (id: string) =>
 /**
  * Полностью заменяет данные (восстановление из бэкапа, примеры, очистка) — только по действию пользователя.
  * При входе в аккаунт замена уходит и в облако: восстановленные записи считаются самыми новыми.
+ * Лист ожидания меняется, только если он передан (в старых бэкапах его нет — тогда он остаётся как был).
  */
 export const replaceAll = (d: Data) =>
-  db.transaction('rw', db.venues, db.bookings, db.outbox, async () => {
+  db.transaction('rw', db.venues, db.bookings, db.waits, db.outbox, async () => {
+    if (Array.isArray(d.waits)) {
+      const at = Date.now();
+      for (const id of (await db.waits.toCollection().primaryKeys()) as string[]) await mark('wait', id, at);
+      await db.waits.clear();
+      await db.waits.bulkPut(d.waits.map((w) => ({ ...w, updatedAt: at })));
+      for (const w of d.waits) await mark('wait', w.id, at);
+    }
     const at = Date.now();
     for (const id of (await db.bookings.toCollection().primaryKeys()) as string[]) await mark('booking', id, at);
     for (const id of (await db.venues.toCollection().primaryKeys()) as string[]) await mark('venue', id, at);
@@ -111,9 +135,16 @@ export const replaceAll = (d: Data) =>
  * новые записи добавляются, более свежие заменяют старые. Возвращает, сколько записей добавлено или обновлено.
  */
 export const mergeData = (d: Data) =>
-  db.transaction('rw', db.venues, db.bookings, db.outbox, async () => {
+  db.transaction('rw', db.venues, db.bookings, db.waits, db.outbox, async () => {
     const now = Date.now();
     let n = 0;
+    for (const w of d.waits || []) {
+      const at = w.updatedAt || now, cur = await db.waits.get(w.id);
+      if (cur && (cur.updatedAt || 0) >= at) continue;
+      await db.waits.put({ ...w, updatedAt: at });
+      await mark('wait', w.id, at);
+      n++;
+    }
     for (const v of d.venues) {
       const at = v.updatedAt || now, cur = await db.venues.get(v.id);
       if (cur && (cur.updatedAt || 0) >= at) continue;

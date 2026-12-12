@@ -8,6 +8,8 @@ import { addD, ddmm, monday, pad, pd, pdT, ymd } from '../lib/dates';
 import { EZ, motion, stagger } from '../lib/motion';
 import { useMedia } from '../lib/useMedia';
 import { BookingForm } from '../sheets/BookingForm';
+import { WaitChip } from '../sheets/Waitlist';
+import { waitsOn } from '../lib/waits';
 import { DaySheet, MonthPicker } from '../sheets/Small';
 import { BookingView } from '../sheets/BookingView';
 import type { Booking } from '../lib/types';
@@ -189,11 +191,12 @@ export function Calendar() {
         {nextB ? <EvCard b={nextB} /> : <p className="empty">{t(data.venues.length ? 'nothingUpcoming' : 'emptyCal')}</p>}
       </>
     );
-    if (selD === today && !dayL.length && !contL.length) return nearest;
+    if (selD === today && !dayL.length && !contL.length && !waitsOn(data.waits, selD).length) return nearest;
     return (
       <>
         <h3><Icon n="cal" />{fmtLong(pd(selD))}</h3>
         {dayL.length || contL.length ? <>{contL.map((b) => <EvCard key={'c' + b.id} b={b} cont />)}{dayL.map((b) => <EvCard key={b.id} b={b} />)}</> : <p className="empty">{t('freeDay')}</p>}
+        {(contL.length > 0 || dayL.some((b) => b.status !== 'cancelled') || waitsOn(data.waits, selD).length > 0) && <WaitChip date={selD} style={{ marginTop: 4 }} />}
         {selD !== today && nearest}
       </>
     );

@@ -1,17 +1,17 @@
-import { useRef, useState, type CSSProperties } from 'react';
+import { useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useApp } from '../state';
 import { LNAME, useI18n } from '../i18n';
 import { CurrencySheet, LangSheet } from '../sheets/Pickers';
 import { currencyName, currencySymbol } from '../lib/currency';
 import { installNow, useInstallState } from '../components/InstallHelp';
 import { TransferIn, TransferOut } from '../components/Transfer';
-import { Icon } from '../components/Icon';
+import { Icon, type IconName } from '../components/Icon';
 import { Hall } from '../components/Hall';
 import { EvCard } from '../components/EvCard';
 import { byStart, clients, monthBookings, occDays, telOf } from '../lib/booking';
 import { makeBackup, parseBackup } from '../lib/backup';
 import { isDemo } from '../lib/demo';
-import { ymd } from '../lib/dates';
+import { pd, ymd } from '../lib/dates';
 import { VenueForm } from '../sheets/VenueForm';
 import { RestoreSheet } from '../sheets/Small';
 import { TrashSheet } from '../sheets/Trash';
@@ -22,6 +22,8 @@ import { testPush } from '../lib/pushsub';
 import { isDemoId } from '../db/db';
 import { ContactLinks } from '../components/Contacts';
 import { SalesSheet } from '../components/SalesReport';
+import { receivedIn } from '../lib/pay';
+import { insights, type Tip } from '../lib/insights';
 
 /** Статистика месяца: суммы, загрузка помещений. */
 export function Stats() {
@@ -30,6 +32,8 @@ export function Stats() {
   const { cur, R, data } = app;
   const y = Math.floor(cur / 12), m = cur % 12, dim = new Date(y, m + 1, 0).getDate(), mb = monthBookings(data.bookings, y, m);
   const sum = (k: 'total' | 'paid') => mb.reduce((s, b) => s + (+b[k] || 0), 0), rev = sum('total'), got = sum('paid');
+  const inM = receivedIn(data.bookings, y, m);
+  const tips = useMemo(() => insights(data.bookings, data.venues, data.waits || [], app.today, { y, m }), [data, app.today, y, m]);
   return (
     <>
       <div className="seg2" style={{ marginBottom: 12 }}><button onClick={() => app.go('cal')}><Icon n="cal" />{t('nav_cal')}</button><button className="on"><Icon n="stats" />{t('nav_stats')}</button></div>
@@ -43,6 +47,8 @@ export function Stats() {
         <div className="kpi"><small>{t('kReceived')}</small><b style={{ color: 'var(--ok)' }}>{money(got)}</b></div>
         <div className="kpi"><small>{t('kExpected')}</small><b style={{ color: 'var(--warn)' }}>{money(Math.max(0, rev - got))}</b></div>
         <div className="kpi"><small>{t('kBookings')}</small><b>{mb.length}</b></div>
+        <div className="kpi wide" id="st-in"><small>{t('kIn')}</small><b style={{ color: 'var(--ok)' }}>{money(inM.sum)}</b>
+          {inM.undated > 0 && <small>{t('kInUndated', { s: money(inM.undated) })}</small>}</div>
       </div>
       <button className="btn ghost" id="rep-open" style={{ marginTop: 10 }} onClick={() => app.openSheet(<SalesSheet y={y} m={m} />, 'sales')}><Icon n="list" />{t('rep_btn')}</button>
       <h3 className="sec">{t('occupancy')}</h3>
@@ -56,7 +62,33 @@ export function Stats() {
           );
         })}
       </div>
+      <Tips tips={tips} />
       <p className="note">{t('noDepositN', { n: mb.filter((b) => +b.deposit > 0 && +b.paid < +b.deposit).length })}</p>
+    </>
+  );
+}
+
+/** Подсказки по загрузке и цене (считаются по броням на устройстве). */
+function Tips({ tips }: { tips: Tip[] }) {
+  const { t, money, monthName, fmt, fmtDay } = useI18n();
+  const wdName = (wd: number) => { const s = fmt(new Date(2026, 10, 1 + wd), { weekday: 'long' }) /* 1.11.2026 — воскресенье */; return s.charAt(0).toUpperCase() + s.slice(1); };
+  const dm = (ds: string) => fmt(pd(ds), { day: 'numeric', month: 'short' });
+  const card = (k: string, icon: IconName, title: string, text: string, tone = '') => (
+    <div className={'tip ' + tone} key={k} data-tip={k}><span className="tip-ic"><Icon n={icon} /></span><span><b>{title}</b><small>{text}</small></span></div>
+  );
+  return (
+    <>
+      <h3 className="sec">{t('ins_title')}</h3>
+      <div className="tips" id="tips">
+        {tips.length ? tips.map((x, i) => {
+          const k = x.kind + i;
+          if (x.kind === 'hot') return card(k, 'trend', t('ins_hot', { m: monthName(x.y, x.m) + ' ' + x.y, wd: wdName(x.wd), p: x.pct }), t('ins_hotT'), 'up');
+          if (x.kind === 'cold') return card(k, 'cal', t('ins_cold', { n: x.n }), t('ins_coldT', { d: x.dates.map(dm).join(', ').replace(/\.$/, '') }), 'down');
+          if (x.kind === 'wait') return card(k, 'users', t('ins_wait', { d: fmtDay(pd(x.date)), n: x.n }), t('ins_waitT'), 'up');
+          if (x.kind === 'best') return card(k, 'star', t('ins_best', { m: monthName(x.y, x.m) + ' ' + x.y, s: money(x.sum) }), t('ins_bestT'));
+          return card(k, 'stats', t(x.pct > 0 ? 'ins_yoyUp' : 'ins_yoyDown', { m: monthName(x.y, x.m), p: Math.abs(x.pct) }), t('ins_yoyT'), x.pct > 0 ? 'up' : 'down');
+        }) : <p className="empty">{t('ins_none')}</p>}
+      </div>
     </>
   );
 }

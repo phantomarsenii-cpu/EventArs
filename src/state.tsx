@@ -6,7 +6,7 @@ import { autoCurrency, cleanCurrency } from './lib/currency';
 import { demoData } from './lib/demo';
 import { prefs } from './lib/prefs';
 import { monday, range, ymd } from './lib/dates';
-import type { Booking, Data, Venue } from './lib/types';
+import type { Booking, Data, Venue, Wait } from './lib/types';
 import { nextAt, NOTIFY_DEFAULT, type NotifySettings } from './lib/notify';
 import { checkNow, enableNotifications, notifySupported, registerBackground, unregisterBackground } from './lib/notifier';
 import { getAuth, type Auth } from './lib/api';
@@ -379,12 +379,14 @@ function useApp_() {
         return bookingNeeds(old as Record<string, unknown> | null, b as unknown as Record<string, unknown>).every((p) => can[p]) ? store.putBooking(b) : no();
       },
       removeBooking: (id: string) => (can.delete ? store.deleteBooking(id) : no()),
+      saveWait: (w: Wait) => (can.create ? store.putWait(w) : no()),
+      removeWait: (id: string) => (can.create ? store.deleteWait(id) : no()),
       saveVenue: (v: Venue) => (can.venues ? store.putVenue(v) : no()),
       removeVenue: (id: string) => (can.venues ? store.deleteVenue(id) : no()),
       replace: (d: Data) => (can.data ? store.replaceAll(d) : no()),
       loadDemo: () => (can.data ? store.replaceAll(demoData(new Date())) : no()),
       removeDemo: () => (can.data ? store.removeDemo() : no()),
-      clearAll: () => (can.data ? store.replaceAll({ venues: [], bookings: [] }) : no()),
+      clearAll: () => (can.data ? store.replaceAll({ venues: [], bookings: [], waits: [] }) : no()),
       mergeData: (d: Data) => (can.data ? store.mergeData(d) : no()),
     };
   }, [can]);

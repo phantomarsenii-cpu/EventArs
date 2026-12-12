@@ -1,6 +1,6 @@
 import { endD } from './booking';
 import { isHm, isYmd } from './dates';
-import { COLORS, FEATS, TYPES, VICONS, type Booking, type Data, type Num, type Status, type Venue } from './types';
+import { COLORS, FEATS, PAY_METHODS, TYPES, VICONS, type Booking, type Data, type Num, type Payment, type Status, type Venue, type Wait } from './types';
 
 /**
  * Файл бэкапа: { app: 'EventArs', format: 1, exportedAt, data: { venues, bookings } }.
@@ -32,6 +32,28 @@ export function cleanVenue(x: any): Venue | null {
   };
 }
 
+/** Оплаты брони: только с датой и суммой больше нуля, не больше 200. Пусто — ключа нет совсем. */
+export function cleanPayments(v: unknown): Payment[] {
+  if (!Array.isArray(v)) return [];
+  const out: Payment[] = [];
+  for (const p of v.slice(0, 200)) {
+    if (!p || typeof p !== 'object' || !isYmd(p.date)) continue;
+    const amount = Math.round(Math.max(0, +p.amount || 0) * 100) / 100;
+    if (!(amount > 0)) continue;
+    out.push({ id: str(p.id, 64) || 'p' + out.length, date: p.date, amount, method: PAY_METHODS.includes(p.method) ? p.method : 'other' });
+  }
+  return out;
+}
+const pays = (v: unknown) => { const p = cleanPayments(v); return p.length ? { payments: p } : {}; };
+
+export function cleanWait(x: any): Wait | null {
+  if (!x || typeof x !== 'object' || !str(x.id) || !isYmd(x.date)) return null;
+  return {
+    id: str(x.id, 64), date: x.date, venue: str(x.venue, 64), client: str(x.client, 200), phone: str(x.phone, 60),
+    guests: num(x.guests), note: str(x.note), ...upd(x.updatedAt),
+  };
+}
+
 export function cleanBooking(x: any): Booking | null {
   if (!x || typeof x !== 'object' || !str(x.id) || !isYmd(x.date)) return null;
   const start = isHm(x.start) ? x.start : '00:00', end = isHm(x.end) ? x.end : '00:00';
@@ -53,6 +75,7 @@ export function cleanBooking(x: any): Booking | null {
     status: ST.includes(x.status) ? x.status : 'pending',
     note: str(x.note),
     receipt: img(x.receipt),
+    ...pays(x.payments),
     ...upd(x.updatedAt),
   };
   b.endDate = endD({ date: b.date, start, end, endDate: isYmd(x.endDate) ? x.endDate : undefined });
@@ -66,7 +89,9 @@ export function cleanData(d: any): Data {
   const bookings = (Array.isArray(d?.bookings) ? d.bookings : [])
     .map(cleanBooking)
     .filter((b: Booking | null): b is Booking => !!b && ids.has(b.venue));
-  return { venues, bookings };
+  if (!Array.isArray(d?.waits)) return { venues, bookings };
+  const waits = (d.waits as unknown[]).map(cleanWait).filter((w): w is Wait => !!w && (!w.venue || ids.has(w.venue)));
+  return { venues, bookings, waits };
 }
 
 export type ParsedBackup = { ok: true; data: Data; exportedAt: number } | { ok: false };

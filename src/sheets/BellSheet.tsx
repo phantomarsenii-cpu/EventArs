@@ -7,6 +7,10 @@ import { reminders } from '../lib/booking';
 import { prefs } from '../lib/prefs';
 import { EZ, gesture, motion } from '../lib/motion';
 import { goBackup } from './Small';
+import { ClientMsg } from './ClientMsg';
+import { WaitList } from './Waitlist';
+import { freeWaits } from '../lib/waits';
+import { pd } from '../lib/dates';
 
 /** Напоминания. Каждое можно смахнуть в сторону (или нажать × на компьютере), есть «Вернуть». */
 export function BellSheet() {
@@ -16,7 +20,8 @@ export function BellSheet() {
   const [gone, setGone] = useState<Set<string>>(new Set());
   const r = reminders(app.data.bookings, Date.now(), app.dismissed).filter((x) => !gone.has(x.key));
   const bk = app.bkRem && !gone.has('backup');
-  const n = r.length + (bk ? 1 : 0);
+  const fw = freeWaits(app.data.waits || [], app.data.bookings, app.data.venues, app.today, app.dismissed).filter((x) => !gone.has(x.key));
+  const n = r.length + fw.length + (bk ? 1 : 0);
   const label = (k: string, amount: number) => (k === 'nodep' ? t('remNoDeposit') : k === 'pending' ? t('remPending') : t('remUnpaid', { s: money(amount) }));
 
   /** Карточка улетает, место плавно схлопывается, потом напоминание скрывается насовсем. */
@@ -139,8 +144,18 @@ export function BellSheet() {
                 <Icon n="r" />
               </button>
             ))}
+            {fw.map((x) => wrap(x.key, (
+              <button className="li" data-wait={x.date} onClick={() => app.openSheet(<WaitList date={x.date} freed />, 'waitlist')}>
+                <span className="av"><Icon n="users" /></span>
+                <span><b>{t('remWait', { d: fmtDay(pd(x.date)) })}</b><small>{t('wl_n', { n: x.list.length })} · {x.list.map((w) => w.client).filter(Boolean).join(', ')}</small></span>
+                <Icon n="r" />
+              </button>
+            )))}
             {r.map((x) => wrap(x.key, (
-              <EvCard b={x.b} badge={<span className={'st ' + (x.kind === 'pending' ? 'pending' : 'cancelled')} style={{ marginTop: 4 }}>{label(x.kind, x.amount)}</span>} />
+              <>
+                <EvCard b={x.b} badge={<span className={'st ' + (x.kind === 'pending' ? 'pending' : 'cancelled')} style={{ marginTop: 4 }}>{label(x.kind, x.amount)}</span>} />
+                {x.kind !== 'pending' && <button className="chipb nt-msg" data-msg={x.b.id} onClick={() => app.openSheet(<ClientMsg id={x.b.id} kind="remind" />, 'msg')}><Icon n="chat" />{t('msg_remindBtn')}</button>}
+              </>
             )))}
           </>
         ) : <p className="empty">{t('noReminders')}</p>}
