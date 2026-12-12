@@ -27,6 +27,12 @@ describe('учёт продаж', () => {
     expect(s.rows[2].kept).toBe(true);
   });
   it('будущие брони — отдельно', () => expect(s.later).toEqual({ n: 1, sum: 70 }));
+  it('квартал: октябрь–декабрь, итог с начала квартала', () => {
+    const qs = salesOf([...all, bk('o', '2026-10-15', { total: 1000 }), bk('s', '2026-09-30', { total: 5 })], 2026, 9, '2026-12-12', 'event', 3);
+    expect(qs.rows.map((r) => r.b.id)).toEqual(['o', 'g', 'a', 'b', 'c', 'e']);
+    expect(qs.rows.at(-1)!.cum).toBe(2489.1);
+    expect(qs.later).toEqual({ n: 1, sum: 70 });
+  });
   it('CSV: заголовок, строки, итог, экранирование', () => {
     const csv = salesCsv(s, ['Lp', 'Data', 'Wartość', 'Narastająco', 'Opis'], (d) => d, (r) => (r.b.id === 'a' ? '=HYPERLINK("x")' : 'ok'), (v) => v.toFixed(2).replace('.', ','), 'Razem');
     const lines = csv.slice(1).split('\n');

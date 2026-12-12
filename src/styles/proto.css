@@ -548,7 +548,7 @@ main{overflow-x:hidden}
 .payadd .chipb{display:inline-flex;align-items:center;gap:6px}
 .payadd .chipb .i{width:18px;height:18px}
 .r.payl{padding:4px 0;font-size:14px}
-.seg.rep-mode{grid-template-columns:1fr 1fr;margin-bottom:8px}
+.seg.rep-mode,.seg.rep-per{grid-template-columns:1fr 1fr;margin-bottom:8px}
 .kpi.wide{grid-column:1/-1}
 .payrows{display:grid;gap:8px}.payrows:empty{display:none}
 /* Сообщение клиенту */

@@ -9,7 +9,7 @@ import { asciiName, download, printAs } from '../lib/print';
 import { salesCsv, salesOf, type SaleRow, type SalesMode } from '../lib/sales';
 
 /**
- * Окно «Учёт продаж» за месяц: предпросмотр, имя для шапки, «Сохранить PDF / печать» и файл для Excel.
+ * Окно «Учёт продаж» за месяц или квартал: предпросмотр, имя для шапки, «Сохранить PDF / печать» и файл для Excel.
  * Документ на языке интерфейса. Печатается сам лист (#print-doc), остальное приложение на печати скрыто.
  */
 export function SalesSheet({ y, m }: { y: number; m: number }) {
@@ -23,8 +23,13 @@ export function SalesSheet({ y, m }: { y: number; m: number }) {
   const [step, setStep] = useState<'who' | 'doc'>(saved ? 'doc' : 'who');
   const [mode, setModeS] = useState<SalesMode>(() => (prefs.get('repMode') === 'pay' ? 'pay' : 'event'));
   const setMode = (v: SalesMode) => { setModeS(v); prefs.set('repMode', v); };
-  const s = useMemo(() => salesOf(app.data.bookings, y, m, undefined, mode), [app.data.bookings, y, m, mode]);
-  const period = `${monthName(y, m)} ${y}`;
+  // период: месяц или квартал, в котором этот месяц (в Польше лимит считается по кварталам — для злотых квартал по умолчанию)
+  const [per, setPerS] = useState<'m' | 'q'>(() => { const p = prefs.get('repPer'); return p === 'q' || p === 'm' ? p : currency === 'PLN' ? 'q' : 'm'; });
+  const setPer = (v: 'm' | 'q') => { setPerS(v); prefs.set('repPer', v); };
+  const q = Math.floor(m / 3), m0 = per === 'q' ? q * 3 : m;
+  const s = useMemo(() => salesOf(app.data.bookings, y, m0, undefined, mode, per === 'q' ? 3 : 1), [app.data.bookings, y, m0, mode, per]);
+  const period = per === 'q' ? t('rep_q', { q: q + 1, r: ['I', 'II', 'III', 'IV'][q], y }) : `${monthName(y, m)} ${y}`;
+  const tag = per === 'q' ? `${y}-Q${q + 1}` : `${y}-${String(m + 1).padStart(2, '0')}`;
   const nf = useMemo(() => {
     try { return new Intl.NumberFormat(loc, { style: 'currency', currency, currencyDisplay: 'narrowSymbol', minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
     catch { return new Intl.NumberFormat(loc, { style: 'currency', currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
@@ -37,7 +42,7 @@ export function SalesSheet({ y, m }: { y: number; m: number }) {
   const desc = (r: SaleRow) => r.pay
     ? t('rep_payDesc', { v: venue(r.b.venue), t: tyName(r), d: date(r.b.date), m: t(('pm_' + r.pay.method) as 'pm_cash') }) + (r.pay.legacy ? ' · ' + t('rep_noDate') : '')
     : r.kept ? t('rep_kept', { v: venue(r.b.venue) }) : t('rep_rent', { v: venue(r.b.venue), t: tyName(r) });
-  const file = `${t('rep_sheet')} ${y}-${String(m + 1).padStart(2, '0')}`;
+  const file = `${t('rep_sheet')} ${tag}`;
   // предпросмотр: лист шириной 600px уменьшается под ширину окна целиком
   const prev = useRef<HTMLDivElement>(null);
   const [z, setZ] = useState(0.5);
@@ -53,7 +58,7 @@ export function SalesSheet({ y, m }: { y: number; m: number }) {
   const print = () => printAs(file); // так назовётся PDF
   const csv = () => {
     const body = salesCsv(s, [t('rep_lp'), t('rep_date'), t('rep_value'), t('rep_cum'), t('rep_desc')], date, desc, (v) => plain.format(v), t('rep_total'));
-    download(`${asciiName(t('rep_sheet'), 'EventArs sales')}-${y}-${String(m + 1).padStart(2, '0')}.csv`, body, 'text/csv;charset=utf-8');
+    download(`${asciiName(t('rep_sheet'), 'EventArs sales')}-${tag}.csv`, body, 'text/csv;charset=utf-8');
   };
 
   const doc = (
@@ -93,6 +98,12 @@ export function SalesSheet({ y, m }: { y: number; m: number }) {
     <div id="rep">
       <h2>{t('rep_sheet')}</h2>
       <p className="acc-note">{t('rep_info')}</p>
+      <div className="seg rep-per" role="radiogroup" aria-label={t('rep_per')}>
+        {(['m', 'q'] as const).map((k) => (
+          <label key={k}><input type="radio" name="rep-per" data-per={k} checked={per === k} onChange={() => setPer(k)} /><span>{t(k === 'q' ? 'rep_quarter' : 'rep_month')}</span></label>
+        ))}
+      </div>
+      {per === 'q' && <p className="acc-note" id="rep-qhint">{t('rep_qHint')}</p>}
       <div className="seg rep-mode" role="radiogroup" aria-label={t('rep_mode')}>
         {(['event', 'pay'] as const).map((k) => (
           <label key={k}><input type="radio" name="rep-mode" data-mode={k} checked={mode === k} onChange={() => setMode(k)} /><span>{t(k === 'pay' ? 'rep_byPay' : 'rep_byEvent')}</span></label>

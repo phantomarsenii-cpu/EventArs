@@ -5,10 +5,11 @@ import type { Booking } from './types';
 import { payLines, type PayLine } from './pay';
 
 /*
- * Учёт продаж за месяц (для налоговой): одна строка — одна продажа, сумма нарастающим итогом с начала месяца.
- * Продажа — бронь, которая уже прошла (дата начала в этом месяце и не позже сегодняшнего дня), на сумму брони
+ * Учёт продаж за месяц или квартал (для налоговой): одна строка — одна продажа, сумма нарастающим итогом с начала периода.
+ * В Польше с 2026 г. лимит działalności nierejestrowanej считается по кварталам — поэтому есть квартал.
+ * Продажа — бронь, которая уже прошла (дата начала в этом периоде и не позже сегодняшнего дня), на сумму брони
  * (или больше, если заплатили больше). Отменённая бронь попадает, только если деньги остались у владельца (задаток).
- * Брони месяца, которые ещё впереди, в учёт не входят: их число и сумма показываются отдельно.
+ * Брони периода, которые ещё впереди, в учёт не входят: их число и сумма показываются отдельно.
  */
 export interface SaleRow { b: Booking; date: string; amount: number; cum: number; kept: boolean; pay?: PayLine }
 /** event — продажа в день мероприятия на сумму брони; pay — в день, когда пришли деньги (каждая оплата отдельно). */
@@ -19,8 +20,9 @@ const n = (v: unknown) => (isFinite(+(v as number)) ? Math.max(0, +(v as number)
 /** Сумма продажи в копейках, чтобы итог не «плыл» от дробей. */
 const cents = (v: number) => Math.round(v * 100);
 
-export function salesOf(all: Booking[], y: number, m: number, today = ymd(new Date()), mode: SalesMode = 'event'): Sales {
-  const a = ymd(new Date(y, m, 1)), z = ymd(new Date(y, m + 1, 0));
+/** months — длина периода от месяца m: 1 — месяц, 3 — квартал (m — первый месяц квартала). */
+export function salesOf(all: Booking[], y: number, m: number, today = ymd(new Date()), mode: SalesMode = 'event', months = 1): Sales {
+  const a = ymd(new Date(y, m, 1)), z = ymd(new Date(y, m + months, 0));
   const rows: SaleRow[] = [];
   const later = { n: 0, sum: 0 };
   if (mode === 'pay') {
