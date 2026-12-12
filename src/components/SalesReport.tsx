@@ -98,7 +98,7 @@ export function SalesSheet({ y, m }: { y: number; m: number }) {
         <small id="rep-count">{t('rep_count', { n: s.rows.length })}</small>
       </div>
       <label className="fld"><span>{t('rep_name')}</span>
-        <input id="rep-name" value={name} maxLength={120} autoComplete="name" placeholder={t('rep_namePh')} onChange={(e) => saveName(e.target.value)} />
+        <input id="rep-name" value={name} maxLength={120} autoComplete="organization" placeholder={t('rep_namePh')} onChange={(e) => saveName(e.target.value)} />
       </label>
       <div className="rep-prev" ref={prev} aria-hidden="true" style={{ '--z': z } as CSSProperties}>{doc}</div>
       <div className="acts" style={{ gridTemplateColumns: '1fr' }}>
