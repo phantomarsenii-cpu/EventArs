@@ -366,7 +366,7 @@ function useApp_() {
   }, [ready, data, notify, lastBackup]);
 
   // ---- обучение ----
-  const [tourOn, setTourOn] = useState(false);
+  const [tourOn, setTourOn] = useState<boolean | 'news'>(false);
   const flashRef = useRef<{ id: string; date: string } | null>(null);
 
   // ---- действия с данными ----

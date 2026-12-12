@@ -4,11 +4,11 @@ import { useI18n } from '../i18n';
 import { Icon } from '../components/Icon';
 import { Hall } from '../components/Hall';
 import { typeLabel } from '../components/EvCard';
-import { balance, conflicts, endD, multi, span, telOf, venueOf } from '../lib/booking';
+import { balance, conflicts, endD, multi, span, telOf, venueOf, depMissing } from '../lib/booking';
 import { pd } from '../lib/dates';
 import { payLines } from '../lib/pay';
 import { vanish } from '../lib/motion';
-import { BookingForm } from './BookingForm';
+import { BookingForm, ConfirmSwitch } from './BookingForm';
 import { ClientMsg } from './ClientMsg';
 import { WaitChip, WaitList } from './Waitlist';
 import { waitFits, waitsOn } from '../lib/waits';
@@ -55,7 +55,7 @@ export function BookingView({ id }: { id: string }) {
         <Hall v={v} />
         <div className="tg">
           <span className="vtag" style={{ '--c': v.color } as CSSProperties}>{v.name}</span>
-          <span className={'st ' + b.status}>{b.status === 'confirmed' && <Icon n="check" />}{t(b.status)}</span>
+          <span className={'st ' + b.status}>{b.status === 'confirmed' && <Icon n="check" />}{t(b.status === 'pending' && depMissing(b) ? 'pendingDep' : b.status)}</span>
         </div>
       </div>
       <h2>{typeLabel(t, b)}</h2>
@@ -64,6 +64,10 @@ export function BookingView({ id }: { id: string }) {
         <div className="r"><Icon n="clock" /><span>{multi(b) ? '' : t('timeRange', { a: b.start, b: b.end }) + ' · '}<span className="mute">{t('duration')}: {dur(b)}</span></span><span /></div>
         <div className="r"><Icon n="users" /><span>{plural(+b.guests || 0, 'guest')} <span className="mute">/ {v.cap}</span></span><span /></div>
       </div>
+      {b.status !== 'cancelled' && app.can.edit && (
+        <ConfirmSwitch id="bv-conf" on={b.status === 'confirmed'} noDep={depMissing(b)}
+          onChange={(v) => app.saveBooking({ ...b, status: v ? 'confirmed' : 'pending' }).then(() => app.toast(t(v ? 'confOnT' : 'confOffT')), () => {})} />
+      )}
       {(b.status !== 'cancelled' || waitsOn(app.data.waits, b.date).length > 0) && <WaitChip date={b.date} style={{ margin: '10px 0' }} />}
       <div className="rows">
         <div className="r"><Icon n="user" /><span><b>{b.client}</b><br /><span className="mute">{b.phone}</span></span>

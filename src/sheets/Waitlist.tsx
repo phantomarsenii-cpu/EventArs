@@ -5,7 +5,7 @@ import { Icon } from '../components/Icon';
 import { newId, telOf, venueOf } from '../lib/booking';
 import { isYmd, pd } from '../lib/dates';
 import { openExt, smsUrl, waUrl } from '../lib/send';
-import { waitFits, waitsOn } from '../lib/waits';
+import { waitFits, waitsOn, heldPending } from '../lib/waits';
 import type { Wait } from '../lib/types';
 import { BookingForm } from './BookingForm';
 import { sellerOf } from './ClientMsg';
@@ -36,7 +36,7 @@ export function WaitList({ date, freed }: { date: string; freed?: boolean }) {
             <div className="wl-hd">
               <span><b>{w.client || '—'}</b><small>{[w.phone, +w.guests > 0 ? plural(+w.guests, 'guest') : '', v ? v.name : t('wl_anyVenue')].filter(Boolean).join(' · ')}</small>
                 {w.note && <small>{w.note}</small>}</span>
-              <span className={'st ' + (fits ? 'confirmed' : 'pending')}>{t(fits ? 'wl_free' : 'wl_busy')}</span>
+              <span className={'st ' + (fits ? 'confirmed' : 'pending')}>{t(fits ? 'wl_free' : heldPending(w, app.data.bookings, app.data.venues) ? 'wl_busyPre' : 'wl_busy')}</span>
             </div>
             <div className="wl-acts">
               {w.phone && <button className="chipb" data-a="wa" onClick={() => openExt(waUrl(w.phone, msg(w)))}><Icon n="chat" />WhatsApp</button>}

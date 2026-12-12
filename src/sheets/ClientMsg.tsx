@@ -24,7 +24,7 @@ export function msgText(L: I18n, kind: MsgKind, b: Booking, venue: string, selle
   const paid = +b.paid || 0, dep = +b.deposit || 0, rest = balance(b);
   const out: string[] = [b.client ? t('msg_hi', { n: b.client }) : t('msg_hi0'), ''];
   if (kind === 'confirm') {
-    out.push(t('msg_conf'), `📅 ${when}`, `📍 ${venue}`, `🎉 ${typeLabel(t, b)}${+b.guests > 0 ? ', ' + plural(+b.guests, 'guest') : ''}`);
+    out.push(t(b.status === 'confirmed' ? 'msg_conf' : 'msg_pre'), `📅 ${when}`, `📍 ${venue}`, `🎉 ${typeLabel(t, b)}${+b.guests > 0 ? ', ' + plural(+b.guests, 'guest') : ''}`);
     const money_: string[] = [];
     if (+b.total > 0) money_.push(t('msg_total', { s: money(b.total) }));
     if (paid > 0) money_.push(t('msg_paid', { s: money(paid) }));
@@ -71,7 +71,7 @@ export function ClientMsg({ id, kind: k0 = 'confirm' }: { id: string; kind?: Msg
       {canRemind && (
         <div className="seg rep-mode" role="radiogroup" aria-label={t('msg_title')}>
           {(['confirm', 'remind'] as const).map((x) => (
-            <label key={x}><input type="radio" name="msg-kind" data-kind={x} checked={kind === x} onChange={() => setKind(x)} /><span>{t(x === 'confirm' ? 'msg_kConfirm' : 'msg_kRemind')}</span></label>
+            <label key={x}><input type="radio" name="msg-kind" data-kind={x} checked={kind === x} onChange={() => setKind(x)} /><span>{t(x === 'confirm' ? (b.status === 'confirmed' ? 'msg_kConfirm' : 'msg_kPre') : 'msg_kRemind')}</span></label>
           ))}
         </div>
       )}
@@ -90,7 +90,7 @@ export function ClientMsg({ id, kind: k0 = 'confirm' }: { id: string; kind?: Msg
         {canShare() && <button className="btn ghost" id="msg-share" onClick={() => shareText(text)}><Icon n="ext" />{t('msg_share')}</button>}
         <button className="btn ghost" id="msg-copy" onClick={copy}><Icon n="copy" />{t('copy')}</button>
       </div>
-      {kind === 'confirm' && <button className="btn ghost full" id="msg-pdf" style={{ marginTop: 10 }} onClick={() => printAs(`${L.t('cf_title')} ${b.client} ${b.date}`)}><Icon n="clip" />{t('msg_pdf')}</button>}
+      {kind === 'confirm' && <button className="btn ghost full" id="msg-pdf" style={{ marginTop: 10 }} onClick={() => printAs(`${L.t(b.status === 'confirmed' ? 'cf_title' : 'cf_titlePre')} ${b.client} ${b.date}`)}><Icon n="clip" />{t('msg_pdf')}</button>}
       {kind === 'confirm' && createPortal(<div id="print-doc">{doc}</div>, document.body)}
     </div>
   );
@@ -104,7 +104,7 @@ function ConfirmDoc({ L, b, venue, seller }: { L: I18n; b: Booking; venue: strin
   const row = (k: string, v: string, cls = '') => (v ? <tr><th>{k}</th><td className={cls}>{v}</td></tr> : null);
   return (
     <div className="rep-doc cf-doc">
-      <h1>{t('cf_title')}</h1>
+      <h1>{t(b.status === 'confirmed' ? 'cf_title' : 'cf_titlePre')}</h1>
       {seller && <p className="rep-who">{seller}</p>}
       <p className="rep-gen">{t('cf_gen', { d: fmt(new Date(), { day: '2-digit', month: '2-digit', year: 'numeric' }) })}</p>
       <div className="rep-bar">{b.client || '—'}</div>
@@ -130,6 +130,7 @@ function ConfirmDoc({ L, b, venue, seller }: { L: I18n; b: Booking; venue: strin
           </table>
         </>
       )}
+      {b.status !== 'confirmed' && <p className="cf-pre">{t('cf_preNote')}</p>}
       {b.note && <p className="rep-foot">{t('note')}: {b.note}</p>}
       <p className="rep-foot">{t('cf_foot')}</p>
     </div>

@@ -5,7 +5,7 @@ import { Icon, type IconName } from './components/Icon';
 import { LangMenu } from './components/LangMenu';
 import { Sheet } from './components/Sheet';
 import { Toast } from './components/Toast';
-import { Tour } from './components/Tour';
+import { NEWS, Tour } from './components/Tour';
 import { Calendar } from './views/Calendar';
 import { Clients, Settings, Stats, Venues } from './views/Pages';
 import { Account } from './views/Account';
@@ -53,8 +53,9 @@ export function App() {
 
   // первый запуск — обучение
   useEffect(() => {
-    if (!app.ready || prefs.get('tourDone')) return;
-    const id = setTimeout(() => app.setTourOn(true), motion() ? 650 : 0);
+    if (!app.ready || (prefs.get('tourDone') && prefs.get(NEWS))) return;
+    // обучение уже пройдено — короткое «Что нового»
+    const id = setTimeout(() => app.setTourOn(prefs.get('tourDone') ? 'news' : true), motion() ? 650 : 0);
     return () => clearTimeout(id);
   }, [app.ready]); // eslint-disable-line react-hooks/exhaustive-deps
 

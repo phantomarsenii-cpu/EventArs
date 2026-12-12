@@ -9,8 +9,9 @@ import { cloudOn } from '../lib/api';
 import { installed } from '../lib/install';
 import { InstallHelp } from './InstallHelp';
 import { TransferIn } from './Transfer';
+import { speechApi } from '../lib/voice';
 
-type Step = { k: string; sel?: string[]; cal?: boolean; when?: () => boolean };
+type Step = { k: string; sel?: string[]; cal?: boolean; when?: () => boolean; news?: boolean };
 const ALL_STEPS: Step[] = [
   { k: 'welcome' },
   { k: 'install', when: () => !installed() }, // сразу: на iPhone у приложения на главном экране своё хранилище
@@ -18,15 +19,23 @@ const ALL_STEPS: Step[] = [
   { k: 'venues', sel: ['#v-cal .vcards:not(.none)', '#tabs button:nth-child(4)', '#snav [data-v=venues]'], cal: true },
   { k: 'cal', sel: ['#v-cal .calbox'], cal: true },
   { k: 'day', sel: ['#v-cal .dayp', '#v-cal .calbox'], cal: true },
+  { k: 'news', news: true, when: () => false }, // только в «Что нового»
   { k: 'add', sel: ['#tabs .tadd', '#v-cal .newb.top-only'], cal: true },
+  { k: 'voice', sel: ['#tabs .tadd', '#v-cal .newb.top-only'], cal: true, news: true, when: () => !!speechApi() },
+  { k: 'confirm', sel: ['#v-cal .dayp', '#v-cal .calbox'], cal: true, news: true },
+  { k: 'pays', sel: ['#v-cal .dayp', '#v-cal .calbox'], cal: true, news: true },
+  { k: 'wait', sel: ['#v-cal .dayp', '#v-cal .calbox'], cal: true, news: true },
   { k: 'lang', sel: ['#lngB'] },
   { k: 'bell', sel: ['#bell'] },
   { k: 'nav', sel: ['#tabs', '#snav'] },
+  { k: 'tips', sel: ['#v-cal .seg2 button:nth-child(2)', '#snav [data-v=stats]'], cal: true, news: true },
   { k: 'account', sel: ['#tabs [data-act=more]', '#snav [data-v=account]'], when: cloudOn },
   { k: 'team', sel: ['#tabs [data-act=more]', '#snav [data-v=team]'], when: cloudOn },
   { k: 'backup', sel: ['#tabs [data-act=more]', '.side .user'], when: () => !cloudOn() },
   { k: 'final' },
 ];
+/** Отметка, что «Что нового» про оплаты, подтверждение, голос и т. д. уже показано. */
+export const NEWS = 'news1';
 const shown = (el: Element | null): el is HTMLElement => {
   if (!el) return false;
   const r = el.getBoundingClientRect();
@@ -80,8 +89,12 @@ export function Tour() {
   const target = useRef<HTMLElement | null>(null);
   const prev = useRef(0);
   const focusBack = useRef<Element | null>(null);
-  // шаги выбираются при запуске: установка — если ещё не установлено, облако — если оно подключено
-  const STEPS = useMemo(() => ALL_STEPS.filter((s) => !s.when || s.when()), [mounted]); // eslint-disable-line react-hooks/exhaustive-deps
+  // шаги выбираются при запуске: установка — если ещё не установлено, облако — если оно подключено.
+  // «Что нового» (tourOn === 'news') — для тех, кто обучение уже прошёл: только новые функции.
+  const news = useRef(false);
+  const STEPS = useMemo(() => news.current
+    ? ALL_STEPS.filter((s) => s.news && (s.k === 'news' || !s.when || s.when())).concat({ k: 'final' })
+    : ALL_STEPS.filter((s) => !s.when || s.when()), [mounted]); // eslint-disable-line react-hooks/exhaustive-deps
   const empty = !app.data.venues.length && !app.data.bookings.length;
   const last = i === STEPS.length - 1;
 
@@ -89,6 +102,7 @@ export function Tour() {
   useEffect(() => {
     if (app.tourOn) {
       focusBack.current = document.activeElement;
+      news.current = app.tourOn === 'news';
       setI(0); prev.current = 0; setChoice('clean'); setMounted(true);
       app.closeSheet();
       requestAnimationFrame(() => requestAnimationFrame(() => setOn(true)));
@@ -165,6 +179,7 @@ export function Tour() {
 
   const finish = () => {
     prefs.set('tourDone', '1');
+    prefs.set(NEWS, '1');
     app.setTourOn(false);
     const atEnd = last;
     if (atEnd && empty && choice === 'clean') {

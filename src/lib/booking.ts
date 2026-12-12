@@ -82,6 +82,8 @@ export function clients(all: Booking[], locale: string): Client[] {
 }
 
 export const balance = (b: Booking) => Math.max(0, (+b.total || 0) - (+b.paid || 0));
+/** Задаток назначен, но внесён не полностью. Такая бронь не подтверждена: дата за клиентом не закреплена. */
+export const depMissing = (b: Pick<Booking, 'deposit' | 'paid'>) => +b.deposit > 0 && (+b.paid || 0) < +b.deposit;
 export const telOf = (p: string) => String(p).replace(/[^\d+]/g, '');
 export const venueOf = (venues: Venue[], id: string): Venue =>
   venues.find((v) => v.id === id) || { id, name: '?', color: '#64748B', cap: 0, icon: 'venues', feat: [], desc: '', photo: '', on: false };

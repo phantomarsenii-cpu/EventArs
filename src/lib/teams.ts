@@ -36,6 +36,7 @@ export function takeInviteFromUrl(): string | null {
   if (m) {
     prefs.set('pendingInvite', m[1]);
     prefs.set('tourDone', '1'); // приглашённому обучение «с нуля» не нужно
+    prefs.set('news1', '1'); // и «Что нового» поверх окна приглашения тоже
     history.replaceState(null, '', location.pathname + location.search + '#team');
   }
   return prefs.get('pendingInvite');

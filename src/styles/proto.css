@@ -593,3 +593,18 @@ main{overflow-x:hidden}
 .vo-hit { animation: vo-hit 1.6s ease-out; }
 @keyframes vo-hit { 0%, 30% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--vi) 45%, transparent); } 100% { box-shadow: 0 0 0 0 transparent; } }
 @media (prefers-reduced-motion: reduce) { .vo.on .btn .i, .vo-hit { animation: none; } }
+
+/* Переключатель «Бронь подтверждена» */
+.cfm{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:12px 0;cursor:pointer;transition:border-color .3s,background-color .3s}
+.cfm b{display:block}
+.cfm small{display:block;color:var(--mute);font-size:14px;margin-top:2px}
+.cfm input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.cfm i{position:relative;width:52px;height:32px;border-radius:99px;background:var(--card2);border:1px solid var(--line);transition:background-color .25s,border-color .25s}
+.cfm i::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35);transition:transform .25s var(--e)}
+.cfm.on{border-color:color-mix(in srgb,var(--ok) 55%,var(--line));background:color-mix(in srgb,var(--ok) 10%,var(--card))}
+.cfm.on i{background:var(--ok);border-color:var(--ok)}
+.cfm.on i::after{transform:translateX(20px)}
+.cfm input:focus-visible~i{outline:2px solid var(--bl);outline-offset:2px}
+#f-alert .nodep{color:var(--warn);font-style:normal}
+.cf-pre{margin:1em 0 0;padding:.6em .8em;border:1px dashed #999;border-radius:6px}
+@media (prefers-reduced-motion: reduce){.cfm i,.cfm i::after{transition:none}}

@@ -14,6 +14,13 @@ export function waitFits(w: Wait, all: Booking[], venues: Venue[]) {
   return venues.some((v) => v.on && venueFree(all, v.id, w.date));
 }
 
+/** Дата занята только неподтверждёнными бронями — клиенту из листа ожидания ещё можно предложить её первым. */
+export function heldPending(w: Wait, all: Booking[], venues: Venue[]) {
+  const ids = w.venue ? [w.venue] : venues.filter((v) => v.on).map((v) => v.id);
+  const block = ids.flatMap((venue) => conflicts({ id: '__day', venue, date: w.date, endDate: ymd(addD(pd(w.date), 1)), start: '00:00', end: '00:00', status: 'confirmed' } as Booking, all));
+  return block.length > 0 && block.every((b) => b.status === 'pending');
+}
+
 export interface FreeWait { date: string; list: Wait[]; key: string }
 
 /**

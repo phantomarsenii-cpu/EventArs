@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { useApp } from '../state';
 import { useI18n } from '../i18n';
 import { Icon } from '../components/Icon';
-import { conflicts, endD, multi, newId, span, venueOf } from '../lib/booking';
+import { conflicts, depMissing, endD, multi, newId, span, venueOf } from '../lib/booking';
 import { addD, ddmm, isYmd, mins, monday, pad, pd, ymd } from '../lib/dates';
 import { prefs } from '../lib/prefs';
 import { shrink } from '../lib/image';
@@ -67,6 +67,8 @@ export function BookingForm({ id, date, copyOf, startT, fromWait }: { id?: strin
     client: f.client.trim(), phone: f.phone.trim(), title: f.title.trim(), note: f.note.trim(),
     ...(keepLegacy || !goodPays.length ? {} : { payments: goodPays }),
   };
+  // Подтверждает бронь сам пользователь переключателем — сразу или после задатка, как у него принято.
+  const noDep = depMissing(b);
   const depDue = +b.deposit > 0 && +b.paid < +b.deposit ? Math.round((+b.deposit - +b.paid) * 100) / 100 : 0;
   const rest = +b.total > +b.paid ? Math.round((+b.total - (+b.paid || 0)) * 100) / 100 : 0;
   const addPay = (amount: number | '') => {
@@ -171,7 +173,7 @@ export function BookingForm({ id, date, copyOf, startT, fromWait }: { id?: strin
         {c.length > 0 && (
           <>
             <b><Icon n="clock" />{t('busyAlert', { v: v.name })}</b>
-            {c.map((x) => <span key={x.id}>{fmtMid(pd(x.date))} {x.start} – {multi(x) ? ddmm(pd(endD(x))) + ' ' : ''}{x.end} · {x.client}</span>)}
+            {c.map((x) => <span key={x.id}>{fmtMid(pd(x.date))} {x.start} – {multi(x) ? ddmm(pd(endD(x))) + ' ' : ''}{x.end} · {x.client}{x.status === 'pending' && depMissing(x) ? <em className="nodep"> · {t('depositNo')}</em> : null}</span>)}
             {free.length > 0 && (
               <div className="alts"><small>{t('freeAlt')}</small>
                 {free.map((x) => <button type="button" key={x.id} style={{ '--c': x.color } as CSSProperties} onClick={() => pickV(x.id)}>{x.name}</button>)}
@@ -244,12 +246,9 @@ export function BookingForm({ id, date, copyOf, startT, fromWait }: { id?: strin
           </div>
         </div>
         <div className="bal"><span>{t('paid')}: <span id="f-paid">{money(b.paid)}</span> · {t('balance')}</span><b id="f-bal">{money(Math.max(0, (+b.total || 0) - (+b.paid || 0)))}</b></div>
-        <div className="fld"><span>{t('status')}</span><div className="seg">
-          {(['pending', 'confirmed', 'cancelled'] as const).map((s) => (
-            <label key={s}><input type="radio" name="f-status" value={s} checked={f.status === s} onChange={() => set('status', s)}
-              disabled={!!ex && !app.can.cancel && (s === 'cancelled') !== (ex.status === 'cancelled')} /><span>{t(s)}</span></label>
-          ))}
-        </div></div>
+        {f.status === 'cancelled'
+          ? <p className="hint" id="f-cancelled">{t('cancelledHint')}</p>
+          : <ConfirmSwitch on={f.status === 'confirmed'} noDep={noDep} onChange={(v) => set('status', v ? 'confirmed' : 'pending')} id="f-conf" />}
         <label className="fld"><span>{t('receipt')}</span>
           <input id="f-rc" type="file" accept="image/*" onChange={(e) => { const file = e.target.files?.[0]; shrink(file, 1000).then((u) => u && set('receipt', u)); }} />
         </label>
@@ -262,5 +261,17 @@ export function BookingForm({ id, date, copyOf, startT, fromWait }: { id?: strin
         </div>
       </form>
     </>
+  );
+}
+
+/** Переключатель «Бронь подтверждена»: пользователь сам решает, когда подтверждать — сразу или после задатка. */
+export function ConfirmSwitch({ on, noDep, onChange, id }: { on: boolean; noDep: boolean; onChange: (v: boolean) => void; id: string }) {
+  const { t } = useI18n();
+  return (
+    <label className={'cfm' + (on ? ' on' : '')} id={id}>
+      <span><b>{t('confToggle')}</b><small>{t(on ? 'confOn' : noDep ? 'confOffDep' : 'confOff')}</small></span>
+      <input type="checkbox" role="switch" checked={on} onChange={(e) => onChange(e.target.checked)} />
+      <i aria-hidden="true" />
+    </label>
   );
 }
