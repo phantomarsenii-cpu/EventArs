@@ -200,7 +200,6 @@ export const de: Record<Key, string> = {
  "rep_month": "Monat",
  "rep_quarter": "Quartal",
  "rep_q": "{q}. Quartal {y}",
- "rep_qHint": "Die laufende Summe beginnt am Anfang des Quartals.",
  "msg_btn": "Kunden anschreiben",
  "msg_title": "Nachricht an den Kunden",
  "msg_lang": "Sprache der Nachricht",

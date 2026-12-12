@@ -200,7 +200,6 @@ export const cs: Record<Key, string> = {
  "rep_month": "Měsíc",
  "rep_quarter": "Čtvrtletí",
  "rep_q": "{q}. čtvrtletí {y}",
- "rep_qHint": "Průběžný součet začíná od začátku čtvrtletí.",
  "msg_btn": "Napsat klientovi",
  "msg_title": "Zpráva klientovi",
  "msg_lang": "Jazyk zprávy",

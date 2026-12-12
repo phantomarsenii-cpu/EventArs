@@ -23,8 +23,8 @@ export function SalesSheet({ y, m }: { y: number; m: number }) {
   const [step, setStep] = useState<'who' | 'doc'>(saved ? 'doc' : 'who');
   const [mode, setModeS] = useState<SalesMode>(() => (prefs.get('repMode') === 'pay' ? 'pay' : 'event'));
   const setMode = (v: SalesMode) => { setModeS(v); prefs.set('repMode', v); };
-  // период: месяц или квартал, в котором этот месяц (в Польше лимит считается по кварталам — для злотых квартал по умолчанию)
-  const [per, setPerS] = useState<'m' | 'q'>(() => { const p = prefs.get('repPer'); return p === 'q' || p === 'm' ? p : currency === 'PLN' ? 'q' : 'm'; });
+  // период: месяц или квартал, в котором этот месяц — выбирает пользователь, выбор запоминается
+  const [per, setPerS] = useState<'m' | 'q'>(() => (prefs.get('repPer') === 'q' ? 'q' : 'm'));
   const setPer = (v: 'm' | 'q') => { setPerS(v); prefs.set('repPer', v); };
   const q = Math.floor(m / 3), m0 = per === 'q' ? q * 3 : m;
   const s = useMemo(() => salesOf(app.data.bookings, y, m0, undefined, mode, per === 'q' ? 3 : 1), [app.data.bookings, y, m0, mode, per]);
@@ -103,7 +103,6 @@ export function SalesSheet({ y, m }: { y: number; m: number }) {
           <label key={k}><input type="radio" name="rep-per" data-per={k} checked={per === k} onChange={() => setPer(k)} /><span>{t(k === 'q' ? 'rep_quarter' : 'rep_month')}</span></label>
         ))}
       </div>
-      {per === 'q' && <p className="acc-note" id="rep-qhint">{t('rep_qHint')}</p>}
       <div className="seg rep-mode" role="radiogroup" aria-label={t('rep_mode')}>
         {(['event', 'pay'] as const).map((k) => (
           <label key={k}><input type="radio" name="rep-mode" data-mode={k} checked={mode === k} onChange={() => setMode(k)} /><span>{t(k === 'pay' ? 'rep_byPay' : 'rep_byEvent')}</span></label>

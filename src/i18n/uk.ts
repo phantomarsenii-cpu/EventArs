@@ -200,7 +200,6 @@ export const uk: Record<Key, string> = {
  "rep_month": "Місяць",
  "rep_quarter": "Квартал",
  "rep_q": "{r} квартал {y}",
- "rep_qHint": "Наростаючий підсумок — з початку кварталу.",
  "msg_btn": "Написати клієнту",
  "msg_title": "Повідомлення клієнту",
  "msg_lang": "Мова повідомлення",

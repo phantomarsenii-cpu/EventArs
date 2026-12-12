@@ -200,7 +200,6 @@ export const tr: Record<Key, string> = {
  "rep_month": "Ay",
  "rep_quarter": "Çeyrek",
  "rep_q": "{y} {q}. çeyrek",
- "rep_qHint": "Kümülatif toplam çeyreğin başından itibaren hesaplanır.",
  "msg_btn": "Müşteriye yaz",
  "msg_title": "Müşteriye mesaj",
  "msg_lang": "Mesaj dili",

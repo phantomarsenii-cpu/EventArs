@@ -200,7 +200,6 @@ export const pl: Record<Key, string> = {
  "rep_month": "Miesiąc",
  "rep_quarter": "Kwartał",
  "rep_q": "{r} kwartał {y}",
- "rep_qHint": "Od 2026 r. limit działalności nierejestrowanej liczy się za kwartał (225% minimalnego wynagrodzenia). Wartość narastająco — od początku kwartału.",
  "msg_btn": "Napisz do klienta",
  "msg_title": "Wiadomość do klienta",
  "msg_lang": "Język wiadomości",

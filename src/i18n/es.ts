@@ -200,7 +200,6 @@ export const es: Record<Key, string> = {
  "rep_month": "Mes",
  "rep_quarter": "Trimestre",
  "rep_q": "{q}.º trimestre de {y}",
- "rep_qHint": "El total acumulado empieza al inicio del trimestre.",
  "msg_btn": "Escribir al cliente",
  "msg_title": "Mensaje al cliente",
  "msg_lang": "Idioma del mensaje",

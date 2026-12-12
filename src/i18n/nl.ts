@@ -200,7 +200,6 @@ export const nl: Record<Key, string> = {
  "rep_month": "Maand",
  "rep_quarter": "Kwartaal",
  "rep_q": "Q{q} {y}",
- "rep_qHint": "Het lopende totaal begint aan het begin van het kwartaal.",
  "msg_btn": "Klant een bericht sturen",
  "msg_title": "Bericht aan de klant",
  "msg_lang": "Taal van het bericht",
