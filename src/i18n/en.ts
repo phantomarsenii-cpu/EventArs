@@ -151,6 +151,8 @@ export const en: Record<Key, string> = {
  "rep_title": "Sales record for the period: {p}",
  "rep_name": "Seller",
  "rep_namePh": "Company name or full name",
+ "rep_whoInfo": "Who should appear as the seller in the record? Check the company name or enter your full name. You only need to do this once — the app will remember it.",
+ "rep_next": "Continue",
  "rep_gen": "Generated: {d} · supporting document, not an official form",
  "rep_list": "List of sales",
  "rep_lp": "No.",

@@ -151,6 +151,8 @@ export const fr: Record<Key, string> = {
  "rep_title": "Registre des ventes pour la période : {p}",
  "rep_name": "Vendeur",
  "rep_namePh": "Nom de l’entreprise ou nom et prénom",
+ "rep_whoInfo": "Qui doit figurer comme vendeur dans le registre ? Vérifiez le nom de l’entreprise ou saisissez vos nom et prénom. Une seule fois suffit — l’application s’en souviendra.",
+ "rep_next": "Continuer",
  "rep_gen": "Généré : {d} · document d’aide, pas un formulaire officiel",
  "rep_list": "Liste des ventes",
  "rep_lp": "N°",

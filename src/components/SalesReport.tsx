@@ -21,7 +21,12 @@ const asciiName = (title: string, y: number, m: number) => {
 export function SalesSheet({ y, m }: { y: number; m: number }) {
   const app = useApp();
   const { t, fmt, monthName, loc, currency } = useI18n();
-  const [name, setName] = useState(() => prefs.get('repName') || '');
+  // продавец запоминается отдельно для каждой компании; первый раз — сначала вопрос «кто продавец»
+  const key = 'repName.' + (app.company?.id || 'local');
+  const saved = prefs.get(key) || '';
+  const [name, setName] = useState(saved);
+  const [draft, setDraft] = useState(() => saved || app.company?.name || app.auth?.name || '');
+  const [step, setStep] = useState<'who' | 'doc'>(saved ? 'doc' : 'who');
   const s = useMemo(() => salesOf(app.data.bookings, y, m), [app.data.bookings, y, m]);
   const period = `${monthName(y, m)} ${y}`;
   const nf = useMemo(() => {
@@ -45,8 +50,8 @@ export function SalesSheet({ y, m }: { y: number; m: number }) {
     const ro = new ResizeObserver(() => setZ(Math.min(1, (el.clientWidth - 24) / 600)));
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
-  const saveName = (v: string) => { setName(v); prefs.set('repName', v.trim()); };
+  }, [step]);
+  const confirmWho = () => { const v = draft.trim(); if (!v) return; setName(v); prefs.set(key, v); setStep('doc'); };
 
   const print = () => {
     const old = document.title;
@@ -88,6 +93,17 @@ export function SalesSheet({ y, m }: { y: number; m: number }) {
     </div>
   );
 
+  if (step === 'who') return (
+    <form id="rep" onSubmit={(e) => { e.preventDefault(); confirmWho(); }}>
+      <h2>{t('rep_sheet')}</h2>
+      <p className="acc-note">{t('rep_whoInfo')}</p>
+      <label className="fld"><span>{t('rep_name')}</span>
+        <input id="rep-name" value={draft} maxLength={120} autoComplete="organization" autoFocus placeholder={t('rep_namePh')} onChange={(e) => setDraft(e.target.value)} />
+      </label>
+      <button className="btn pri" id="rep-next" type="submit" disabled={!draft.trim()}>{t('rep_next')}<Icon n="r" /></button>
+    </form>
+  );
+
   return (
     <div id="rep">
       <h2>{t('rep_sheet')}</h2>
@@ -97,9 +113,10 @@ export function SalesSheet({ y, m }: { y: number; m: number }) {
         <b id="rep-total">{money(s.total)}</b>
         <small id="rep-count">{t('rep_count', { n: s.rows.length })}</small>
       </div>
-      <label className="fld"><span>{t('rep_name')}</span>
-        <input id="rep-name" value={name} maxLength={120} autoComplete="organization" placeholder={t('rep_namePh')} onChange={(e) => saveName(e.target.value)} />
-      </label>
+      <div className="rep-seller">
+        <span><small>{t('rep_name')}</small><b id="rep-who">{name}</b></span>
+        <button className="chipb" id="rep-change" onClick={() => { setDraft(name); setStep('who'); }}><Icon n="edit" />{t('change')}</button>
+      </div>
       <div className="rep-prev" ref={prev} aria-hidden="true" style={{ '--z': z } as CSSProperties}>{doc}</div>
       <div className="acts" style={{ gridTemplateColumns: '1fr' }}>
         <button className="btn pri" id="rep-pdf" onClick={print}><Icon n="clip" />{t('rep_pdf')}</button>

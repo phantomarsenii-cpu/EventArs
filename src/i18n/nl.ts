@@ -151,6 +151,8 @@ export const nl: Record<Key, string> = {
  "rep_title": "Verkoopregister voor de periode: {p}",
  "rep_name": "Verkoper",
  "rep_namePh": "Bedrijfsnaam of voor- en achternaam",
+ "rep_whoInfo": "Wie staat als verkoper in het register? Controleer de bedrijfsnaam of vul je voor- en achternaam in. Dit hoeft maar één keer — de app onthoudt het.",
+ "rep_next": "Doorgaan",
  "rep_gen": "Gemaakt: {d} · hulpdocument, geen officieel formulier",
  "rep_list": "Lijst van verkopen",
  "rep_lp": "Nr.",

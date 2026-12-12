@@ -151,6 +151,8 @@ export const de: Record<Key, string> = {
  "rep_title": "Verkaufsaufzeichnung für den Zeitraum: {p}",
  "rep_name": "Verkäufer",
  "rep_namePh": "Firmenname oder Vor- und Nachname",
+ "rep_whoInfo": "Wer soll in der Aufzeichnung als Verkäufer stehen? Prüfen Sie den Firmennamen oder geben Sie Vor- und Nachnamen ein. Nur einmal nötig — die App merkt es sich.",
+ "rep_next": "Weiter",
  "rep_gen": "Erstellt: {d} · Hilfsdokument, kein amtliches Formular",
  "rep_list": "Verkaufsliste",
  "rep_lp": "Nr.",

@@ -151,6 +151,8 @@ export const pl: Record<Key, string> = {
  "rep_title": "Ewidencja sprzedaży za okres: {p}",
  "rep_name": "Sprzedawca",
  "rep_namePh": "Nazwa firmy albo imię i nazwisko",
+ "rep_whoInfo": "Kto ma być podany w ewidencji jako sprzedawca? Sprawdź nazwę firmy albo wpisz imię i nazwisko. Wystarczy raz — aplikacja to zapamięta.",
+ "rep_next": "Dalej",
  "rep_gen": "Wygenerowano: {d} · dokument pomocniczy, nie jest oficjalnym formularzem",
  "rep_list": "Wykaz sprzedaży",
  "rep_lp": "Lp",

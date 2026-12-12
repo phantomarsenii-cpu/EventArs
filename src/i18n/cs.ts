@@ -151,6 +151,8 @@ export const cs: Record<Key, string> = {
  "rep_title": "Evidence prodeje za období: {p}",
  "rep_name": "Prodávající",
  "rep_namePh": "Název firmy nebo jméno a příjmení",
+ "rep_whoInfo": "Kdo má být v evidenci uveden jako prodávající? Zkontrolujte název firmy nebo zadejte jméno a příjmení. Stačí jednou — aplikace si to zapamatuje.",
+ "rep_next": "Pokračovat",
  "rep_gen": "Vytvořeno: {d} · pomocný dokument, nejde o úřední formulář",
  "rep_list": "Seznam prodejů",
  "rep_lp": "Č.",

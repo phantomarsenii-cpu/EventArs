@@ -151,6 +151,8 @@ export const pt: Record<Key, string> = {
  "rep_title": "Registo de vendas do período: {p}",
  "rep_name": "Vendedor",
  "rep_namePh": "Nome da empresa ou nome completo",
+ "rep_whoInfo": "Quem aparece como vendedor no registo? Verifique o nome da empresa ou escreva o seu nome completo. Basta uma vez — a aplicação vai lembrar-se.",
+ "rep_next": "Continuar",
  "rep_gen": "Gerado: {d} · documento auxiliar, não é um formulário oficial",
  "rep_list": "Lista de vendas",
  "rep_lp": "N.º",

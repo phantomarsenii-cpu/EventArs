@@ -151,6 +151,8 @@ export const it: Record<Key, string> = {
  "rep_title": "Registro vendite per il periodo: {p}",
  "rep_name": "Venditore",
  "rep_namePh": "Ragione sociale o nome e cognome",
+ "rep_whoInfo": "Chi deve comparire come venditore nel registro? Controlla la ragione sociale o inserisci nome e cognome. Basta una volta: l’app lo ricorderà.",
+ "rep_next": "Continua",
  "rep_gen": "Generato: {d} · documento di supporto, non è un modulo ufficiale",
  "rep_list": "Elenco vendite",
  "rep_lp": "N.",

@@ -151,6 +151,8 @@ export const tr: Record<Key, string> = {
  "rep_title": "Dönem satış kaydı: {p}",
  "rep_name": "Satıcı",
  "rep_namePh": "Şirket adı veya ad soyad",
+ "rep_whoInfo": "Kayıtta satıcı olarak kim yazılsın? Şirket adını kontrol edin veya adınızı soyadınızı yazın. Yalnızca bir kez gerekir — uygulama hatırlar.",
+ "rep_next": "Devam",
  "rep_gen": "Oluşturuldu: {d} · yardımcı belge, resmî form değildir",
  "rep_list": "Satış listesi",
  "rep_lp": "No",
