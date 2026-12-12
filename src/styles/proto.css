@@ -505,3 +505,31 @@ main{overflow-x:hidden}
 .acc-acts{display:flex;flex-wrap:wrap;margin-top:14px}
 .acc-acts .btn{flex:1 1 auto;width:auto;white-space:nowrap;padding-inline:18px}
 .acc-acts .pri{flex-grow:2}
+/* Учёт продаж: лист документа (предпросмотр в окне и печать) */
+#print-doc{display:none}
+.rep-doc{background:#fff;color:#1B2140;font:500 1em/1.4 Manrope,system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:0}
+.rep-doc h1{font-size:1.75em;font-weight:700;line-height:1.2;margin:0 0 .2em;color:#1B2140}
+.rep-doc p{margin:0}
+.rep-who{font-size:1em}
+.rep-gen{color:#6B7290;font-size:.9em;margin-bottom:1.1em!important}
+.rep-bar{background:#1F2547;color:#fff;font-weight:700;font-size:1.1em;padding:.45em .9em}
+.rep-doc table{width:100%;border-collapse:collapse;font-size:1em;font-variant-numeric:tabular-nums}
+.rep-doc th,.rep-doc td{border:1px solid #D6DDEB;padding:.55em .7em;text-align:left;vertical-align:top}
+.rep-doc th{background:#EAF0FA;font-weight:700;font-size:.92em}
+.rep-doc th:first-child,.rep-doc td:first-child{width:3em}
+.rep-doc tbody tr:nth-child(even) td{background:#F6F8FC}
+.rep-doc .n{text-align:right;white-space:nowrap}
+.rep-doc .d{color:#5B6385}
+.rep-doc tfoot td{background:#E8EFFC;font-weight:700}
+.rep-doc tfoot .n{color:#2F6FD0;font-size:1.1em}
+.rep-foot{color:#6B7290;font-size:.85em;margin-top:.9em!important}
+.rep-prev{background:#fff;border-radius:14px;padding:12px;margin:4px 0 12px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.rep-prev .rep-doc{width:600px;font-size:13px;zoom:var(--z,.5)}
+@media print{
+  @page{size:A4;margin:14mm 12mm}
+  html,body{background:#fff!important;overflow:visible!important;height:auto!important;color:#000}
+  body>*:not(#print-doc){display:none!important}
+  #print-doc{display:block;font-size:10.5pt}
+  .rep-doc tr{break-inside:avoid}
+  .rep-doc *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}

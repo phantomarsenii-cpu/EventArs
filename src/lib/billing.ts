@@ -65,9 +65,11 @@ export const adminStats = async () => api<AdminStats>('/admin/stats', { auth: aw
 export const adminSetLimit = async (amount: number, currency: string) => api('/admin/settings', { method: 'PUT', body: { quarterLimit: { amount, currency } }, auth: await authed() });
 
 /** Журнал продаж в CSV (для ewidencja sprzedaży / бухгалтера). */
+/** Ячейка CSV (разделитель «;»). Тексты пишут пользователи: «=…», «+…», «@…» Excel принял бы за формулу — экранируем апострофом. */
+export const csvCell = (v: unknown) => { let s = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d/.test(s)) s = "'" + s; return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+
 export function paymentsCsv(rows: Payment[]) {
-  // названия компаний пишут пользователи: «=…», «+…», «@…» Excel принял бы за формулу — экранируем апострофом
-  const q = (v: unknown) => { let s = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d/.test(s)) s = "'" + s; return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const q = csvCell;
   const head = ['date', 'amount', 'tax', 'currency', 'plan', 'provider', 'order', 'company', 'owner', 'note'];
   const lines = rows.map((p) => [new Date(p.created).toISOString().slice(0, 10), (p.amount / 100).toFixed(2), (p.tax / 100).toFixed(2), p.currency, p.plan, p.provider, p.ext_id, p.company_name, p.owner, p.note].map(q).join(';'));
   return '﻿' + [head.join(';'), ...lines].join('\n');

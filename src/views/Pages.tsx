@@ -21,6 +21,7 @@ import { cloudOn } from '../lib/api';
 import { testPush } from '../lib/pushsub';
 import { isDemoId } from '../db/db';
 import { ContactLinks } from '../components/Contacts';
+import { SalesSheet } from '../components/SalesReport';
 
 /** Статистика месяца: суммы, загрузка помещений. */
 export function Stats() {
@@ -43,6 +44,7 @@ export function Stats() {
         <div className="kpi"><small>{t('kExpected')}</small><b style={{ color: 'var(--warn)' }}>{money(Math.max(0, rev - got))}</b></div>
         <div className="kpi"><small>{t('kBookings')}</small><b>{mb.length}</b></div>
       </div>
+      <button className="btn ghost" id="rep-open" style={{ marginTop: 10 }} onClick={() => app.openSheet(<SalesSheet y={y} m={m} />, 'sales')}><Icon n="list" />{t('rep_btn')}</button>
       <h3 className="sec">{t('occupancy')}</h3>
       <div className="bars">
         {data.venues.map((v) => {
