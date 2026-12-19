@@ -608,3 +608,20 @@ main{overflow-x:hidden}
 #f-alert .nodep{color:var(--warn);font-style:normal}
 .cf-pre{margin:1em 0 0;padding:.6em .8em;border:1px dashed #999;border-radius:6px}
 @media (prefers-reduced-motion: reduce){.cfm i,.cfm i::after{transition:none}}
+/* Экран входа: прокручивается сам (body закрыт для прокрутки), по центру, но верх не обрезается, если не влезает */
+main.gate{position:fixed;inset:0;height:auto;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y pinch-zoom;display:flex;flex-direction:column;padding:calc(16px + env(safe-area-inset-top,0px)) 18px calc(20px + env(safe-area-inset-bottom,0px))}
+.gate-in{max-width:460px;width:100%;margin:auto}
+.gate-hd{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.gate-card b.gate-t{font-size:22px;white-space:normal}
+.gate-inst{margin-top:12px}
+@media(min-width:900px){
+  .gate-in{max-width:980px}
+  .gate-hd{margin-bottom:26px}
+  .gate-card{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:40px;padding:36px 40px;border-radius:26px}
+  .gate-card b.gate-t{font-size:34px;line-height:1.15}
+  .gate-card .gate-intro small{font-size:17px!important;margin-top:14px!important}
+  .gate-act{display:flex;flex-direction:column;justify-content:center;gap:14px;border-left:1px solid var(--line);padding-left:40px}
+  .gate-inst{display:flex;align-items:center;gap:24px;padding:18px 24px}
+  .gate-inst small{flex:1}
+  .gate-inst .btn{width:auto!important;margin-top:0!important;flex:none;padding:0 22px}
+}

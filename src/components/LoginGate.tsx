@@ -25,25 +25,29 @@ export function LoginGate() {
   );
   return (
     <>
-      <main id="gate" style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: 'calc(16px + env(safe-area-inset-top)) 18px calc(20px + env(safe-area-inset-bottom))' }}>
-        <div style={{ maxWidth: 460, width: '100%' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 18 }}>
+      <main id="gate" className="gate">
+        <div className="gate-in">
+          <div className="gate-hd">
             <div className="logo" style={{ display: 'flex', alignItems: 'center', gap: 10 }}><img src="logo.png" alt="" width={44} height={44} style={{ borderRadius: 12 }} /><span style={{ fontSize: 26, fontWeight: 800 }}>Event<em style={{ fontStyle: 'normal', color: 'var(--bl, #168BFF)' }}>Ars</em></span></div>
             <LangMenu />
           </div>
-          <div className="kpi">
-            <b style={{ fontSize: 22, whiteSpace: 'normal' }}>{t(app.invite ? 'gt_inviteT' : 'gt_title')}</b>
-            <small style={{ marginTop: 8, fontSize: 15, color: 'var(--ink)', whiteSpace: 'normal' }}>{t(app.invite ? 'gt_invite' : 'gt_text')}</small>
-            <div style={{ margin: '10px 0 14px' }}>
-              {why('cloud', 'acc_why1')}
-              {why('venues', 'acc_why2')}
-              {why('sync', 'acc_why3')}
+          <div className="kpi gate-card">
+            <div className="gate-intro">
+              <b className="gate-t">{t(app.invite ? 'gt_inviteT' : 'gt_title')}</b>
+              <small style={{ marginTop: 8, fontSize: 15, color: 'var(--ink)', whiteSpace: 'normal' }}>{t(app.invite ? 'gt_invite' : 'gt_text')}</small>
+              <div style={{ margin: '10px 0 14px' }}>
+                {why('cloud', 'acc_why1')}
+                {why('venues', 'acc_why2')}
+                {why('sync', 'acc_why3')}
+              </div>
             </div>
-            {app.loginBusy ? <p className="empty" id="gate-busy">{t('acc_logging')}</p> : <GoogleButton />}
-            <small style={{ whiteSpace: 'normal' }}>{t('gt_private')}</small>
+            <div className="gate-act">
+              {app.loginBusy ? <p className="empty" id="gate-busy">{t('acc_logging')}</p> : <GoogleButton />}
+              <small style={{ whiteSpace: 'normal' }}>{t('gt_private')}</small>
+            </div>
           </div>
           {!st.installed && (
-            <div className="kpi" style={{ marginTop: 12 }}>
+            <div className="kpi gate-inst">
               <small style={{ fontSize: 15, color: 'var(--ink)', whiteSpace: 'normal' }}>{t('gt_install')}</small>
               <button className="btn ghost" id="gate-install" style={{ marginTop: 10, width: '100%' }} onClick={() => installNow(app.openSheet)}><Icon n="plus" />{t('in_add')}</button>
             </div>

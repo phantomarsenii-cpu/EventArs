@@ -43,8 +43,8 @@ export function Moved() {
 
   if (!app.ready || !n || app.activeCompany) return <div id="moved" />;
   return (
-    <main id="moved" style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: 'calc(24px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom))' }}>
-      <div className="kpi" style={{ maxWidth: 460, width: '100%' }}>
+    <main id="moved" className="gate">
+      <div className="kpi" style={{ maxWidth: 460, width: '100%', margin: 'auto' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
           <img src="logo.png" alt="" width={44} height={44} style={{ borderRadius: 12 }} />
           <b style={{ fontSize: 22, whiteSpace: 'normal' }}>{t('mv_title')}</b>
