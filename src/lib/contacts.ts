@@ -1,7 +1,7 @@
 /** Контакты разработчика (AP Studio Mobile). Пустая ссылка — пункт не показывается. */
 export const STUDIO_MAIL = 'apstudiomobile@gmail.com';
 export const STUDIO_PROJECTS = 'https://apstudiomobile.pl/#projects';
-export const INSTAGRAM = 'https://www.instagram.com/apstudiomobile/';
+export const INSTAGRAM = 'https://www.instagram.com/apstudiomobile.pl/';
 export const FACEBOOK = 'https://www.facebook.com/share/155GZUDuysJ/';
 
 /** Политика конфиденциальности (лежит в приложении, работает и без интернета). */
