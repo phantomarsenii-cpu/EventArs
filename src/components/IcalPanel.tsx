@@ -23,7 +23,9 @@ export function IcalPanel({ venue }: { venue: string }) {
   if (!cloudOn()) return null;
 
   const st = app.ical;
-  const token = st?.out.find((o) => o.venue === venue)?.token;
+  const out = st?.out.find((o) => o.venue === venue), token = out?.token;
+  const hits = Object.entries(out?.hits || {}).sort((a, b) => b[1] - a[1]);
+  const android = /Android/i.test(navigator.userAgent);
   const feeds = (st?.feeds || []).filter((f) => f.venue === venue);
   const manage = !!st?.manage && app.can.venues;
 
@@ -79,8 +81,12 @@ export function IcalPanel({ venue }: { venue: string }) {
                     {link(t('ic_forCal'), feedUrl(token), 'ic-hours')}
                     <div className="ic-btns">
                       <a className="chipb" href={googleAdd(feedUrl(token))} target="_blank" rel="noopener" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, textDecoration: 'none' }}><Icon n="cal" />{t('ic_addGoogle')}</a>
-                      <a className="chipb" href={webcal(feedUrl(token))} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, textDecoration: 'none' }}><Icon n="cal" />{t('ic_addApple')}</a>
+                      {!android && <a className="chipb" href={webcal(feedUrl(token))} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, textDecoration: 'none' }}><Icon n="cal" />{t('ic_addApple')}</a>}
                     </div>
+                    <p className="ic-hint">{t('ic_gHint')}</p>
+                    <p className="ic-hits" id="ic-hits">{hits.length
+                      ? t('ic_hits', { s: hits.map(([k, v]) => `${k === 'browser' ? t('ic_browser') : k === 'other' ? t('ic_other') : k} — ${when(v)}`).join(' · ') })
+                      : t('ic_noHits')}</p>
                     <div className="ic-btns">
                       <button type="button" className="chipb" id="ic-reset" disabled={!!busy} onClick={() => (arm === 'reset' ? run('reset', () => makeLink(cid, venue, t('ic_busy'), true)) : setArm('reset'))}>{t(arm === 'reset' ? 'ic_resetAsk' : 'ic_reset')}</button>
                       <button type="button" className="chipb" id="ic-off" disabled={!!busy} onClick={() => (arm === 'off' ? run('off', () => dropLink(cid, venue)) : setArm('off'))}>{t(arm === 'off' ? 'ic_offAsk' : 'ic_off')}</button>

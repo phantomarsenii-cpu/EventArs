@@ -10,7 +10,7 @@ import type { Booking } from './types';
 
 export interface IcalEv { u: string; s: string; e: string; t: string }
 export interface Feed { id: string; venue: string; name: string; url: string; fetched: number; okAt: number; error: string | null; events: IcalEv[] }
-export interface IcalState { manage: boolean; out: { venue: string; token: string }[]; feeds: Feed[] }
+export interface IcalState { manage: boolean; out: { venue: string; token: string; hits?: Record<string, number> }[]; feeds: Feed[] }
 /** Бронь с другой площадки: обычная бронь для календаря, но только для чтения. */
 export type ExtBooking = Booking & { ext: string; allDay: boolean };
 

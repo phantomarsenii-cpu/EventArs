@@ -651,5 +651,10 @@ export const nl: Record<Key, string> = {
  "ic_delay": "Platforms werken externe agenda’s zelf bij, meestal om de paar uur. EventArs haalt hun agenda’s elke 20 minuten op.",
  "ic_ext": "Andere platforms",
  "ic_fromFeed": "van een ander platform — alleen bekijken",
- "ic_extInfo": "Boeking van {n}. Die kan alleen daar worden gewijzigd."
+ "ic_extInfo": "Boeking van {n}. Die kan alleen daar worden gewijzigd.",
+ "ic_gHint": "Google: verschijnt de agenda niet, open dan calendar.google.com op een computer → „Andere agenda’s” → „+” → „Via URL” en plak de link met tijden. Zet hem in de telefoon-app aan: Instellingen → „EventArs · zaal” → „Synchroniseren”. De eerste update bij Google kan een paar uur duren.",
+ "ic_hits": "Agenda opgehaald door: {s}",
+ "ic_noHits": "Nog niemand heeft de agenda via deze link opgehaald.",
+ "ic_browser": "browser",
+ "ic_other": "andere dienst"
 };

@@ -651,5 +651,10 @@ export const pl: Record<Key, string> = {
  "ic_delay": "Serwisy same odświeżają zewnętrzne kalendarze, zwykle co kilka godzin. EventArs pobiera kalendarze serwisów co 20 minut.",
  "ic_ext": "Inne serwisy",
  "ic_fromFeed": "z innego serwisu — tylko podgląd",
- "ic_extInfo": "Rezerwacja z serwisu {n}. Można ją zmienić tylko tam."
+ "ic_extInfo": "Rezerwacja z serwisu {n}. Można ją zmienić tylko tam.",
+ "ic_gHint": "Google: jeśli kalendarz się nie pojawił, otwórz calendar.google.com na komputerze → „Inne kalendarze” → „+” → „Z adresu URL” i wklej link z godzinami. W aplikacji w telefonie włącz go: Ustawienia → „EventArs · sala” → „Synchronizacja”. Pierwsze odświeżenie w Google może potrwać nawet kilka godzin.",
+ "ic_hits": "Kalendarz pobierali: {s}",
+ "ic_noHits": "Nikt jeszcze nie pobrał kalendarza z tego linku.",
+ "ic_browser": "przeglądarka",
+ "ic_other": "inny serwis"
 };

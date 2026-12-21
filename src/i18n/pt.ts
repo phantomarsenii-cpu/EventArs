@@ -651,5 +651,10 @@ export const pt: Record<Key, string> = {
  "ic_delay": "As plataformas atualizam os calendários externos sozinhas, normalmente de poucas em poucas horas. O EventArs vai buscar os calendários a cada 20 minutos.",
  "ic_ext": "Outras plataformas",
  "ic_fromFeed": "de outra plataforma — só leitura",
- "ic_extInfo": "Reserva de {n}. Só pode ser alterada lá."
+ "ic_extInfo": "Reserva de {n}. Só pode ser alterada lá.",
+ "ic_gHint": "Google: se o calendário não aparecer, abra calendar.google.com no computador → «Outros calendários» → «+» → «A partir do URL» e cole o link com horas. Na app do telemóvel, ative-o: Definições → «EventArs · sala» → «Sincronizar». A primeira atualização da Google pode demorar algumas horas.",
+ "ic_hits": "Calendário obtido por: {s}",
+ "ic_noHits": "Ninguém obteve ainda o calendário por este link.",
+ "ic_browser": "navegador",
+ "ic_other": "outro serviço"
 };

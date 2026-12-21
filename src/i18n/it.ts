@@ -651,5 +651,10 @@ export const it: Record<Key, string> = {
  "ic_delay": "Le piattaforme aggiornano i calendari esterni da sole, di solito ogni poche ore. EventArs scarica i loro calendari ogni 20 minuti.",
  "ic_ext": "Altre piattaforme",
  "ic_fromFeed": "da un’altra piattaforma — sola lettura",
- "ic_extInfo": "Prenotazione da {n}. Si può modificare solo lì."
+ "ic_extInfo": "Prenotazione da {n}. Si può modificare solo lì.",
+ "ic_gHint": "Google: se il calendario non compare, apri calendar.google.com dal computer → «Altri calendari» → «+» → «Da URL» e incolla il link con gli orari. Nell’app del telefono attivalo: Impostazioni → «EventArs · sala» → «Sincronizza». Il primo aggiornamento di Google può richiedere alcune ore.",
+ "ic_hits": "Calendario scaricato da: {s}",
+ "ic_noHits": "Nessuno ha ancora scaricato il calendario da questo link.",
+ "ic_browser": "browser",
+ "ic_other": "altro servizio"
 };

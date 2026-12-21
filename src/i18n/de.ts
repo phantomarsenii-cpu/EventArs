@@ -651,5 +651,10 @@ export const de: Record<Key, string> = {
  "ic_delay": "Plattformen aktualisieren fremde Kalender selbst, meist alle paar Stunden. EventArs holt die Kalender der Plattformen alle 20 Minuten.",
  "ic_ext": "Andere Plattformen",
  "ic_fromFeed": "von einer anderen Plattform — nur ansehen",
- "ic_extInfo": "Buchung von {n}. Sie kann nur dort geändert werden."
+ "ic_extInfo": "Buchung von {n}. Sie kann nur dort geändert werden.",
+ "ic_gHint": "Google: Wenn der Kalender nicht erscheint, öffnen Sie calendar.google.com am Computer → „Weitere Kalender“ → „+“ → „Per URL“ und fügen Sie den Link mit Uhrzeiten ein. In der Handy-App einschalten: Einstellungen → „EventArs · Raum“ → „Synchronisieren“. Die erste Aktualisierung bei Google kann einige Stunden dauern.",
+ "ic_hits": "Kalender abgerufen von: {s}",
+ "ic_noHits": "Über diesen Link hat noch niemand den Kalender abgerufen.",
+ "ic_browser": "Browser",
+ "ic_other": "anderer Dienst"
 };

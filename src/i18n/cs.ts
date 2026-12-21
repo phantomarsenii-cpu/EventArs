@@ -651,5 +651,10 @@ export const cs: Record<Key, string> = {
  "ic_delay": "Platformy si cizí kalendáře aktualizují samy, obvykle jednou za pár hodin. EventArs stahuje jejich kalendáře každých 20 minut.",
  "ic_ext": "Jiné platformy",
  "ic_fromFeed": "z jiné platformy — jen ke čtení",
- "ic_extInfo": "Rezervace z {n}. Změnit ji lze jen tam."
+ "ic_extInfo": "Rezervace z {n}. Změnit ji lze jen tam.",
+ "ic_gHint": "Google: pokud se kalendář neobjevil, otevřete calendar.google.com na počítači → „Další kalendáře“ → „+“ → „Z adresy URL“ a vložte odkaz s časy. V aplikaci v telefonu ho zapněte: Nastavení → „EventArs · sál“ → „Synchronizovat“. První aktualizace u Googlu může trvat i několik hodin.",
+ "ic_hits": "Kalendář stáhl: {s}",
+ "ic_noHits": "Z tohoto odkazu zatím kalendář nikdo nestáhl.",
+ "ic_browser": "prohlížeč",
+ "ic_other": "jiná služba"
 };

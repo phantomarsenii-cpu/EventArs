@@ -651,5 +651,10 @@ export const en: Record<Key, string> = {
  "ic_delay": "Platforms refresh outside calendars on their own, usually every few hours. EventArs fetches platform calendars every 20 minutes.",
  "ic_ext": "Other platforms",
  "ic_fromFeed": "from another platform — view only",
- "ic_extInfo": "Booking from {n}. It can only be changed there."
+ "ic_extInfo": "Booking from {n}. It can only be changed there.",
+ "ic_gHint": "Google: if the calendar didn’t appear, open calendar.google.com on a computer → “Other calendars” → “+” → “From URL” and paste the link with hours. In the phone app, turn it on: Settings → “EventArs · venue” → “Sync”. Google’s first update can take up to a few hours.",
+ "ic_hits": "Calendar fetched by: {s}",
+ "ic_noHits": "No one has fetched the calendar from this link yet.",
+ "ic_browser": "browser",
+ "ic_other": "another service"
 };

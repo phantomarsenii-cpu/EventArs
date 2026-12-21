@@ -656,3 +656,5 @@ main.gate{position:fixed;inset:0;height:auto;overflow-y:auto;overflow-x:hidden;-
 .ic-feed .acts2{display:flex;gap:6px}
 .ic-add{display:grid;gap:8px;margin-top:10px}
 .ic-add input{width:100%}
+.ic-hint{margin:10px 0 0;font-size:13.5px;line-height:1.45;color:var(--mute)}
+.ic-hits{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:var(--bg);font-size:13.5px;color:var(--ink);overflow-wrap:anywhere}

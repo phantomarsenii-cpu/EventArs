@@ -651,5 +651,10 @@ export const tr: Record<Key, string> = {
  "ic_delay": "Platformlar dış takvimleri kendileri günceller, genelde birkaç saatte bir. EventArs platform takvimlerini 20 dakikada bir alır.",
  "ic_ext": "Diğer platformlar",
  "ic_fromFeed": "başka platformdan — yalnızca görüntüleme",
- "ic_extInfo": "{n} rezervasyonu. Yalnızca orada değiştirilebilir."
+ "ic_extInfo": "{n} rezervasyonu. Yalnızca orada değiştirilebilir.",
+ "ic_gHint": "Google: takvim görünmediyse bilgisayarda calendar.google.com’u açın → «Diğer takvimler» → «+» → «URL’den» ve saatli bağlantıyı yapıştırın. Telefondaki uygulamada açın: Ayarlar → «EventArs · salon» → «Senkronize et». Google’ın ilk güncellemesi birkaç saat sürebilir.",
+ "ic_hits": "Takvimi alanlar: {s}",
+ "ic_noHits": "Bu bağlantıdan takvimi henüz kimse almadı.",
+ "ic_browser": "tarayıcı",
+ "ic_other": "başka servis"
 };

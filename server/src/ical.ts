@@ -144,10 +144,10 @@ export async function state(env: Env, uid: string, c: string) {
   const a = await teams.accessIn(env, uid, c);
   const mng = a.perms.includes('venues');
   const ins = (await env.DB.prepare('SELECT id, venue_id, name, url, fetched, ok_at, error, events FROM ical_in WHERE company_id=? ORDER BY created').bind(c).all<InRow>()).results;
-  const outs = mng ? (await env.DB.prepare('SELECT venue_id, token FROM ical_out WHERE company_id=?').bind(c).all<{ venue_id: string; token: string }>()).results : [];
+  const outs = mng ? (await env.DB.prepare('SELECT venue_id, token, hits FROM ical_out WHERE company_id=?').bind(c).all<{ venue_id: string; token: string; hits: string }>()).results : [];
   return {
     manage: mng,
-    out: outs.map((o) => ({ venue: o.venue_id, token: o.token })),
+    out: outs.map((o) => ({ venue: o.venue_id, token: o.token, hits: JSON.parse(o.hits || '{}') as Record<string, number> })),
     feeds: ins.map((f) => ({ id: f.id, venue: f.venue_id, name: f.name, url: mng ? f.url : '', fetched: f.fetched, okAt: f.ok_at, error: f.error, events: JSON.parse(f.events) as Ev[] })),
   };
 }
@@ -233,12 +233,32 @@ const icsLocal = (d: string, t: string) => `${icsDate(d)}T${t.replace(':', '')}0
 /** Слот брони или внешнего события: дата начала, время, дата и время конца (местное время зала). */
 interface Slot { uid: string; d: string; t: string; ed: string; et: string; z?: boolean }
 
+/** Кто забирает календарь — по заголовку User-Agent. Сохраняем только название сервиса, без адресов. */
+export function sourceOf(ua: string): string {
+  if (/google/i.test(ua)) return 'Google';
+  if (/airbnb/i.test(ua)) return 'Airbnb';
+  if (/booking/i.test(ua)) return 'Booking.com';
+  if (/vrbo|homeaway|expedia/i.test(ua)) return 'Vrbo';
+  if (/microsoft|outlook|office/i.test(ua)) return 'Outlook';
+  if (/iOS|iPhone|iPad|Mac ?OS|CalendarAgent|dataaccessd|CFNetwork/i.test(ua) && !/Chrome|Firefox/i.test(ua)) return 'Apple';
+  if (/Mozilla/i.test(ua)) return 'browser';
+  return 'other';
+}
+
 /** GET /ical/:token.ics — все занятые часы зала; /ical/:token-d.ics — целыми днями (так понимают сервисы аренды жилья). */
-export async function feed(env: Env, file: string, now = Date.now()): Promise<Response> {
+export async function feed(env: Env, file: string, now = Date.now(), ua = ''): Promise<Response> {
   const m = /^([a-f0-9]{48})(-d)?\.ics$/.exec(file);
   if (!m) return new Response('not found', { status: 404 });
-  const o = await env.DB.prepare('SELECT company_id, venue_id, label FROM ical_out WHERE token=?').bind(m[1]).first<{ company_id: string; venue_id: string; label: string }>();
+  const o = await env.DB.prepare('SELECT company_id, venue_id, label, hits FROM ical_out WHERE token=?').bind(m[1]).first<{ company_id: string; venue_id: string; label: string; hits: string }>();
   if (!o) return new Response('not found', { status: 404 });
+  // отметка «кто забирал» — не чаще раза в 5 минут на сервис
+  try {
+    const hits = JSON.parse(o.hits || '{}') as Record<string, number>, src = sourceOf(ua);
+    if (!(now - (hits[src] || 0) < 5 * 60_000)) {
+      hits[src] = now;
+      await env.DB.prepare('UPDATE ical_out SET hits=? WHERE token=?').bind(JSON.stringify(hits), m[1]).run();
+    }
+  } catch { /* отметка не важнее самого календаря */ }
   const days = !!m[2];
   const from = ymd(new Date(now - 60 * 864e5));
   const vn = await env.DB.prepare("SELECT json_extract(data,'$.name') AS name FROM records WHERE company_id=? AND kind='venue' AND id=? AND deleted=0").bind(o.company_id, o.venue_id).first<{ name: string | null }>();

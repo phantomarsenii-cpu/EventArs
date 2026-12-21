@@ -402,7 +402,7 @@ async function route(req: Request, env: Env): Promise<Response> {
   // команды: /companies, /companies/:id[/members[/:uid]|/invites[/:id]], /invites/:token[/accept]
   const p = pathname.split('/').filter(Boolean).map(decodeURIComponent);
   if (p[0] === 'transfer' && p[1] && p.length === 2 && req.method === 'GET') return takeTransfer(env.DB, p[1]);
-  if (p[0] === 'ical' && p.length === 2 && (req.method === 'GET' || req.method === 'HEAD')) return ical.feed(env, p[1]);
+  if (p[0] === 'ical' && p.length === 2 && (req.method === 'GET' || req.method === 'HEAD')) return ical.feed(env, p[1], Date.now(), req.headers.get('User-Agent') || '');
   if (p[0] === 'invites' && p[1]) {
     if (req.method === 'GET' && p.length === 2) return json(await teams.previewInvite(env, p[1]));
     if (req.method === 'POST' && p[2] === 'accept') return json(await teams.acceptInvite(env, await userOf(req, env, true), p[1]));
