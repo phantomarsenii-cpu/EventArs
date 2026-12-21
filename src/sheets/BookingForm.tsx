@@ -82,7 +82,7 @@ export function BookingForm({ id, date, copyOf, startT, fromWait }: { id?: strin
   };
   const v = venueOf(data.venues, b.venue);
   const ok2 = isYmd(b.date) && isYmd(b.endDate), valid = ok2 && span(b)[1] > span(b)[0];
-  const others = data.bookings;
+  const others = app.ext.length ? [...data.bookings, ...app.ext] : data.bookings; // и брони с других площадок (iCal)
   const c = useMemo(() => (valid ? conflicts(b, others) : []), [valid, b.venue, b.date, b.endDate, b.start, b.end, b.status, others]); // eslint-disable-line react-hooks/exhaustive-deps
   const free = c.length ? active.filter((x) => x.id !== b.venue && !conflicts({ ...b, venue: x.id }, others).length) : [];
 

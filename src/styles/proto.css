@@ -632,3 +632,27 @@ main.gate{position:fixed;inset:0;height:auto;overflow-y:auto;overflow-x:hidden;-
 .perm-tg[aria-expanded="true"] .perm-chev{transform:rotate(90deg)}
 .perm-info{animation:permIn .35s var(--e) both}
 @keyframes permIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+/* Брони с других площадок (iCal): серые, в полоску, только для чтения */
+.ev.ext{background:repeating-linear-gradient(135deg,rgba(165,173,214,.22) 0 5px,rgba(165,173,214,.1) 5px 10px);color:var(--ink);box-shadow:inset 3px 0 0 var(--c)}
+.blk2.ext{background:repeating-linear-gradient(135deg,#2A3262 0 8px,#21284D 8px 16px);border:1px dashed color-mix(in srgb,var(--c) 70%,#fff)}
+.blk2.ext span svg,.ext-b svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
+.legend .ext-i{background:repeating-linear-gradient(135deg,#A5ADD6 0 3px,transparent 3px 6px)!important}
+/* Раздел «Синхронизация календаря» в помещении */
+.ic{margin-top:14px}
+.ic-box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:10px}
+.ic-box h4{margin:0 0 6px;font-size:15.5px;font-weight:800}
+.ic-box .empty{margin:4px 0 10px}
+.ic-link{display:grid;gap:6px;margin:10px 0}
+.ic-link small{color:var(--mute);font-size:13.5px}
+.ic-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+.ic-row input{font-size:13px;color:var(--mute);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;width:100%}
+.ic-row .chipb{white-space:nowrap}
+.ic-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.ic-feed{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.ic-feed:first-of-type{border-top:0}
+.ic-feed b{display:block;overflow-wrap:anywhere}
+.ic-feed small{display:block;color:var(--mute);font-size:13px}
+.ic-feed small.bad{color:#FF8A8F}
+.ic-feed .acts2{display:flex;gap:6px}
+.ic-add{display:grid;gap:8px;margin-top:10px}
+.ic-add input{width:100%}

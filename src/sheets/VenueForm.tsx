@@ -6,6 +6,7 @@ import { newId, venueOf } from '../lib/booking';
 import { shrink } from '../lib/image';
 import { EZ, motion } from '../lib/motion';
 import { COLORS, FEATS, VICONS, type Venue } from '../lib/types';
+import { IcalPanel } from '../components/IcalPanel';
 
 /** Добавить или изменить помещение. hint — подсказка над формой (например, после обучения). */
 export function VenueForm({ id, hint }: { id?: string; hint?: string }) {
@@ -61,6 +62,7 @@ export function VenueForm({ id, hint }: { id?: string; hint?: string }) {
         </div></div>
         <label className="fld"><span>{t('description')}</span><textarea id="v-desc" value={v.desc} onChange={(e) => set('desc', e.target.value)} /></label>
         <div className="checks"><label><input type="checkbox" id="v-on" checked={v.on} onChange={(e) => set('on', e.target.checked)} />{t('activeVenue')}</label></div>
+        {id && <IcalPanel venue={id} />}
         <p className="err" id="v-err" role="alert">{err}</p>
         <div className="acts">
           <button type="button" className="btn ghost" onClick={app.closeSheet}>{t('cancel')}</button>

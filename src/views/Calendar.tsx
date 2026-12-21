@@ -13,6 +13,7 @@ import { waitsOn } from '../lib/waits';
 import { DaySheet, MonthPicker } from '../sheets/Small';
 import { BookingView } from '../sheets/BookingView';
 import type { Booking } from '../lib/types';
+import { isExt } from '../lib/ical';
 
 const H0 = 480, HN = 20, HH = 36;
 
@@ -25,6 +26,9 @@ export function Calendar() {
   const y = Math.floor(cur / 12), m = cur % 12;
   const V = (id: string) => venueOf(data.venues, id);
   const vis = (b: Booking) => b.status !== 'cancelled' && (!sel.size || sel.has(b.venue));
+  // брони с других площадок (iCal) — в календаре рядом со своими, но только для чтения
+  const all = app.ext.length ? [...data.bookings, ...app.ext] : data.bookings;
+  const extTip = (b: Booking) => app.toast(t('ic_extInfo', { n: isExt(b) ? b.ext : '' }));
   const grid = useRef<HTMLDivElement>(null);
   const dayRef = useRef<HTMLDivElement>(null);
 
@@ -101,8 +105,8 @@ export function Calendar() {
     const st = monday(new Date(y, m, 1)), cells = [];
     for (let i = 0; i < 42; i++) {
       const d = addD(st, i), ds = ymd(d);
-      const own = data.bookings.filter((b) => vis(b) && b.date === ds).sort(byStart);
-      const cont = data.bookings.filter((b) => vis(b) && covers(b, ds));
+      const own = all.filter((b) => vis(b) && b.date === ds).sort(byStart);
+      const cont = all.filter((b) => vis(b) && covers(b, ds));
       const it: [Booking, boolean][] = [...cont.map((b) => [b, true] as [Booking, boolean]), ...own.map((b) => [b, false] as [Booking, boolean])];
       const dots = it.map(([b, o]) => [V(b.venue).color, o] as const);
       const cls = 'day' + (d.getMonth() !== m ? ' out' : '') + (ds === today ? ' today' : '') + (own.length ? ' busy' : '') + (ds === selD ? ' sel' : '') + (d.getDay() % 6 === 0 ? ' we' : '');
@@ -116,8 +120,8 @@ export function Calendar() {
           </span>
           <span className="evs">
             {it.slice(0, 3).map(([b, c]) => (
-              <span key={b.id} className={'ev' + (c ? ' cont' : '') + (b.status === 'pending' ? ' pend' : '')} style={{ '--c': V(b.venue).color } as CSSProperties}>
-                {c ? (endD(b) === ds ? '→ ' + b.end + ' ' : '↔ ') : b.start + ' '}{c ? V(b.venue).name : typeLabel(t, b)}
+              <span key={b.id} className={'ev' + (c ? ' cont' : '') + (b.status === 'pending' ? ' pend' : '') + (isExt(b) ? ' ext' : '')} style={{ '--c': V(b.venue).color } as CSSProperties}>
+                {isExt(b) ? (b.allDay ? '' : c ? (endD(b) === ds ? '→ ' + b.end + ' ' : '↔ ') : b.start + ' ') + b.ext : <>{c ? (endD(b) === ds ? '→ ' + b.end + ' ' : '↔ ') : b.start + ' '}{c ? V(b.venue).name : typeLabel(t, b)}</>}
               </span>
             ))}
             {it.length > 3 && <span className="more">+{it.length - 3}</span>}
@@ -146,7 +150,7 @@ export function Calendar() {
           <div className="tcol">{hrs}</div>
           {days.map((d) => {
             const ds = ymd(d), a0 = pdT(ds, '08:00'), z0 = a0 + HN * 36e5, lanes: number[] = [];
-            const pos = data.bookings.filter((b) => { if (!vis(b)) return false; const [x, yy] = span(b); return x < z0 && yy > a0; })
+            const pos = all.filter((b) => { if (!vis(b)) return false; const [x, yy] = span(b); return x < z0 && yy > a0; })
               .map((b) => { const [x, yy] = span(b); return { b, a: Math.max(x, a0), z: Math.min(yy, z0), c: x < a0, L: 0 }; })
               .sort((p, q) => p.a - q.a)
               .map((p) => { let L = lanes.findIndex((q) => q <= p.a); if (L < 0) { L = lanes.length; lanes.push(p.z); } else lanes[L] = p.z; return { ...p, L }; });
@@ -159,6 +163,15 @@ export function Calendar() {
               }}>
                 {pos.map(({ b, a, z, c, L }) => {
                   const v = V(b.venue);
+                  if (isExt(b)) return (
+                    <button key={b.id} className={'blk2 ext' + (c ? ' cont' : '')} data-b={b.id}
+                      style={{ '--c': v.color, top: ((a - a0) / 36e5) * HH, height: Math.max(30, ((z - a) / 36e5) * HH - 3), left: `calc(${(L / n) * 100}% + 3px)`, width: `calc(${100 / n}% - 6px)` } as CSSProperties}
+                      onClick={() => extTip(b)}>
+                      <b>{v.name}</b>
+                      <span><Icon n="sync" />{b.ext}</span>
+                      {!b.allDay && <span>{c ? '→ ' : ''}{b.start}–{multi(b) ? ddmm(pd(endD(b))) + ' ' : ''}{b.end}</span>}
+                    </button>
+                  );
                   return (
                     <button key={b.id} className={'blk2' + (b.status === 'pending' ? ' pend' : '') + (c ? ' cont' : '')} data-b={b.id}
                       style={{ '--c': v.color, top: ((a - a0) / 36e5) * HH, height: Math.max(30, ((z - a) / 36e5) * HH - 3), left: `calc(${(L / n) * 100}% + 3px)`, width: `calc(${100 / n}% - 6px)` } as CSSProperties}
@@ -182,8 +195,11 @@ export function Calendar() {
 
   // ---- панель дня ----
   const dayPanel = () => {
-    const dayL = data.bookings.filter((b) => b.date === selD).sort(byStart);
-    const contL = data.bookings.filter((b) => covers(b, selD) && b.status !== 'cancelled');
+    const dayL = all.filter((b) => b.date === selD).sort(byStart);
+    const contL = all.filter((b) => covers(b, selD) && b.status !== 'cancelled');
+    const card = (b: Booking, cont?: boolean) => (isExt(b)
+      ? <EvCard key={(cont ? 'c' : '') + b.id} b={b} cont={cont} badge={<span className="sub ext-b"><Icon n="sync" />{t('ic_fromFeed')}</span>} onOpen={() => extTip(b)} />
+      : <EvCard key={(cont ? 'c' : '') + b.id} b={b} cont={cont} />);
     const nextB = data.bookings.filter((b) => b.status !== 'cancelled' && span(b)[1] >= Date.now()).sort(byStart)[0];
     const nearest = (
       <>
@@ -195,7 +211,7 @@ export function Calendar() {
     return (
       <>
         <h3><Icon n="cal" />{fmtLong(pd(selD))}</h3>
-        {dayL.length || contL.length ? <>{contL.map((b) => <EvCard key={'c' + b.id} b={b} cont />)}{dayL.map((b) => <EvCard key={b.id} b={b} />)}</> : <p className="empty">{t('freeDay')}</p>}
+        {dayL.length || contL.length ? <>{contL.map((b) => card(b, true))}{dayL.map((b) => card(b))}</> : <p className="empty">{t('freeDay')}</p>}
         {(contL.length > 0 || dayL.some((b) => b.status !== 'cancelled') || waitsOn(data.waits, selD).length > 0) && <WaitChip date={selD} style={{ marginTop: 4 }} />}
         {selD !== today && nearest}
       </>
@@ -237,6 +253,7 @@ export function Calendar() {
         <span className="ok"><Icon n="check" /><span style={{ color: 'var(--mute)' }}>{t('confirmed')}</span></span>
         <span><i style={{ '--c': 'transparent', boxShadow: 'inset 0 0 0 2px var(--warn)' } as CSSProperties} />{t('legendPend')}</span>
         <span><i style={{ '--c': 'transparent', boxShadow: 'inset 0 0 0 2px #8F6BFF', borderRadius: '50%' } as CSSProperties} />{t('legendNight')}</span>
+        {app.ext.length > 0 && <span><i className="ext-i" />{t('ic_ext')}</span>}
         <span className="sp" />
         <span className="vt">
           <button aria-pressed={!week} onClick={() => app.setMode('month')}><Icon n="grid" />{t('month')}</button>

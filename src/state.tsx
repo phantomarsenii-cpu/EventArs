@@ -15,6 +15,7 @@ import { bookingNeeds, can as canOf, isPerm, isRole, PERMS, type Perm, type Role
 import { clearInvite, inviteOnStart, listCompanies, setCompanyCurrency, type Company } from './lib/teams';
 import { disablePush, enablePush, getDevice, pushSupported, uploadSchedule } from './lib/pushsub';
 import { billingOnStart, isAdmin, type Billing } from './lib/billing';
+import { extBookings, loadIcal, type IcalState } from './lib/ical';
 
 export type View = 'cal' | 'stats' | 'venues' | 'clients' | 'settings' | 'account' | 'team' | 'admin';
 export const HASH: Record<View, string> = { cal: 'calendar', stats: 'stats', venues: 'venues', clients: 'clients', settings: 'settings', account: 'account', team: 'team', admin: 'admin' };
@@ -247,6 +248,28 @@ function useApp_() {
     const ids = [2, 6, 15, 30].map((s) => window.setTimeout(() => { refreshCompanies(); syncNow(); }, s * 1000));
     return () => ids.forEach(clearTimeout);
   }, [auth]); // eslint-disable-line react-hooks/exhaustive-deps
+  // ---- брони с других площадок (iCal) ----
+  const cid = auth ? company?.id || null : null;
+  const [ical, setIcal] = useState<IcalState | null>(() => (cid ? prefs.json<IcalState | null>('ical.' + cid, null) : null));
+  const reloadIcal = useCallback(async () => {
+    if (!cid) return null;
+    try {
+      const st = await loadIcal(cid);
+      setIcal(st);
+      prefs.set('ical.' + cid, JSON.stringify(st));
+      return st;
+    } catch { return null; }
+  }, [cid]);
+  useEffect(() => {
+    if (!cid) { setIcal(null); return; }
+    setIcal(prefs.json<IcalState | null>('ical.' + cid, null));
+    reloadIcal();
+    const iv = window.setInterval(() => { if (document.visibilityState === 'visible') reloadIcal(); }, 5 * 60_000);
+    const vis = () => { if (document.visibilityState === 'visible') reloadIcal(); };
+    document.addEventListener('visibilitychange', vis);
+    return () => { clearInterval(iv); document.removeEventListener('visibilitychange', vis); };
+  }, [cid, reloadIcal]);
+  const ext = useMemo(() => extBookings(ical), [ical]);
   const openCompany = useCallback((id: string | null) => switchCompany(id, personal?.id), [personal]);
   // ---- валюта компании ----
   const companyCurrency = cleanCurrency(company?.currency) ?? (company ? null : cleanCurrency(prefs.get('currency')));
@@ -413,6 +436,7 @@ function useApp_() {
     sheet, openSheet, closeSheet, toastS, toast, setToast,
     dismissed, dismiss, needBk, bkRem, lastBackup, markBackup, notify, setNotify, pushOn,
     auth, authKnown, setAuth, sync, syncAuto, setSyncAuto, loginBusy, setLoginBusy, completeLogin, logout, deleteCloud, syncNow,
+    ical, ext, reloadIcal,
     companies, refreshCompanies, company, activeCompany: ACTIVE, personal, role, perms, can, openCompany, invite, dropInvite,
     billing, readOnly, admin, deny: () => toast(i18n.t(denyRef.current)),
     tourOn, setTourOn, flashRef, ...actions,

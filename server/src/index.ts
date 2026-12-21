@@ -6,6 +6,7 @@ import { putTransfer, takeTransfer } from './transfer';
 import * as teams from './teams';
 import * as billing from './billing';
 import * as trash from './trash';
+import * as ical from './ical';
 
 export interface Env extends billing.BillEnv {
   DB: D1Database;
@@ -21,6 +22,7 @@ export interface Env extends billing.BillEnv {
   RL_API?: RateLimit;
   RATE_LIMIT?: string; // "off" — без ограничений (локальные тесты)
   TEST_CLEANUP?: string; // только для тестов: уборка при каждом запуске cron, а не раз в час
+  ICAL_LOCAL?: string; // только для тестов: "on" — можно подключать календари с локальных адресов
 }
 
 const KINDS = new Set(['venue', 'booking', 'wait']); // wait — лист ожидания
@@ -359,6 +361,8 @@ async function purgeAccount(env: Env, uid: string) {
     st.push(env.DB.prepare('DELETE FROM records WHERE company_id=?').bind(c));
     st.push(env.DB.prepare('DELETE FROM members WHERE company_id=?').bind(c));
     st.push(env.DB.prepare('DELETE FROM invites WHERE company_id=?').bind(c));
+    st.push(env.DB.prepare('DELETE FROM ical_out WHERE company_id=?').bind(c));
+    st.push(env.DB.prepare('DELETE FROM ical_in WHERE company_id=?').bind(c));
     st.push(env.DB.prepare('DELETE FROM companies WHERE id=?').bind(c));
   }
   st.push(
@@ -398,6 +402,7 @@ async function route(req: Request, env: Env): Promise<Response> {
   // команды: /companies, /companies/:id[/members[/:uid]|/invites[/:id]], /invites/:token[/accept]
   const p = pathname.split('/').filter(Boolean).map(decodeURIComponent);
   if (p[0] === 'transfer' && p[1] && p.length === 2 && req.method === 'GET') return takeTransfer(env.DB, p[1]);
+  if (p[0] === 'ical' && p.length === 2 && (req.method === 'GET' || req.method === 'HEAD')) return ical.feed(env, p[1]);
   if (p[0] === 'invites' && p[1]) {
     if (req.method === 'GET' && p.length === 2) return json(await teams.previewInvite(env, p[1]));
     if (req.method === 'POST' && p[2] === 'accept') return json(await teams.acceptInvite(env, await userOf(req, env, true), p[1]));
@@ -419,6 +424,14 @@ async function route(req: Request, env: Env): Promise<Response> {
     else if (p.length === 3 && p[2] === 'trash' && req.method === 'GET') return json(await trash.list(env, uid, c));
     else if (p.length === 4 && p[2] === 'trash' && p[3] === 'restore' && req.method === 'POST') return json(await trash.restore(env, uid, c, (await body<{ keys?: unknown }>(req)).keys));
     else if (p.length === 3 && p[2] === 'billing' && req.method === 'GET') { await teams.accessIn(env, uid, c); return json(await billing.billingOf(env, c)); }
+    else if (p[2] === 'ical') {
+      if (p.length === 3 && req.method === 'GET') return json(await ical.state(env, uid, c));
+      if (p.length === 5 && p[3] === 'out' && req.method === 'PUT') return json(await ical.makeOut(env, uid, c, p[4], await body(req)));
+      if (p.length === 5 && p[3] === 'out' && req.method === 'DELETE') return json(await ical.dropOut(env, uid, c, p[4]));
+      if (p.length === 4 && p[3] === 'feeds' && req.method === 'POST') return json(await ical.addFeed(env, uid, c, await body(req)));
+      if (p.length === 5 && p[3] === 'feeds' && req.method === 'DELETE') return json(await ical.dropFeed(env, uid, c, p[4]));
+      if (p.length === 6 && p[3] === 'feeds' && p[5] === 'refresh' && req.method === 'POST') return json(await ical.refreshFeed(env, uid, c, p[4]));
+    }
     else if (p[2] === 'members') {
       if (p.length === 3 && req.method === 'GET') return json(await teams.listMembers(env, uid, c));
       if (p.length === 4 && req.method === 'PUT') { const b = await body<{ role?: string; perms?: unknown }>(req); return json(await teams.setAccess(env, uid, c, p[3], b.role, b.perms)); }
@@ -497,6 +510,7 @@ export default {
   async scheduled(_c: ScheduledController, env: Env, ctx: ExecutionContext) {
     ctx.waitUntil((async () => {
       await deliverDue(env);
+      await ical.refreshDue(env).catch((e) => console.error('ical', e));
       if (new Date().getMinutes() === 0 || env.TEST_CLEANUP) await cleanup(env);
     })());
   },
