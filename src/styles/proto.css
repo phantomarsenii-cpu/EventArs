@@ -625,3 +625,10 @@ main.gate{position:fixed;inset:0;height:auto;overflow-y:auto;overflow-x:hidden;-
   .gate-inst small{flex:1}
   .gate-inst .btn{width:auto!important;margin-top:0!important;flex:none;padding:0 22px}
 }
+/* Сотрудники: справка о разрешениях свёрнута в одну кнопку */
+.perm-tg{grid-template-columns:auto minmax(0,1fr) auto;width:100%;text-align:left;margin-top:18px}
+.perm-tg>svg{color:var(--vi2)}
+.perm-chev{display:grid;color:var(--mute);transition:transform .3s var(--e)}
+.perm-tg[aria-expanded="true"] .perm-chev{transform:rotate(90deg)}
+.perm-info{animation:permIn .35s var(--e) both}
+@keyframes permIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}

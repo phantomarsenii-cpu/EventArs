@@ -398,15 +398,24 @@ function Companies() {
 
 function RolesInfo() {
   const { t } = useI18n();
+  const [open, setOpen] = useState(false); // свёрнуто: список длинный, открывают по желанию
   return (
     <>
-      <h3 className="sec">{t('tm_permsTitle')}</h3>
-      <p className="empty">{t('tm_ownerAll')} {t('tm_permsHint').split('. ')[0]}.</p>
-      {PERMS.map((p) => (
-        <div className="opt" key={p} style={{ cursor: 'default', gridTemplateColumns: '1fr' }}>
-          <span><b>{permName(t, p)}</b><small style={{ display: 'block', color: 'var(--mute)' }}>{t(('perm_' + p + 'S') as 'perm_createS')}</small></span>
+      <button className="opt perm-tg" id="tm-perms-tg" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Icon n="shield" />
+        <span><b>{t('tm_permsTitle')}</b><small>{t('tm_permsHint').split('. ')[0]}.</small></span>
+        <i className="perm-chev" aria-hidden="true"><Icon n="r" /></i>
+      </button>
+      {open && (
+        <div className="perm-info">
+          <p className="empty">{t('tm_ownerAll')}</p>
+          {PERMS.map((p) => (
+            <div className="opt" key={p} style={{ cursor: 'default', gridTemplateColumns: '1fr' }}>
+              <span><b>{permName(t, p)}</b><small style={{ display: 'block', color: 'var(--mute)' }}>{t(('perm_' + p + 'S') as 'perm_createS')}</small></span>
+            </div>
+          ))}
         </div>
-      ))}
+      )}
     </>
   );
 }
