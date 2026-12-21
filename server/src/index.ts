@@ -7,6 +7,7 @@ import * as teams from './teams';
 import * as billing from './billing';
 import * as trash from './trash';
 import * as ical from './ical';
+import * as admin from './admin';
 
 export interface Env extends billing.BillEnv {
   DB: D1Database;
@@ -109,6 +110,7 @@ async function upsertUser(env: Env, g: { sub: string; email?: string; name?: str
     env.DB.prepare('INSERT INTO users (id, sub, email, name, created) VALUES (?,?,?,?,?)').bind(id, g.sub, g.email || null, g.name || null, now),
     ...teams.personalCompany(env, id, g.name || g.email || 'EventArs', now),
   ]);
+  await admin.notifyNewUser(env, { id, email: g.email, name: g.name }, now);
   return id;
 }
 
@@ -256,7 +258,7 @@ async function schedule(req: Request, env: Env) {
     st.push(env.DB.prepare('DELETE FROM reminders WHERE owner=?').bind(d.id));
   }
   st.push(env.DB.prepare('UPDATE devices SET seen=? WHERE id=?').bind(Date.now(), d.id));
-  st.push(env.DB.prepare('DELETE FROM reminders WHERE owner=? AND sent=0').bind(owner));
+  st.push(env.DB.prepare("DELETE FROM reminders WHERE owner=? AND sent=0 AND tag NOT LIKE 'adm:%'").bind(owner)); // уведомления админки не трогаем
   for (const x of items) {
     st.push(env.DB.prepare('INSERT OR IGNORE INTO reminders (owner, tag, at, title, body, url) VALUES (?,?,?,?,?,?)').bind(owner, x.tag, Math.round(x.at), x.title, x.body, x.url));
   }
@@ -457,6 +459,14 @@ async function route(req: Request, env: Env): Promise<Response> {
     if (p[1] === 'companies' && p[2] && p[3] === 'history' && req.method === 'GET') return json(await billing.adminHistory(env, p[2]));
     if (p[1] === 'actions' && p[2] && p[3] === 'undo' && req.method === 'POST') return json(await billing.adminUndo(env, p[2]));
     if (k === 'GET /admin/stats') return json(await billing.adminStats(env));
+    if (k === 'GET /admin/users') return json(await admin.users(env));
+    if (k === 'PUT /admin/notify') return json(await admin.setNotify(env, !!(await body<{ on?: boolean }>(req)).on));
+    if (p[1] === 'users' && p[2] && p.length === 4 && req.method === 'POST') {
+      try {
+        if (p[3] === 'delete') return json(await admin.remove(env, p[2], uid, !!(await body<{ now?: boolean }>(req)).now, purgeAccount));
+        if (p[3] === 'undelete') return json(await admin.undelete(env, p[2]));
+      } catch (e) { if ((e as { status?: number }).status === 403) throw new HttpError(403, 'forbidden'); throw e; }
+    }
   }
   return json({ error: 'not found' }, 404);
 }

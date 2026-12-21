@@ -1,0 +1,123 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useApp } from '../state';
+import { Icon } from './Icon';
+import { adminDeleteUser, adminNotifyNew, adminUndeleteUser, adminUsers, type AdminUser } from '../lib/admin';
+
+/*
+ * Админка: пользователи. Новые с прошлого захода выделены. Тестовые аккаунты можно удалить —
+ * сразу и навсегда или через 14 дней (как «Удалить аккаунт» у пользователя). Себя и других разработчиков удалить нельзя.
+ */
+const RU = {
+  users: 'Пользователи', search: 'Имя или email', all: 'Все', fresh: 'Новые за 7 дней', idle: 'Не заходили 30+ дней', del: 'Ждут удаления', empty: 'Никого',
+  newSince: 'новых с прошлого захода', isNew: 'новый', created: 'пришёл', seen: 'заходил', never: 'не заходил', venues: 'залов', bookings: 'броней',
+  owned: 'своих компаний', joined: 'в чужих командах', push: 'уведомления включены', adminB: 'разработчик', delAt: 'удалится',
+  notify: 'Push мне, когда приходит новый пользователь', notifyHint: 'Уведомление придёт на устройства, где у вас включены уведомления EventArs.', pushOff: 'На этом устройстве уведомления выключены — включите их в «Настройках».',
+  remove: 'Удалить аккаунт', later: 'Удалить через 14 дней', nowB: 'Удалить сразу и навсегда', undel: 'Отменить удаление', cancel: 'Отмена',
+  q: 'Удалить аккаунт?', lose: 'Из облака удалятся: аккаунт, его компании и все их данные', team: 'Из команд, где он участник, он просто выйдет.',
+  laterHint: 'Через 14 дней — как будто пользователь сам нажал «Удалить аккаунт»: если он войдёт за это время, удаление отменится.',
+  nowHint: 'Сразу — без возврата. На его устройствах данные останутся (они хранятся и в телефоне).', typeHint: 'Для удаления сразу введите email', done: 'Готово', err: 'Не получилось',
+};
+const EN: typeof RU = {
+  users: 'Users', search: 'Name or email', all: 'All', fresh: 'New in 7 days', idle: 'Inactive 30+ days', del: 'Pending deletion', empty: 'No one',
+  newSince: 'new since your last visit', isNew: 'new', created: 'joined', seen: 'last seen', never: 'never', venues: 'venues', bookings: 'bookings',
+  owned: 'own companies', joined: 'in other teams', push: 'notifications on', adminB: 'developer', delAt: 'deleted on',
+  notify: 'Push me when a new user joins', notifyHint: 'Sent to devices where your EventArs notifications are on.', pushOff: 'Notifications are off on this device — turn them on in Settings.',
+  remove: 'Delete account', later: 'Delete in 14 days', nowB: 'Delete now, permanently', undel: 'Cancel deletion', cancel: 'Cancel',
+  q: 'Delete this account?', lose: 'Removed from the cloud: the account, its companies and all their data', team: 'From teams where they are a member, they simply leave.',
+  laterHint: 'In 14 days — as if the user pressed “Delete account”: signing in during that time cancels it.',
+  nowHint: 'Now — no way back. Data on their devices stays (it is stored on the phone too).', typeHint: 'To delete now, type the email', done: 'Done', err: 'Failed',
+};
+type F = 'all' | 'fresh' | 'idle' | 'del';
+const DAY = 864e5;
+
+export function AdminUsers({ onChange }: { onChange: () => void }) {
+  const app = useApp();
+  const L = app.lang === 'ru' || app.lang === 'uk' ? RU : EN;
+  const loc = app.i18n.loc;
+  const [d, setD] = useState<{ users: AdminUser[]; notifyNew: boolean } | null>(null);
+  const [q, setQ] = useState('');
+  const [f, setF] = useState<F>('all');
+  const [open, setOpen] = useState<string | null>(null);
+  // «новые с прошлого захода»: время прошлого захода в админку на этом устройстве
+  const [seen] = useState(() => { const v = Number(localStorage.getItem('eventars.admSeen')) || 0; localStorage.setItem('eventars.admSeen', String(Date.now())); return v; });
+  const load = useCallback(() => adminUsers().then(setD, () => {}), []);
+  useEffect(() => { load(); }, [load]);
+  const now = Date.now();
+  const date = (t: number | null) => (t ? new Date(t).toLocaleDateString(loc, { day: 'numeric', month: 'short', year: 'numeric' }) : L.never);
+  const list = useMemo(() => {
+    const n = q.trim().toLowerCase();
+    return (d?.users || []).filter((u) => (!n || u.email.toLowerCase().includes(n) || u.name.toLowerCase().includes(n))
+      && (f === 'all' || (f === 'fresh' && now - u.created < 7 * DAY) || (f === 'idle' && now - (u.lastSeen || u.created) > 30 * DAY) || (f === 'del' && !!u.deleteAt)));
+  }, [d, q, f]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!d) return <><h3 className="sec"><Icon n="users" /> {L.users}</h3><p className="empty">…</p></>;
+  const nNew = seen ? d.users.filter((u) => u.created > seen).length : 0;
+  const cnt = (x: F) => d.users.filter((u) => x === 'all' || (x === 'fresh' && now - u.created < 7 * DAY) || (x === 'idle' && now - (u.lastSeen || u.created) > 30 * DAY) || (x === 'del' && !!u.deleteAt)).length;
+
+  return (
+    <>
+      <h3 className="sec" id="adm-users"><Icon n="users" /> {L.users} · {d.users.length}{nNew > 0 && <span className="adm-new"> +{nNew} {L.newSince}</span>}</h3>
+      <label className="adm-sw">
+        <input type="checkbox" id="adm-notify" checked={d.notifyNew} onChange={async (e) => {
+          const on = e.target.checked;
+          setD({ ...d, notifyNew: on });
+          try { await adminNotifyNew(on); } catch { app.toast(L.err); load(); }
+        }} />
+        <span><b>{L.notify}</b><small>{L.notifyHint}{app.pushOn ? '' : ' ' + L.pushOff}</small></span>
+      </label>
+      <input className="srch" type="search" id="adm-usearch" placeholder={L.search} value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="adm-act adm-f" style={{ marginBottom: 10 }}>
+        {(['all', 'fresh', 'idle', 'del'] as F[]).map((x) => <button key={x} data-f={x} className={f === x ? 'pri' : ''} onClick={() => setF(x)}>{L[x]} · {cnt(x)}</button>)}
+      </div>
+      {!list.length && <p className="empty">{L.empty}</p>}
+      {list.slice(0, 300).map((u) => (
+        <User key={u.id} u={u} L={L} date={date} fresh={!!seen && u.created > seen} open={open === u.id} toggle={() => setOpen(open === u.id ? null : u.id)}
+          reload={async () => { await load(); onChange(); }} />
+      ))}
+    </>
+  );
+}
+
+function User({ u, L, date, fresh, open, toggle, reload }: { u: AdminUser; L: typeof RU; date: (t: number | null) => string; fresh: boolean; open: boolean; toggle: () => void; reload: () => Promise<void> }) {
+  const app = useApp();
+  const [ask, setAsk] = useState(false);
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (!open) { setAsk(false); setTyped(''); } }, [open]);
+  const run = async (f: () => Promise<unknown>) => {
+    if (busy) return;
+    setBusy(true);
+    try { await f(); app.toast(L.done); await reload(); } catch { app.toast(L.err); } finally { setBusy(false); }
+  };
+  const canNow = typed.trim().toLowerCase() === (u.email || u.id).toLowerCase();
+  return (
+    <div className={'adm-row' + (fresh ? ' fresh' : '')} data-user={u.id}>
+      <button style={{ all: 'unset', cursor: 'pointer', display: 'grid', gap: 4 }} onClick={toggle}>
+        <b>{u.name || u.email || u.id}
+          {fresh && <span className="adm-tag new">{L.isNew}</span>}
+          {u.admin && <span className="adm-tag">{L.adminB}</span>}
+          {u.deleteAt && <span className="adm-tag bad">{L.delAt} {date(u.deleteAt)}</span>}
+        </b>
+        <small>{u.email || '—'}</small>
+        <small>{L.created} {date(u.created)} · {L.seen} {date(u.lastSeen)} · {L.venues}: {u.venues} · {L.bookings}: {u.bookings}{u.joined ? ` · ${L.joined}: ${u.joined}` : ''}{u.devices ? ' · ' + L.push : ''}</small>
+      </button>
+      {open && !u.admin && (
+        u.deleteAt ? (
+          <div className="adm-act"><button id="adm-undel" disabled={busy} onClick={() => run(() => adminUndeleteUser(u.id))}>{L.undel}</button></div>
+        ) : !ask ? (
+          <div className="adm-act"><button className="danger" id="adm-del" onClick={() => setAsk(true)}><Icon n="trash" /> {L.remove}</button></div>
+        ) : (
+          <div className="adm-ask" id="adm-uask">
+            <b>{L.q}</b>
+            <small>«{u.name || u.email}» · {u.email}</small>
+            <small>{L.lose} ({L.owned}: {u.owned} · {L.venues}: {u.venues} · {L.bookings}: {u.bookings}). {L.team}</small>
+            <small>{L.laterHint}</small>
+            <div className="adm-act"><button id="adm-later" disabled={busy} onClick={() => run(() => adminDeleteUser(u.id, false))}>{L.later}</button><button id="adm-no" onClick={() => setAsk(false)}>{L.cancel}</button></div>
+            <small style={{ marginTop: 8 }}>{L.nowHint}</small>
+            <input className="srch" id="adm-type" placeholder={L.typeHint + ': ' + (u.email || u.id)} value={typed} onChange={(e) => setTyped(e.target.value)} style={{ margin: '4px 0 0' }} />
+            <div className="adm-act"><button className="danger" id="adm-now" disabled={busy || !canNow} onClick={() => run(() => adminDeleteUser(u.id, true))}><Icon n="trash" /> {L.nowB}</button></div>
+          </div>
+        )
+      )}
+    </div>
+  );
+}

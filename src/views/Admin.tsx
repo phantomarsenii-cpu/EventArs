@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Chart, type Pt } from '../components/AdminCharts';
 import { useApp } from '../state';
 import { Icon } from '../components/Icon';
+import { AdminUsers } from '../components/AdminUsers';
 import { adminExtend, adminHistory, adminOverview, adminPayments, adminRevoke, adminSetLimit, adminStats, adminUndo, paymentsCsv, price, type AdminAction, type AdminCompany, type AdminOverview, type AdminStats } from '../lib/billing';
 
 /*
@@ -82,6 +83,7 @@ export function Admin() {
     <>
       <div className="hd"><h2>{L.title}</h2></div>
       <Stats L={L} loc={loc} cur={ov.quarter.limit.currency} />
+      <AdminUsers onChange={load} />
       <div className="kpi" id="adm-state" style={{ marginBottom: 10 }}>
         <small style={{ color: ov.billing ? 'var(--ok)' : 'var(--warn)', fontSize: 15 }}>{ov.billing ? L.on : L.off}</small>
         <small style={{ marginTop: 6 }}>{ov.polar ? L.polar : L.noPolar} · {ov.webhook ? L.hook : L.noHook} · trial {ov.trialDays}d</small>

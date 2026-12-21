@@ -658,3 +658,13 @@ main.gate{position:fixed;inset:0;height:auto;overflow-y:auto;overflow-x:hidden;-
 .ic-add input{width:100%}
 .ic-hint{margin:10px 0 0;font-size:13.5px;line-height:1.45;color:var(--mute)}
 .ic-hits{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:var(--bg);font-size:13.5px;color:var(--ink);overflow-wrap:anywhere}
+/* Админка: пользователи */
+.adm-row.fresh{border-color:color-mix(in srgb,var(--vi2) 70%,transparent);box-shadow:0 0 0 1px color-mix(in srgb,var(--vi2) 35%,transparent)}
+.adm-tag{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:8px;font-size:12px;font-weight:700;background:var(--card2);color:var(--mute);vertical-align:2px}
+.adm-tag.new{background:var(--grad);color:#fff}
+.adm-tag.bad{background:rgba(229,72,77,.18);color:#FF8A8F}
+.adm-new{font-size:14px;color:var(--vi2);font-weight:700}
+.adm-sw{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:start;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px;cursor:pointer}
+.adm-sw input{width:20px;height:20px;accent-color:var(--vi);margin-top:2px}
+.adm-sw small{display:block;color:var(--mute);font-size:13px}
+.adm-act button svg{width:16px;height:16px;vertical-align:-3px}
