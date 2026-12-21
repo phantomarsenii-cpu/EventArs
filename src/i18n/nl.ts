@@ -656,5 +656,7 @@ export const nl: Record<Key, string> = {
  "ic_hits": "Agenda opgehaald door: {s}",
  "ic_noHits": "Nog niemand heeft de agenda via deze link opgehaald.",
  "ic_browser": "browser",
- "ic_other": "andere dienst"
+ "ic_other": "andere dienst",
+ "an_title": "Bericht van EventArs",
+ "an_ok": "Begrepen"
 };

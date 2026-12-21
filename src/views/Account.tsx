@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useApp } from '../state';
+import { AnnSheet } from '../components/AnnSheet';
+import { annText } from '../lib/announce';
 import { useI18n } from '../i18n';
 import { Icon } from '../components/Icon';
 import { privacyHref } from '../lib/contacts';
@@ -103,6 +105,21 @@ function SignedIn() {
         app.toast(t('acc_reloadDone'));
       }}><Icon n="cloud" />{t('acc_reload')}</button>
       <p className="empty">{t('acc_reloadS')}</p>
+
+      {app.anns.length > 0 && (
+        <>
+          <h3 className="sec" id="acc-anns"><Icon n="bell" /> {t('an_title')}</h3>
+          {app.anns.slice(0, 10).map((a) => {
+            const x = annText(a.texts, app.lang);
+            return (
+              <button key={a.id} className="opt ann-row" data-ann={a.id} style={{ width: '100%', textAlign: 'left', gridTemplateColumns: 'minmax(0,1fr) auto' }} onClick={() => app.openSheet(<AnnSheet list={[a]} />, 'ann')}>
+                <span><b>{x.t || x.b.slice(0, 60)}</b><small>{new Date(a.created).toLocaleDateString(app.i18n.loc, { day: 'numeric', month: 'short', year: 'numeric' })}</small></span>
+                <Icon n="r" />
+              </button>
+            );
+          })}
+        </>
+      )}
 
       <h3 className="sec"><Icon n="account" /> {t('acc_manage')}</h3>
       {app.admin && <button className="btn ghost" id="acc-admin" style={{ marginBottom: 6, width: '100%' }} onClick={() => app.go('admin')}><Icon n="shield" />Admin</button>}

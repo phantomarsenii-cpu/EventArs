@@ -656,5 +656,7 @@ export const cs: Record<Key, string> = {
  "ic_hits": "Kalendář stáhl: {s}",
  "ic_noHits": "Z tohoto odkazu zatím kalendář nikdo nestáhl.",
  "ic_browser": "prohlížeč",
- "ic_other": "jiná služba"
+ "ic_other": "jiná služba",
+ "an_title": "Zpráva od EventArs",
+ "an_ok": "Rozumím"
 };

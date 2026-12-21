@@ -82,3 +82,77 @@ export async function notifyNewUser(env: Env, u: { id: string; email?: string; n
       .bind(a.id, 'adm:new:' + u.id, now, 'EventArs: новый пользователь', body.slice(0, 200), env.APP_URL + '#admin')));
   } catch (e) { console.error('notifyNewUser', e); }
 }
+
+// ---------- сообщения всем пользователям ----------
+
+const LANGS = ['*', 'en', 'de', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'cs', 'tr', 'ru', 'uk'];
+type Texts = Record<string, { t: string; b: string }>;
+
+function cleanTexts(x: unknown): Texts | null {
+  if (!x || typeof x !== 'object') return null;
+  const out: Texts = {};
+  for (const [k, v] of Object.entries(x as Record<string, unknown>)) {
+    if (!LANGS.includes(k) || !v || typeof v !== 'object') continue;
+    const t = String((v as { t?: unknown }).t ?? '').trim().slice(0, 120), b = String((v as { b?: unknown }).b ?? '').trim().slice(0, 4000);
+    if (t || b) out[k] = { t, b };
+  }
+  return out['*'] && (out['*'].t || out['*'].b) ? out : null;
+}
+
+/** Кому слать: все, кроме тех, кто ждёт удаления. */
+const AUDIENCE = 'FROM users u WHERE u.delete_at IS NULL';
+
+export async function announcements(env: Env) {
+  const [list, users, push] = await Promise.all([
+    env.DB.prepare(`SELECT a.id, a.created, a.texts, a.push, a.recipients, a.active, (SELECT count(*) FROM announcement_reads r WHERE r.ann_id=a.id) AS reads
+      FROM announcements a ORDER BY a.created DESC LIMIT 100`).all<{ id: string; created: number; texts: string; push: number; recipients: number; active: number; reads: number }>(),
+    env.DB.prepare(`SELECT count(*) AS n ${AUDIENCE}`).first<{ n: number }>(),
+    env.DB.prepare(`SELECT count(DISTINCT u.id) AS n ${AUDIENCE} AND EXISTS (SELECT 1 FROM devices d WHERE d.user_id=u.id)`).first<{ n: number }>(),
+  ]);
+  return {
+    users: users?.n || 0, withPush: push?.n || 0,
+    list: list.results.map((a) => ({ id: a.id, created: a.created, texts: JSON.parse(a.texts) as Texts, push: !!a.push, recipients: a.recipients, active: !!a.active, reads: a.reads })),
+  };
+}
+
+export async function announce(env: Env, me: string, b: { texts?: unknown; push?: unknown }, now = Date.now()) {
+  const texts = cleanTexts(b.texts);
+  if (!texts) throw Object.assign(new Error('bad'), { status: 400 });
+  const id = 'n' + now.toString(36) + Math.random().toString(36).slice(2, 7);
+  const total = (await env.DB.prepare(`SELECT count(*) AS n ${AUDIENCE}`).first<{ n: number }>())?.n || 0;
+  await env.DB.prepare('INSERT INTO announcements (id, created, texts, push, recipients, active, admin_id) VALUES (?,?,?,?,?,1,?)')
+    .bind(id, now, JSON.stringify(texts), b.push ? 1 : 0, total, me).run();
+  let pushed = 0;
+  if (b.push) {
+    // push — на языке по умолчанию (язык устройства серверу не известен); в приложении — на языке пользователя
+    const d = texts['*'];
+    const title = (d.t || 'EventArs').slice(0, 100), body = (d.b || d.t).replace(/\s+/g, ' ').slice(0, 180);
+    const r = await env.DB.prepare(`INSERT OR IGNORE INTO reminders (owner, tag, at, title, body, url)
+      SELECT u.id, ?, ?, ?, ?, ? ${AUDIENCE} AND EXISTS (SELECT 1 FROM devices d WHERE d.user_id=u.id)`)
+      .bind('adm:ann:' + id, now, title, body, env.APP_URL).run();
+    pushed = r.meta.changes || 0;
+  }
+  return { id, recipients: total, pushed };
+}
+
+export async function setAnnActive(env: Env, id: string, active: boolean) {
+  await env.DB.prepare('UPDATE announcements SET active=? WHERE id=?').bind(active ? 1 : 0, id).run();
+  if (!active) await env.DB.prepare("DELETE FROM reminders WHERE tag=? AND sent=0").bind('adm:ann:' + id).run(); // скрыли — неотправленные push не уходят
+  return { ok: true };
+}
+
+/** Для приложения: действующие сообщения за последние полгода и какие из них пользователь уже прочитал. */
+export async function forUser(env: Env, uid: string, now = Date.now()) {
+  const r = await env.DB.prepare(`SELECT a.id, a.created, a.texts, (SELECT 1 FROM announcement_reads x WHERE x.ann_id=a.id AND x.user_id=?) AS read
+    FROM announcements a WHERE a.active=1 AND a.created>? ORDER BY a.created DESC LIMIT 20`).bind(uid, now - 183 * DAY)
+    .all<{ id: string; created: number; texts: string; read: number | null }>();
+  return { list: r.results.map((a) => ({ id: a.id, created: a.created, texts: JSON.parse(a.texts) as Texts, read: !!a.read })) };
+}
+
+export async function markRead(env: Env, uid: string, ids: unknown) {
+  if (!Array.isArray(ids)) return { ok: true };
+  const now = Date.now();
+  const ok = ids.filter((x): x is string => typeof x === 'string' && x.length < 40).slice(0, 50);
+  if (ok.length) await env.DB.batch(ok.map((id) => env.DB.prepare('INSERT OR IGNORE INTO announcement_reads (ann_id, user_id, at) SELECT id, ?, ? FROM announcements WHERE id=?').bind(uid, now, id)));
+  return { ok: true };
+}

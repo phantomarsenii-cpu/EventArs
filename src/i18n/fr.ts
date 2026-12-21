@@ -656,5 +656,7 @@ export const fr: Record<Key, string> = {
  "ic_hits": "Calendrier récupéré par : {s}",
  "ic_noHits": "Personne n’a encore récupéré le calendrier via ce lien.",
  "ic_browser": "navigateur",
- "ic_other": "autre service"
+ "ic_other": "autre service",
+ "an_title": "Message d’EventArs",
+ "an_ok": "Compris"
 };

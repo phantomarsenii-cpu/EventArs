@@ -17,6 +17,7 @@ import { fetchTransfer } from './lib/transfer';
 import { cloudOn } from './lib/api';
 import { BookingForm } from './sheets/BookingForm';
 import { BellSheet } from './sheets/BellSheet';
+import { AnnSheet } from './components/AnnSheet';
 import { MoreSheet } from './sheets/Small';
 import { freeWaits } from './lib/waits';
 import { reminders } from './lib/booking';
@@ -138,6 +139,23 @@ export function App() {
       <Sheet />
       <Toast />
       <Tour />
+      <AnnWatch />
     </>
   );
+}
+
+/** Новое сообщение от разработчика — показать окном, когда ничего другого не открыто. Показанное считается прочитанным. */
+function AnnWatch() {
+  const app = useApp();
+  const unread = app.anns.filter((a) => !a.read);
+  const busy = app.sheet.open || app.tourOn || !app.ready || !!document.querySelector('.tour.on');
+  useEffect(() => {
+    if (!unread.length || busy) return;
+    const tm = window.setTimeout(() => {
+      app.openSheet(<AnnSheet list={unread} />, 'ann');
+      app.readAnns(unread.map((a) => a.id));
+    }, 1200);
+    return () => clearTimeout(tm);
+  }, [unread.map((a) => a.id).join(), busy]); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
 }

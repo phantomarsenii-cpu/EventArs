@@ -370,6 +370,7 @@ async function purgeAccount(env: Env, uid: string) {
   st.push(
     env.DB.prepare('DELETE FROM members WHERE user_id=?').bind(uid),
     env.DB.prepare('DELETE FROM reminders WHERE owner=?').bind(uid),
+    env.DB.prepare('DELETE FROM announcement_reads WHERE user_id=?').bind(uid),
     env.DB.prepare('UPDATE devices SET user_id=NULL WHERE user_id=?').bind(uid),
     env.DB.prepare('DELETE FROM sessions WHERE user_id=?').bind(uid),
     env.DB.prepare('DELETE FROM logins WHERE user_id=?').bind(uid),
@@ -401,6 +402,8 @@ async function route(req: Request, env: Env): Promise<Response> {
     case 'GET /billing/plans': return json({ enabled: billing.on(env), plans: billing.on(env) ? await billing.plans(env) : [] });
     case 'POST /billing/polar': return json(await billing.webhook(req, env));
   }
+  if (k === 'GET /announcements') return json(await admin.forUser(env, await userOf(req, env, true)));
+  if (k === 'POST /announcements/read') return json(await admin.markRead(env, await userOf(req, env, true), (await body<{ ids?: unknown }>(req)).ids));
   // команды: /companies, /companies/:id[/members[/:uid]|/invites[/:id]], /invites/:token[/accept]
   const p = pathname.split('/').filter(Boolean).map(decodeURIComponent);
   if (p[0] === 'transfer' && p[1] && p.length === 2 && req.method === 'GET') return takeTransfer(env.DB, p[1]);
@@ -460,6 +463,11 @@ async function route(req: Request, env: Env): Promise<Response> {
     if (p[1] === 'actions' && p[2] && p[3] === 'undo' && req.method === 'POST') return json(await billing.adminUndo(env, p[2]));
     if (k === 'GET /admin/stats') return json(await billing.adminStats(env));
     if (k === 'GET /admin/users') return json(await admin.users(env));
+    if (k === 'GET /admin/announcements') return json(await admin.announcements(env));
+    if (k === 'POST /admin/announcements') {
+      try { return json(await admin.announce(env, uid, await body(req))); } catch (e) { if ((e as { status?: number }).status === 400) throw bad('texts'); throw e; }
+    }
+    if (p[1] === 'announcements' && p[2] && p.length === 3 && req.method === 'PUT') return json(await admin.setAnnActive(env, p[2], !!(await body<{ active?: boolean }>(req)).active));
     if (k === 'PUT /admin/notify') return json(await admin.setNotify(env, !!(await body<{ on?: boolean }>(req)).on));
     if (p[1] === 'users' && p[2] && p.length === 4 && req.method === 'POST') {
       try {

@@ -668,3 +668,14 @@ main.gate{position:fixed;inset:0;height:auto;overflow-y:auto;overflow-x:hidden;-
 .adm-sw input{width:20px;height:20px;accent-color:var(--vi);margin-top:2px}
 .adm-sw small{display:block;color:var(--mute);font-size:13px}
 .adm-act button svg{width:16px;height:16px;vertical-align:-3px}
+/* Сообщения от разработчика */
+.ann{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px;display:grid;gap:6px}
+.ann small{color:var(--mute);font-size:13px}
+.ann b{font-size:17px;font-weight:800}
+.ann-b{margin:0;line-height:1.5;overflow-wrap:anywhere}
+.ann-b a{color:var(--bl)}
+.ann-prev{margin-top:10px;background:var(--bg)}
+.ann-row b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adm-ann select{min-height:36px;padding:0 10px;border-radius:11px;border:1px solid var(--line);background:var(--card2);color:var(--ink);font:inherit;font-weight:600}
+.adm-row.off{opacity:.6}
+.adm-ann .adm-sw b{font-size:15px;display:block}

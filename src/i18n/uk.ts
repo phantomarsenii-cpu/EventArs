@@ -656,5 +656,7 @@ export const uk: Record<Key, string> = {
  "ic_hits": "Календар забирали: {s}",
  "ic_noHits": "За цим посиланням календар ще ніхто не забирав.",
  "ic_browser": "браузер",
- "ic_other": "інший сервіс"
+ "ic_other": "інший сервіс",
+ "an_title": "Повідомлення від EventArs",
+ "an_ok": "Зрозуміло"
 };

@@ -16,6 +16,7 @@ import { clearInvite, inviteOnStart, listCompanies, setCompanyCurrency, type Com
 import { disablePush, enablePush, getDevice, pushSupported, uploadSchedule } from './lib/pushsub';
 import { billingOnStart, isAdmin, type Billing } from './lib/billing';
 import { extBookings, loadIcal, type IcalState } from './lib/ical';
+import { loadAnns, markAnnsRead, type Ann } from './lib/announce';
 
 export type View = 'cal' | 'stats' | 'venues' | 'clients' | 'settings' | 'account' | 'team' | 'admin';
 export const HASH: Record<View, string> = { cal: 'calendar', stats: 'stats', venues: 'venues', clients: 'clients', settings: 'settings', account: 'account', team: 'team', admin: 'admin' };
@@ -248,6 +249,26 @@ function useApp_() {
     const ids = [2, 6, 15, 30].map((s) => window.setTimeout(() => { refreshCompanies(); syncNow(); }, s * 1000));
     return () => ids.forEach(clearTimeout);
   }, [auth]); // eslint-disable-line react-hooks/exhaustive-deps
+  // ---- сообщения от разработчика ----
+  const [anns, setAnns] = useState<Ann[]>(() => prefs.json<Ann[]>('anns', []));
+  useEffect(() => {
+    if (!auth) { setAnns([]); return; }
+    const load = () => loadAnns().then((l) => {
+      const local = new Set(prefs.json<string[]>('annsRead', []));
+      const v = l.map((a) => (local.has(a.id) ? { ...a, read: true } : a));
+      setAnns(v); prefs.set('anns', JSON.stringify(v));
+    }, () => {});
+    load();
+    const iv = window.setInterval(() => { if (document.visibilityState === 'visible') load(); }, 30 * 60_000);
+    return () => clearInterval(iv);
+  }, [auth]);
+  /** Отметить прочитанными (сразу на устройстве, потом на сервере). */
+  const readAnns = useCallback((ids: string[]) => {
+    if (!ids.length) return;
+    prefs.set('annsRead', JSON.stringify([...new Set([...prefs.json<string[]>('annsRead', []), ...ids])].slice(-200)));
+    setAnns((l) => { const v = l.map((a) => (ids.includes(a.id) ? { ...a, read: true } : a)); prefs.set('anns', JSON.stringify(v)); return v; });
+    markAnnsRead(ids).catch(() => {});
+  }, []);
   // ---- брони с других площадок (iCal) ----
   const cid = auth ? company?.id || null : null;
   const [ical, setIcal] = useState<IcalState | null>(() => (cid ? prefs.json<IcalState | null>('ical.' + cid, null) : null));
@@ -436,7 +457,7 @@ function useApp_() {
     sheet, openSheet, closeSheet, toastS, toast, setToast,
     dismissed, dismiss, needBk, bkRem, lastBackup, markBackup, notify, setNotify, pushOn,
     auth, authKnown, setAuth, sync, syncAuto, setSyncAuto, loginBusy, setLoginBusy, completeLogin, logout, deleteCloud, syncNow,
-    ical, ext, reloadIcal,
+    ical, ext, reloadIcal, anns, readAnns,
     companies, refreshCompanies, company, activeCompany: ACTIVE, personal, role, perms, can, openCompany, invite, dropInvite,
     billing, readOnly, admin, deny: () => toast(i18n.t(denyRef.current)),
     tourOn, setTourOn, flashRef, ...actions,

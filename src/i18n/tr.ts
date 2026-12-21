@@ -656,5 +656,7 @@ export const tr: Record<Key, string> = {
  "ic_hits": "Takvimi alanlar: {s}",
  "ic_noHits": "Bu bağlantıdan takvimi henüz kimse almadı.",
  "ic_browser": "tarayıcı",
- "ic_other": "başka servis"
+ "ic_other": "başka servis",
+ "an_title": "EventArs’tan mesaj",
+ "an_ok": "Anladım"
 };

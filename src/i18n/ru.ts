@@ -654,7 +654,9 @@ export const ru = {
  "ic_hits": "Календарь забирали: {s}",
  "ic_noHits": "По этой ссылке календарь ещё никто не забирал.",
  "ic_browser": "браузер",
- "ic_other": "другой сервис"
+ "ic_other": "другой сервис",
+ "an_title": "Сообщение от EventArs",
+ "an_ok": "Понятно"
 } as const;
 
 export type Key = keyof typeof ru;

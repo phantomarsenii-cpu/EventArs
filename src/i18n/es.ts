@@ -656,5 +656,7 @@ export const es: Record<Key, string> = {
  "ic_hits": "Calendario descargado por: {s}",
  "ic_noHits": "Nadie ha descargado todavía el calendario de este enlace.",
  "ic_browser": "navegador",
- "ic_other": "otro servicio"
+ "ic_other": "otro servicio",
+ "an_title": "Mensaje de EventArs",
+ "an_ok": "Entendido"
 };

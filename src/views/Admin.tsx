@@ -3,6 +3,7 @@ import { Chart, type Pt } from '../components/AdminCharts';
 import { useApp } from '../state';
 import { Icon } from '../components/Icon';
 import { AdminUsers } from '../components/AdminUsers';
+import { AdminAnnounce } from '../components/AdminAnnounce';
 import { adminExtend, adminHistory, adminOverview, adminPayments, adminRevoke, adminSetLimit, adminStats, adminUndo, paymentsCsv, price, type AdminAction, type AdminCompany, type AdminOverview, type AdminStats } from '../lib/billing';
 
 /*
@@ -83,6 +84,7 @@ export function Admin() {
     <>
       <div className="hd"><h2>{L.title}</h2></div>
       <Stats L={L} loc={loc} cur={ov.quarter.limit.currency} />
+      <AdminAnnounce />
       <AdminUsers onChange={load} />
       <div className="kpi" id="adm-state" style={{ marginBottom: 10 }}>
         <small style={{ color: ov.billing ? 'var(--ok)' : 'var(--warn)', fontSize: 15 }}>{ov.billing ? L.on : L.off}</small>

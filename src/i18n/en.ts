@@ -656,5 +656,7 @@ export const en: Record<Key, string> = {
  "ic_hits": "Calendar fetched by: {s}",
  "ic_noHits": "No one has fetched the calendar from this link yet.",
  "ic_browser": "browser",
- "ic_other": "another service"
+ "ic_other": "another service",
+ "an_title": "Message from EventArs",
+ "an_ok": "Got it"
 };
