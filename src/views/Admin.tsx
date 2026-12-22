@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Chart, type Pt } from '../components/AdminCharts';
 import { useApp } from '../state';
 import { Icon } from '../components/Icon';
-import { AdminUsers } from '../components/AdminUsers';
+import type { IconName } from '../components/iconPaths';
+import { AdminUsers, admSeen, adminUsers, More, PAGE, type UsersData } from '../components/AdminUsers';
 import { AdminAnnounce } from '../components/AdminAnnounce';
 import { adminExtend, adminHistory, adminOverview, adminPayments, adminRevoke, adminSetLimit, adminStats, adminUndo, paymentsCsv, price, type AdminAction, type AdminCompany, type AdminOverview, type AdminStats } from '../lib/billing';
 
@@ -25,6 +26,7 @@ const RU = {
   aExtend: 'Выдано', aTrial: 'Пробный период', aRevoke: 'Доступ отозван', pays: 'Платежи', refundW: 'возврат',
   stats: 'Статистика', d30: '30 дней', m6: '6 месяцев', y1r: 'Год', users: 'Пользователи', inPeriod: 'за период', act7: 'Активны за 7 дней', act30: 'Активны за 30 дней',
   comps: 'Компании', teams: 'команд', paying: 'Платят', trials: 'на пробном', bookingsT: 'Броней в облаке', newUsers: 'Новые пользователи', allUsers: 'Всего пользователей', revenue: 'Выручка', noRev: 'Оплат за этот период нет', deleting: 'аккаунтов ждут удаления',
+  tOver: 'Обзор', tUsers: 'Аккаунты', tComp: 'Компании', tMsg: 'Сообщения', tSales: 'Продажи', all: 'Все', more: 'Показать ещё', empty: 'Ничего не найдено', newU: 'новых с прошлого захода', open: 'Открыть',
 };
 const EN: typeof RU = {
   title: 'Admin', on: 'Subscriptions on', off: 'Subscriptions off — full access for everyone', polar: 'Polar connected', noPolar: 'Polar not connected',
@@ -40,6 +42,7 @@ const EN: typeof RU = {
   aExtend: 'Given', aTrial: 'Trial', aRevoke: 'Access revoked', pays: 'Payments', refundW: 'refund',
   stats: 'Statistics', d30: '30 days', m6: '6 months', y1r: 'Year', users: 'Users', inPeriod: 'in period', act7: 'Active in 7 days', act30: 'Active in 30 days',
   comps: 'Companies', teams: 'teams', paying: 'Paying', trials: 'on trial', bookingsT: 'Bookings in the cloud', newUsers: 'New users', allUsers: 'Total users', revenue: 'Revenue', noRev: 'No payments in this period', deleting: 'accounts pending deletion',
+  tOver: 'Overview', tUsers: 'Accounts', tComp: 'Companies', tMsg: 'Messages', tSales: 'Sales', all: 'All', more: 'Show more', empty: 'Nothing found', newU: 'new since last visit', open: 'Open',
 };
 
 export const adminTitle = (lang: string) => (lang === 'ru' || lang === 'uk' ? RU : EN).title;
@@ -54,13 +57,21 @@ export function Admin() {
   const [err, setErr] = useState(false);
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<string | null>(null);
+  const [tab, setTabRaw] = useState<Tab>(() => (sessionStorage.getItem('eventars.admTab') as Tab) || 'over');
+  const setTab = (t: Tab) => { setTabRaw(t); sessionStorage.setItem('eventars.admTab', t); document.querySelector('#adm-tabs')?.scrollIntoView({ block: 'nearest' }); };
+  const [st, setSt] = useState<CStatus | 'all'>('all');
+  const [n, setN] = useState(PAGE);
+  useEffect(() => setN(PAGE), [q, st]);
+  const [ud, setUd] = useState<UsersData | null>(null);
+  const loadUsers = useCallback(() => adminUsers().then(setUd, () => {}), []);
   const load = useCallback(() => adminOverview().then(setOv, () => setErr(true)), []);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); loadUsers(); }, [load, loadUsers]);
+  const seen = admSeen();
   const date = (t: number | null) => (t ? new Date(t).toLocaleDateString(loc, { day: 'numeric', month: 'short', year: 'numeric' }) : L.none);
   const list = useMemo(() => {
     const n = q.trim().toLowerCase();
-    return (ov?.companies || []).filter((c) => !n || c.name.toLowerCase().includes(n) || c.owner.toLowerCase().includes(n));
-  }, [ov, q]);
+    return (ov?.companies || []).filter((c) => (!n || c.name.toLowerCase().includes(n) || c.owner.toLowerCase().includes(n)) && (st === 'all' || c.status === st));
+  }, [ov, q, st]);
 
   if (!app.admin || err) return <><div className="hd"><h2>{L.title}</h2></div><p className="empty">404</p></>;
   if (!ov) return <><div className="hd"><h2>{L.title}</h2></div><p className="empty">…</p></>;
@@ -80,46 +91,90 @@ export function Admin() {
   };
   const now = new Date();
 
+  const nNew = seen && ud ? ud.users.filter((u) => u.created > seen).length : 0;
+  const statuses = (['trial', 'active', 'grace', 'expired', 'none', 'free'] as CStatus[]).filter((x) => ov.companies.some((c) => c.status === x));
+  const tabs: [Tab, IconName, string, ReactNode][] = [
+    ['over', 'stats', L.tOver, null],
+    ['users', 'users', L.tUsers, nNew > 0 ? <em className="adm-dot">+{nNew}</em> : <i>{ud?.users.length ?? ''}</i>],
+    ['comp', 'team', L.tComp, <i>{ov.companies.length}</i>],
+    ['msg', 'bell', L.tMsg, null],
+    ['sales', 'trend', L.tSales, null],
+  ];
+
   return (
     <>
       <div className="hd"><h2>{L.title}</h2></div>
-      <Stats L={L} loc={loc} cur={ov.quarter.limit.currency} />
-      <AdminAnnounce />
-      <AdminUsers onChange={load} />
-      <div className="kpi" id="adm-state" style={{ marginBottom: 10 }}>
-        <small style={{ color: ov.billing ? 'var(--ok)' : 'var(--warn)', fontSize: 15 }}>{ov.billing ? L.on : L.off}</small>
-        <small style={{ marginTop: 6 }}>{ov.polar ? L.polar : L.noPolar} · {ov.webhook ? L.hook : L.noHook} · trial {ov.trialDays}d</small>
-      </div>
+      <nav className="adm-tabs" id="adm-tabs" role="tablist">
+        {tabs.map(([k, ic, label, extra]) => (
+          <button key={k} role="tab" data-tab={k} aria-selected={tab === k} onClick={() => setTab(k)}><span className="adm-ti"><Icon n={ic} />{extra}</span><span>{label}</span></button>
+        ))}
+      </nav>
 
-      <h3 className="sec"><Icon n="trend" /> {L.quarter}</h3>
-      <div className="kpi" id="adm-q" style={{ marginBottom: 10 }}>
-        {ov.quarter.sums.length ? ov.quarter.sums.map((s) => <b key={s.currency}>{price(s.amount, s.currency, loc)} <small style={{ display: 'inline' }}>· {s.n}</small></b>) : <b>0</b>}
-        <small style={{ marginTop: 6 }}>{L.limit}: {price(lim.amount, lim.currency, loc)} · {Math.round(share * 100)}%</small>
-        <div style={{ height: 8, borderRadius: 8, background: 'var(--line)', marginTop: 8, overflow: 'hidden' }}>
-          <div style={{ width: Math.min(100, share * 100) + '%', height: '100%', background: share >= 1 ? 'var(--bad)' : share >= 0.8 ? 'var(--warn)' : 'var(--grad)' }} />
-        </div>
-        {share >= 0.8 && <small style={{ marginTop: 6, color: share >= 1 ? 'var(--bad)' : 'var(--warn)' }}>{share >= 1 ? L.over : L.near}</small>}
-      </div>
-      <button className="btn ghost" style={{ marginBottom: 10 }} onClick={async () => {
-        const v = prompt(L.limit + ' (' + lim.currency + ')', String(lim.amount / 100));
-        const n = v == null ? NaN : Number(v.replace(',', '.').replace(/\s/g, ''));
-        if (!Number.isFinite(n) || n < 0) return;
-        try { await adminSetLimit(Math.round(n * 100), lim.currency); await load(); app.toast(L.done); } catch { app.toast(L.err); }
-      }}>{L.setLimit}</button>
+      {tab === 'over' && (
+        <>
+          <div className="kpi" id="adm-state" style={{ marginBottom: 10 }}>
+            <small style={{ color: ov.billing ? 'var(--ok)' : 'var(--warn)', fontSize: 15 }}>{ov.billing ? L.on : L.off}</small>
+            <small style={{ marginTop: 6 }}>{ov.polar ? L.polar : L.noPolar} · {ov.webhook ? L.hook : L.noHook} · trial {ov.trialDays}d</small>
+          </div>
+          {nNew > 0 && (
+            <button className="opt adm-go" id="adm-go-new" onClick={() => setTab('users')}>
+              <Icon n="users" /><span><b>+{nNew} {L.newU}</b><small>{L.open} → {L.tUsers}</small></span><Icon n="r" />
+            </button>
+          )}
+          <Stats L={L} loc={loc} cur={ov.quarter.limit.currency} go={setTab} />
+        </>
+      )}
 
-      <h3 className="sec"><Icon n="backup" /> {L.csv}</h3>
-      <div className="adm-act" style={{ marginBottom: 10 }}>
-        <button id="adm-csv" onClick={() => csv(qStart(now), Date.now() + 864e5, 'q')}>{L.thisQ}</button>
-        <button onClick={() => csv(qStart(now, 1), qStart(now), 'prev-q')}>{L.prevQ}</button>
-        <button onClick={() => csv(new Date(now.getFullYear(), 0, 1).getTime(), Date.now() + 864e5, String(now.getFullYear()))}>{L.year}</button>
-      </div>
+      {tab === 'users' && <AdminUsers d={ud} setD={setUd} load={loadUsers} onChange={load} />}
 
-      <h3 className="sec"><Icon n="team" /> {L.companies} · {ov.companies.length}</h3>
-      <input className="srch" type="search" placeholder={L.search} value={q} onChange={(e) => setQ(e.target.value)} />
-      {list.map((c) => <Row key={c.id} c={c} L={L} date={date} open={open === c.id} toggle={() => setOpen(open === c.id ? null : c.id)} reload={load} />)}
+      {tab === 'comp' && (
+        <>
+          <h3 className="sec"><Icon n="team" /> {L.companies} · {ov.companies.length}</h3>
+          <input className="srch" type="search" id="adm-csearch" placeholder={L.search} value={q} onChange={(e) => setQ(e.target.value)} />
+          <div className="adm-chips">
+            <button className={st === 'all' ? 'pri' : ''} onClick={() => setSt('all')}>{L.all} · {ov.companies.length}</button>
+            {statuses.map((x) => <button key={x} data-st={x} className={st === x ? 'pri' : ''} onClick={() => setSt(x)}>{L[x]} · {ov.companies.filter((c) => c.status === x).length}</button>)}
+          </div>
+          {!list.length && <p className="empty">{L.empty}</p>}
+          {list.slice(0, n).map((c) => <Row key={c.id} c={c} L={L} date={date} open={open === c.id} toggle={() => setOpen(open === c.id ? null : c.id)} reload={load} />)}
+          <More left={list.length - n} onMore={() => setN(n + PAGE)} L={L} />
+        </>
+      )}
+
+      {tab === 'msg' && <AdminAnnounce />}
+
+      {tab === 'sales' && (
+        <>
+          <h3 className="sec"><Icon n="trend" /> {L.quarter}</h3>
+          <div className="kpi" id="adm-q" style={{ marginBottom: 10 }}>
+            {ov.quarter.sums.length ? ov.quarter.sums.map((s) => <b key={s.currency}>{price(s.amount, s.currency, loc)} <small style={{ display: 'inline' }}>· {s.n}</small></b>) : <b>0</b>}
+            <small style={{ marginTop: 6 }}>{L.limit}: {price(lim.amount, lim.currency, loc)} · {Math.round(share * 100)}%</small>
+            <div style={{ height: 8, borderRadius: 8, background: 'var(--line)', marginTop: 8, overflow: 'hidden' }}>
+              <div style={{ width: Math.min(100, share * 100) + '%', height: '100%', background: share >= 1 ? 'var(--bad)' : share >= 0.8 ? 'var(--warn)' : 'var(--grad)' }} />
+            </div>
+            {share >= 0.8 && <small style={{ marginTop: 6, color: share >= 1 ? 'var(--bad)' : 'var(--warn)' }}>{share >= 1 ? L.over : L.near}</small>}
+          </div>
+          <button className="btn ghost" style={{ marginBottom: 10 }} onClick={async () => {
+            const v = prompt(L.limit + ' (' + lim.currency + ')', String(lim.amount / 100));
+            const x = v == null ? NaN : Number(v.replace(',', '.').replace(/\s/g, ''));
+            if (!Number.isFinite(x) || x < 0) return;
+            try { await adminSetLimit(Math.round(x * 100), lim.currency); await load(); app.toast(L.done); } catch { app.toast(L.err); }
+          }}>{L.setLimit}</button>
+
+          <h3 className="sec"><Icon n="backup" /> {L.csv}</h3>
+          <div className="adm-act" style={{ marginBottom: 10 }}>
+            <button id="adm-csv" onClick={() => csv(qStart(now), Date.now() + 864e5, 'q')}>{L.thisQ}</button>
+            <button onClick={() => csv(qStart(now, 1), qStart(now), 'prev-q')}>{L.prevQ}</button>
+            <button onClick={() => csv(new Date(now.getFullYear(), 0, 1).getTime(), Date.now() + 864e5, String(now.getFullYear()))}>{L.year}</button>
+          </div>
+        </>
+      )}
     </>
   );
 }
+
+type Tab = 'over' | 'users' | 'comp' | 'msg' | 'sales';
+type CStatus = AdminCompany['status'];
 
 type Ask = { kind: 'm1' | 'y1' | 't14' | 'revoke' } | { kind: 'undo'; a: AdminAction };
 const addMonths = (t: number, m: number) => { const d = new Date(t); d.setUTCMonth(d.getUTCMonth() + m); return d.getTime(); };
@@ -186,13 +241,13 @@ function Row({ c, L, date, open, toggle, reload }: { c: AdminCompany; L: typeof 
   const title = ask ? (ask.kind === 'undo' ? L.undo : ask.kind === 'revoke' ? L.revoke : L.give + ' ' + (ask.kind === 'm1' ? L.m1 : ask.kind === 'y1' ? L.y1 : L.t14)) : '';
   return (
     <div className="adm-row" data-adm={c.id}>
-      <button style={{ all: 'unset', cursor: 'pointer', display: 'grid', gap: 4 }} onClick={toggle}>
+      <button className="adm-rh" aria-expanded={open} onClick={toggle}>
         <b>{c.name} <span className={'st-' + c.status}>· {L[c.status]}</span></b>
         <small>{c.owner || '—'} · {c.members} {L.members} · {c.bookings} {L.bookings} · {L.seen} {date(c.lastSeen)}</small>
-        <small>{L.trialTo} {date(c.trialUntil)} · {L.paidTo} {date(c.paidUntil)}{c.plan ? ' · ' + c.plan : ''}{c.provider ? ' · ' + c.provider : ''}{c.sub ? ' · ' + c.sub : ''}</small>
       </button>
       {open && (
         <>
+          <small>{L.trialTo} {date(c.trialUntil)} · {L.paidTo} {date(c.paidUntil)}{c.plan ? ' · ' + c.plan : ''}{c.provider ? ' · ' + c.provider : ''}{c.sub ? ' · ' + c.sub : ''}</small>
           {ask ? (
             <div className="adm-ask" id="adm-ask">
               <b>{L.confirm}: {title}</b>
@@ -253,8 +308,9 @@ function buckets(st: AdminStats, range: Range, loc: string) {
   return out;
 }
 
-function Stats({ L, loc, cur }: { L: typeof RU; loc: string; cur: string }) {
+function Stats({ L, loc, cur, go }: { L: typeof RU; loc: string; cur: string; go: (t: Tab) => void }) {
   const [st, setSt] = useState<AdminStats | null>(null);
+  const [ch, setCh] = useState<'new' | 'all' | 'rev'>('new');
   const [range, setRange] = useState<Range>('d30');
   useEffect(() => { adminStats().then(setSt, () => {}); }, []);
   const view = useMemo(() => {
@@ -285,16 +341,21 @@ function Stats({ L, loc, cur }: { L: typeof RU; loc: string; cur: string }) {
         {(['d30', 'm6', 'y1r'] as Range[]).map((r) => <button key={r} role="tab" aria-selected={range === r} data-range={r} onClick={() => setRange(r)}>{L[r]}</button>)}
       </div>
       <div className="adm-tiles">
-        <div className="kpi"><small>{L.users}</small><b id="st-users">{nf(t.users)}</b><small style={{ color: view.added ? 'var(--ok)' : undefined }}>+{nf(view.added)} {L.inPeriod}</small></div>
+        <button className="kpi adm-tile" onClick={() => go('users')}><small>{L.users}</small><b id="st-users">{nf(t.users)}</b><small style={{ color: view.added ? 'var(--ok)' : undefined }}>+{nf(view.added)} {L.inPeriod}</small></button>
         <div className="kpi"><small>{L.act7}</small><b>{nf(t.active7)}</b><small>{L.act30}: {nf(t.active30)}</small></div>
-        <div className="kpi"><small>{L.comps}</small><b>{nf(t.companies)}</b><small>{nf(t.teams)} {L.teams}</small></div>
-        <div className="kpi"><small>{L.paying}</small><b>{nf(t.paying)}</b><small>{nf(t.trial)} {L.trials}</small></div>
+        <button className="kpi adm-tile" onClick={() => go('comp')}><small>{L.comps}</small><b>{nf(t.companies)}</b><small>{nf(t.teams)} {L.teams}</small></button>
+        <button className="kpi adm-tile" onClick={() => go('comp')}><small>{L.paying}</small><b>{nf(t.paying)}</b><small>{nf(t.trial)} {L.trials}</small></button>
         <div className="kpi"><small>{L.bookingsT}</small><b>{nf(t.bookings)}</b>{t.deleting > 0 ? <small>{t.deleting} {L.deleting}</small> : <small>&nbsp;</small>}</div>
-        <div className="kpi"><small>{L.revenue}</small><b>{money(view.revTotal)}</b><small>{L.inPeriod}</small></div>
+        <button className="kpi adm-tile" onClick={() => go('sales')}><small>{L.revenue}</small><b>{money(view.revTotal)}</b><small>{L.inPeriod}</small></button>
       </div>
-      <div className="kpi adm-chart"><small>{L.newUsers}</small><Chart id="ch-new" kind="bars" pts={view.newU} fmt={nf} int /></div>
-      <div className="kpi adm-chart"><small>{L.allUsers}</small><Chart id="ch-all" kind="line" pts={view.allU} fmt={nf} int /></div>
-      <div className="kpi adm-chart"><small>{L.revenue} ({cur})</small>{view.rev.some((p) => p.v !== 0) ? <Chart id="ch-rev" kind="bars" pts={view.rev} fmt={money} /> : <p className="empty" style={{ margin: '10px 0 4px' }}>{L.noRev}</p>}</div>
+      <div className="kpi adm-chart">
+        <div className="adm-chips adm-chs" role="tablist">
+          {([['new', L.newUsers], ['all', L.allUsers], ['rev', L.revenue + ' (' + cur + ')']] as const).map(([k, l]) => <button key={k} role="tab" data-ch={k} className={ch === k ? 'pri' : ''} onClick={() => setCh(k)}>{l}</button>)}
+        </div>
+        {ch === 'new' && <Chart id="ch-new" kind="bars" pts={view.newU} fmt={nf} int />}
+        {ch === 'all' && <Chart id="ch-all" kind="line" pts={view.allU} fmt={nf} int />}
+        {ch === 'rev' && (view.rev.some((p) => p.v !== 0) ? <Chart id="ch-rev" kind="bars" pts={view.rev} fmt={money} /> : <p className="empty" style={{ margin: '10px 0 4px' }}>{L.noRev}</p>)}
+      </div>
     </section>
   );
 }

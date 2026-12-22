@@ -679,3 +679,35 @@ main.gate{position:fixed;inset:0;height:auto;overflow-y:auto;overflow-x:hidden;-
 .adm-ann select{min-height:36px;padding:0 10px;border-radius:11px;border:1px solid var(--line);background:var(--card2);color:var(--ink);font:inherit;font-weight:600}
 .adm-row.off{opacity:.6}
 .adm-ann .adm-sw b{font-size:15px;display:block}
+/* Админка: вкладки и компактные списки */
+.adm-tabs{position:sticky;top:0;z-index:5;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -2px 14px;padding:6px 2px;background:var(--bg)}
+.adm-tabs::-webkit-scrollbar{display:none}
+.adm-tabs button{flex:0 0 auto;display:flex;align-items:center;gap:6px;min-height:42px;padding:0 14px;border-radius:13px;border:1px solid var(--line);background:var(--card);color:var(--mute);font:inherit;font-weight:700;white-space:nowrap;cursor:pointer}
+.adm-tabs button svg{width:18px;height:18px}
+.adm-tabs button[aria-selected=true]{background:var(--grad);border-color:transparent;color:#fff}
+.adm-ti{position:relative;display:inline-flex}
+.adm-tabs i,.adm-dot{position:absolute;left:12px;top:-7px;font-style:normal;font-size:10px;line-height:15px;min-width:15px;padding:0 4px;border-radius:8px;background:var(--card2);color:var(--ink);text-align:center}
+.adm-dot{background:#FF5C7A;color:#fff}
+.adm-tabs button[aria-selected=true] i{background:rgba(255,255,255,.25);color:#fff}
+@media(max-width:899px){
+  .adm-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;overflow:visible}
+  .adm-tabs button{flex-direction:column;justify-content:center;gap:3px;min-height:56px;padding:8px 2px 6px;font-size:11px;border-radius:12px}
+  .adm-tabs button span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+}
+@media(min-width:900px){.adm-tabs button{flex:1;justify-content:center}.adm-tabs i,.adm-dot{position:static;margin-left:4px}}
+.adm-chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-bottom:10px;padding-bottom:2px}
+.adm-chips::-webkit-scrollbar{display:none}
+.adm-chips button{flex:0 0 auto;min-height:36px;padding:0 12px;border-radius:11px;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-weight:600;white-space:nowrap;cursor:pointer}
+.adm-chips button.pri{background:var(--grad);border-color:transparent;color:#fff}
+.adm-chs{margin-bottom:4px}.adm-chs button{min-height:32px;font-size:13px}
+.adm-rh{all:unset;cursor:pointer;display:grid;gap:4px;position:relative;padding-right:22px}
+.adm-rh::after{content:'';position:absolute;right:2px;top:6px;width:8px;height:8px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);transition:transform .2s}
+.adm-rh[aria-expanded=true]::after{transform:rotate(-135deg);top:10px}
+.adm-more{width:100%;margin:2px 0 10px}
+.adm-tile{text-align:left;font:inherit;color:inherit;cursor:pointer}
+.adm-go{width:100%;text-align:left;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;margin-bottom:10px}
+.adm-sw-s{padding:10px 12px}.adm-sw-s b{font-size:14px}
+.adm-ann{position:relative}
+.adm-x{position:absolute;right:8px;top:8px;width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.adm-x svg{width:16px;height:16px}
+.adm-ann .adm-act:first-of-type{padding-right:42px}

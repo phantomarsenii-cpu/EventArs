@@ -4,6 +4,7 @@ import { Icon } from './Icon';
 import { AnnBody } from './AnnSheet';
 import { adminAnnActive, adminAnnounce, adminAnns, type AdminAnn, type AnnTexts } from '../lib/announce';
 import { LANGS } from '../i18n';
+import { More, PAGE } from './AdminUsers';
 
 /*
  * Админка: сообщение всем пользователям. Основной текст + переводы (каждый увидит на языке своего приложения).
@@ -15,7 +16,7 @@ const RU = {
   push: 'Отправить push-уведомление', pushHint: 'Push уйдёт на основном языке тем, у кого включены уведомления: {n}.', preview: 'Как увидят в приложении',
   send: 'Отправить', ask: 'Отправить сообщение всем: {n} польз.?', askPush: 'Push получат: {n}.', yes: 'Да, отправить', no: 'Отмена',
   sent: 'Отправлено', err: 'Не получилось', hist: 'Отправленные', none: 'Сообщений ещё не было', reads: 'прочитали {r} из {n}', withPush: 'с push',
-  hide: 'Скрыть', show: 'Показать снова', hidden: 'скрыто', need: 'Напишите заголовок или текст',
+  hide: 'Скрыть', show: 'Показать снова', hidden: 'скрыто', need: 'Напишите заголовок или текст', write: 'Написать новое сообщение', close: 'Свернуть', more: 'Показать ещё',
 };
 const EN: typeof RU = {
   h: 'Message to all users', title: 'Title', body: 'Message text', main: 'Main', addLang: '+ translation',
@@ -23,7 +24,7 @@ const EN: typeof RU = {
   push: 'Send a push notification', pushHint: 'Push goes in the main language to users with notifications on: {n}.', preview: 'How it looks in the app',
   send: 'Send', ask: 'Send this message to all {n} users?', askPush: 'Push recipients: {n}.', yes: 'Yes, send', no: 'Cancel',
   sent: 'Sent', err: 'Failed', hist: 'Sent messages', none: 'No messages yet', reads: 'read by {r} of {n}', withPush: 'with push',
-  hide: 'Hide', show: 'Show again', hidden: 'hidden', need: 'Write a title or text',
+  hide: 'Hide', show: 'Show again', hidden: 'hidden', need: 'Write a title or text', write: 'Write a new message', close: 'Collapse', more: 'Show more',
 };
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ''));
 
@@ -37,6 +38,8 @@ export function AdminAnnounce() {
   const [push, setPush] = useState(true);
   const [ask, setAsk] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [compose, setCompose] = useState(false);
+  const [n, setN] = useState(PAGE);
   const load = useCallback(() => adminAnns().then(setD, () => {}), []);
   useEffect(() => { load(); }, [load]);
   const cur = texts[tab] || { t: '', b: '' };
@@ -53,7 +56,7 @@ export function AdminAnnounce() {
       const clean: AnnTexts = {};
       for (const [k, v] of Object.entries(texts)) if (v.t.trim() || v.b.trim()) clean[k] = { t: v.t.trim(), b: v.b.trim() };
       await adminAnnounce(clean, push);
-      setTexts({ '*': { t: '', b: '' } }); setTab('*'); setAsk(false);
+      setTexts({ '*': { t: '', b: '' } }); setTab('*'); setAsk(false); setCompose(false);
       app.toast(L.sent);
       await load();
     } catch { app.toast(L.err); } finally { setBusy(false); }
@@ -62,7 +65,11 @@ export function AdminAnnounce() {
   return (
     <>
       <h3 className="sec" id="adm-ann"><Icon n="bell" /> {L.h}</h3>
-      <div className="kpi adm-ann" style={{ marginBottom: 10 }}>
+      {!compose ? (
+        <button className="btn pri" id="ann-new" style={{ width: '100%', marginBottom: 12 }} onClick={() => setCompose(true)}><Icon n="plus" />{L.write}</button>
+      ) : (
+      <div className="kpi adm-ann" style={{ marginBottom: 12 }}>
+        <button className="adm-x" aria-label={L.close} onClick={() => setCompose(false)}><Icon n="x" /></button>
         <div className="adm-act" style={{ marginTop: 0 }}>
           <button className={tab === '*' ? 'pri' : ''} onClick={() => setTab('*')}>{L.main}</button>
           {langs.map((l) => <button key={l} className={tab === l ? 'pri' : ''} data-lang={l} onClick={() => setTab(l)}>{l.toUpperCase()}</button>)}
@@ -96,8 +103,9 @@ export function AdminAnnounce() {
           </div>
         )}
       </div>
+      )}
       <small style={{ display: 'block', fontWeight: 700, margin: '4px 0 6px' }}>{L.hist}</small>
-      {!d ? <p className="empty">…</p> : !d.list.length ? <p className="empty">{L.none}</p> : d.list.map((a) => <Sent key={a.id} a={a} L={L} loc={loc} reload={load} />)}
+      {!d ? <p className="empty">…</p> : !d.list.length ? <p className="empty">{L.none}</p> : <>{d.list.slice(0, n).map((a) => <Sent key={a.id} a={a} L={L} loc={loc} reload={load} />)}<More left={d.list.length - n} onMore={() => setN(n + PAGE)} L={L} /></>}
     </>
   );
 }
