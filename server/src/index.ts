@@ -124,13 +124,21 @@ async function newSession(env: Env, uid: string) {
   return { token, user: { id: uid, email: u?.email || '', name: u?.name || '' }, ...(undo ? { undeleted: true } : {}) };
 }
 
+/** Метка источника: только латиница, цифры, «_.-», до 40 знаков. Аккаунт считается новым 30 минут после создания. */
+const cleanSrc = (v: unknown) => (typeof v === 'string' ? v.toLowerCase().replace(/[^a-z0-9_.-]/g, '').slice(0, 40) : '');
+const SRC_WINDOW = 30 * 60e3;
+
 /** Приложение меняет одноразовый код на долгую сессию. nonce защищает от подмены входа. */
 async function exchange(req: Request, env: Env) {
-  const b = await body<{ code?: string; nonce?: string }>(req);
+  const b = await body<{ code?: string; nonce?: string; src?: unknown; campaign?: unknown }>(req);
   if (!isStr(b.code, 100)) throw bad();
   const l = await env.DB.prepare('DELETE FROM logins WHERE code=? RETURNING user_id, nonce, created').bind(b.code).first<{ user_id: string; nonce: string | null; created: number }>();
   if (!l || Date.now() - l.created > LOGIN_TTL) throw new HttpError(401, 'code expired');
   if (!l.nonce || l.nonce !== b.nonce) throw new HttpError(401, 'nonce mismatch');
+  // метка соцсети, по ссылке из которой пришли (?utm_source=…): только новому аккаунту и только один раз
+  const src = cleanSrc(b.src);
+  if (src) await env.DB.prepare('UPDATE users SET src=?, src_campaign=? WHERE id=? AND src IS NULL AND created>?')
+    .bind(src, cleanSrc(b.campaign) || null, l.user_id, Date.now() - SRC_WINDOW).run();
   return json(await newSession(env, l.user_id));
 }
 

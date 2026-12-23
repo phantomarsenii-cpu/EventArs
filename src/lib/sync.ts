@@ -4,6 +4,7 @@ import { activeCompanyPref, companyDbName, db, delMeta, getMeta, isDemoId, setMe
 import { api, ApiError, getAuth, type Auth } from './api';
 import { cleanBooking, cleanVenue, cleanWait } from './backup';
 import { prefs } from './prefs';
+import { forgetSource, readSource } from './source';
 import type { Booking, Venue, Wait } from './types';
 
 /**
@@ -154,8 +155,10 @@ export function takeLoginFromUrl(): { code?: string; error?: boolean } {
 /** undeleted — вход отменил запрошенное удаление аккаунта (14 дней ещё не прошли). */
 export async function completeLogin(code: string): Promise<Auth & { undeleted?: boolean }> {
   const nonce = prefs.get('loginNonce') || '';
-  const r = await api<{ token: string; user: { id: string; email: string; name: string }; undeleted?: boolean }>('/auth/exchange', { body: { code, nonce } });
+  const src = readSource();
+  const r = await api<{ token: string; user: { id: string; email: string; name: string }; undeleted?: boolean }>('/auth/exchange', { body: { code, nonce, ...(src || {}) } });
   prefs.del('loginNonce');
+  forgetSource();
   const auth: Auth = { token: r.token, email: r.user.email, name: r.user.name, id: r.user.id };
   await setMeta('auth', auth);
   await setMeta(K.cursor, 0); // после входа забираем из облака всё

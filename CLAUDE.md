@@ -122,6 +122,13 @@
 - Роль выбирается кнопками `.seg.tm-role` (`[data-role]`), не системным `<select>`.
 - Название компании по умолчанию — имя владельца из Google; в карточке компании подсказка и кнопка `#tm-rename`, в «Аккаунте» строка `#acc-company`.
 
+## Откуда пришёл пользователь (метки соцсетей, 23.12.2026)
+- Ссылки в био: apstudiomobile.pl/go/eventars-tt|-ig|-fb|-yt (репозиторий AP-STUDIO, `go/`) ведут на `…/eventars/?utm_source=tiktok|instagram|facebook|youtube&utm_medium=social&utm_campaign=bio` и считают переходы (отдельный воркер go-stats, не этот сервер).
+- Приложение при запуске запоминает первую метку на 30 дней (`src/lib/source.ts`, localStorage `eventars.src`) и отдаёт её в `/auth/exchange` (`src`, `campaign`), после входа забывает.
+- Сервер пишет `users.src`/`src_campaign` (миграция 0013) только новому аккаунту (создан не раньше 30 минут назад) и только если метки ещё нет. Метка очищается: латиница, цифры, `_.-`, до 40 знаков.
+- Админка: метка у пользователя («Аккаунты») и блок «Откуда пришли новые» в «Обзоре» (`/admin/stats` → `sources`). Тест: `server/test/source.mjs` (нужен `ADMIN_EMAILS=boss@gmail.com` в `.dev.vars`), `src/lib/source.test.ts`.
+- Политика конфиденциальности упоминает сохранение названия соцсети (обе копии: `public/privacy.html` и AP-STUDIO `eventars/privacy/`).
+
 ## Подписки (Polar)
 - Сервер: `server/src/billing.ts`, миграция `0006_billing.sql`. Выключатель — переменная `BILLING` в `wrangler.toml` (`"off"`: у всех статус `free`, полный доступ, планы не показываются, админка отдаёт 404).
 - Секреты: `POLAR_TOKEN` (Organization Access Token), `POLAR_WEBHOOK_SECRET`, `ADMIN_EMAILS` (через запятую). `POLAR_API` — для песочницы `https://sandbox-api.polar.sh/v1`. `TRIAL_DAYS` — пробный период (14).

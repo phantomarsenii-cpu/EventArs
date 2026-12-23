@@ -5,6 +5,7 @@ import { Icon } from '../components/Icon';
 import type { IconName } from '../components/iconPaths';
 import { AdminUsers, admSeen, adminUsers, More, PAGE, type UsersData } from '../components/AdminUsers';
 import { AdminAnnounce } from '../components/AdminAnnounce';
+import { srcName } from '../lib/admin';
 import { adminExtend, adminHistory, adminOverview, adminPayments, adminRevoke, adminSetLimit, adminStats, adminUndo, paymentsCsv, price, type AdminAction, type AdminCompany, type AdminOverview, type AdminStats } from '../lib/billing';
 
 /*
@@ -26,6 +27,7 @@ const RU = {
   aExtend: 'Выдано', aTrial: 'Пробный период', aRevoke: 'Доступ отозван', pays: 'Платежи', refundW: 'возврат',
   stats: 'Статистика', d30: '30 дней', m6: '6 месяцев', y1r: 'Год', users: 'Пользователи', inPeriod: 'за период', act7: 'Активны за 7 дней', act30: 'Активны за 30 дней',
   comps: 'Компании', teams: 'команд', paying: 'Платят', trials: 'на пробном', bookingsT: 'Броней в облаке', newUsers: 'Новые пользователи', allUsers: 'Всего пользователей', revenue: 'Выручка', noRev: 'Оплат за этот период нет', deleting: 'аккаунтов ждут удаления',
+  srcT: 'Откуда пришли новые', noSrc: 'без метки', noSrcHint: 'Метка — по ссылкам apstudiomobile.pl/go/eventars-tt, -ig, -fb, -yt. Записывается с 23.12.2026, при первом входе.', noNew: 'Новых пользователей за период нет',
   tOver: 'Обзор', tUsers: 'Аккаунты', tComp: 'Компании', tMsg: 'Сообщения', tSales: 'Продажи', all: 'Все', more: 'Показать ещё', empty: 'Ничего не найдено', newU: 'новых с прошлого захода', open: 'Открыть',
 };
 const EN: typeof RU = {
@@ -42,6 +44,7 @@ const EN: typeof RU = {
   aExtend: 'Given', aTrial: 'Trial', aRevoke: 'Access revoked', pays: 'Payments', refundW: 'refund',
   stats: 'Statistics', d30: '30 days', m6: '6 months', y1r: 'Year', users: 'Users', inPeriod: 'in period', act7: 'Active in 7 days', act30: 'Active in 30 days',
   comps: 'Companies', teams: 'teams', paying: 'Paying', trials: 'on trial', bookingsT: 'Bookings in the cloud', newUsers: 'New users', allUsers: 'Total users', revenue: 'Revenue', noRev: 'No payments in this period', deleting: 'accounts pending deletion',
+  srcT: 'Where new users came from', noSrc: 'no tag', noSrcHint: 'Tag comes from apstudiomobile.pl/go/eventars-tt, -ig, -fb, -yt links. Recorded since 23 Dec 2026, on first sign-in.', noNew: 'No new users in this period',
   tOver: 'Overview', tUsers: 'Accounts', tComp: 'Companies', tMsg: 'Messages', tSales: 'Sales', all: 'All', more: 'Show more', empty: 'Nothing found', newU: 'new since last visit', open: 'Open',
 };
 
@@ -328,7 +331,10 @@ function Stats({ L, loc, cur, go }: { L: typeof RU; loc: string; cur: string; go
       allU.push({ label: b.label, v: acc });
       rev.push({ label: b.label, v: sum(pay, b.from, b.to) / 100 });
     }
-    return { newU, allU, rev, added: acc - before, revTotal: rev.reduce((s, p) => s + p.v, 0) };
+    const from = bs[0].from, to = bs[bs.length - 1].to, bySrc = new Map<string, number>();
+    for (const r of st.sources || []) if (r.d >= from && r.d < to) bySrc.set(r.src, (bySrc.get(r.src) || 0) + r.n);
+    const src = [...bySrc].sort((a, b) => (a[0] === '') !== (b[0] === '') ? (a[0] === '' ? 1 : -1) : b[1] - a[1]);
+    return { newU, allU, rev, src, added: acc - before, revTotal: rev.reduce((s, p) => s + p.v, 0) };
   }, [st, range, loc, cur]);
   if (!st || !view) return <><h3 className="sec"><Icon n="stats" /> {L.stats}</h3><p className="empty">…</p></>;
   const t = st.totals;
@@ -355,6 +361,17 @@ function Stats({ L, loc, cur, go }: { L: typeof RU; loc: string; cur: string; go
         {ch === 'new' && <Chart id="ch-new" kind="bars" pts={view.newU} fmt={nf} int />}
         {ch === 'all' && <Chart id="ch-all" kind="line" pts={view.allU} fmt={nf} int />}
         {ch === 'rev' && (view.rev.some((p) => p.v !== 0) ? <Chart id="ch-rev" kind="bars" pts={view.rev} fmt={money} /> : <p className="empty" style={{ margin: '10px 0 4px' }}>{L.noRev}</p>)}
+      </div>
+      <div className="kpi adm-src" id="adm-src">
+        <small>{L.srcT} · {L[range]}</small>
+        {view.src.length ? view.src.map(([k, n]) => (
+          <div className="adm-src-row" key={k || '-'} data-src={k}>
+            <span>{k ? srcName(k) : L.noSrc}</span>
+            <i style={{ width: Math.max(4, Math.round((n / Math.max(...view.src.map((x) => x[1]))) * 100)) + '%' }} className={k ? '' : 'none'} />
+            <b>{nf(n)}</b>
+          </div>
+        )) : <p className="empty" style={{ margin: '6px 0 2px' }}>{L.noNew}</p>}
+        <small className="adm-src-hint">{L.noSrcHint}</small>
       </div>
     </section>
   );
