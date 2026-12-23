@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../state';
 import { Icon } from './Icon';
-import { adminDeleteUser, adminNotifyNew, adminUndeleteUser, adminUsers, type AdminUser } from '../lib/admin';
+import { adminDeleteUser, adminNotifyNew, adminUndeleteUser, adminUsers, srcName, type AdminUser } from '../lib/admin';
 
 /*
  * Админка: пользователи. Новые с прошлого захода выделены. Тестовые аккаунты можно удалить —
@@ -111,6 +111,7 @@ function User({ u, L, date, fresh, open, toggle, reload }: { u: AdminUser; L: ty
         <b>{u.name || u.email || u.id}
           {fresh && <span className="adm-tag new">{L.isNew}</span>}
           {u.admin && <span className="adm-tag">{L.adminB}</span>}
+          {u.src && <span className="adm-tag src" data-src={u.src}>{srcName(u.src)}</span>}
           {u.deleteAt && <span className="adm-tag bad">{L.delAt} {date(u.deleteAt)}</span>}
         </b>
         <small>{u.email || '—'} · {L.created} {date(u.created)}</small>

@@ -470,6 +470,13 @@ main{overflow-x:hidden}
 .adm-tiles .kpi{padding:12px 14px}
 .adm-tiles .kpi small{font-size:13px}
 .adm-chart{margin-bottom:8px;padding-bottom:8px}
+.adm-src{margin-bottom:8px;padding:12px 14px;display:grid;gap:8px}
+.adm-src>small:first-child{font-size:13px}
+.adm-src-row{display:grid;grid-template-columns:96px 1fr auto;align-items:center;gap:10px;font-size:14px}
+.adm-src-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adm-src-row i{display:block;height:10px;border-radius:5px;background:var(--grad)}
+.adm-src-row i.none{background:var(--card2)}
+.adm-src-hint{color:var(--mute);font-size:12px}
 .chart{position:relative;margin-top:6px;touch-action:pan-y}
 .chart svg{display:block;overflow:visible}
 .chart-tip{position:absolute;top:-6px;transform:translateX(-50%);pointer-events:none;background:#0E1330;border:1px solid var(--line);border-radius:10px;padding:5px 9px;display:grid;text-align:center;box-shadow:0 8px 20px rgba(0,0,0,.45);white-space:nowrap}
@@ -663,6 +670,7 @@ main.gate{position:fixed;inset:0;height:auto;overflow-y:auto;overflow-x:hidden;-
 .adm-tag{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:8px;font-size:12px;font-weight:700;background:var(--card2);color:var(--mute);vertical-align:2px}
 .adm-tag.new{background:var(--grad);color:#fff}
 .adm-tag.bad{background:rgba(229,72,77,.18);color:#FF8A8F}
+.adm-tag.src{background:rgba(124,92,255,.18);color:#B9A8FF}
 .adm-new{font-size:14px;color:var(--vi2);font-weight:700}
 .adm-sw{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:start;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px;cursor:pointer}
 .adm-sw input{width:20px;height:20px;accent-color:var(--vi);margin-top:2px}

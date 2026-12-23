@@ -6,6 +6,7 @@ import '@fontsource/manrope/700.css';
 import '@fontsource/manrope/800.css';
 import './styles/index.css';
 import './lib/install'; // ловим предложение установки до запуска приложения
+import { rememberSource } from './lib/source';
 import { AppProvider } from './state';
 import { App } from './App';
 import { Moved } from './components/Moved';
@@ -14,6 +15,8 @@ import { LoginGate } from './components/LoginGate';
 import { useApp } from './state';
 import { cloudOn } from './lib/api';
 import { browserLang, isLang, loadLang } from './i18n';
+
+rememberSource(); // метка соцсети из ссылки (?utm_source=…) — для статистики источников в админке
 import { prefs } from './lib/prefs';
 
 /** Без входа через Google приложением не пользуются: сначала окно входа. */

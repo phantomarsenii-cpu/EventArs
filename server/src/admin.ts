@@ -12,7 +12,7 @@ const adminEmails = (env: Env) => (env.ADMIN_EMAILS || '').split(',').map((s) =>
 
 export async function users(env: Env) {
   const r = await env.DB.prepare(
-    `SELECT u.id, u.email, u.name, u.created, u.delete_at,
+    `SELECT u.id, u.email, u.name, u.created, u.delete_at, u.src,
             (SELECT max(s.used) FROM sessions s WHERE s.user_id=u.id) AS last_seen,
             (SELECT count(*) FROM companies c WHERE c.owner_id=u.id) AS owned,
             (SELECT count(*) FROM members m WHERE m.user_id=u.id AND m.role<>'owner') AS joined,
@@ -20,13 +20,13 @@ export async function users(env: Env) {
             (SELECT count(*) FROM records x JOIN companies c3 ON c3.id=x.company_id WHERE c3.owner_id=u.id AND x.kind='venue' AND x.deleted=0) AS venues,
             (SELECT count(*) FROM devices d WHERE d.user_id=u.id) AS devices
      FROM users u ORDER BY u.created DESC LIMIT 5000`,
-  ).all<{ id: string; email: string | null; name: string | null; created: number; delete_at: number | null; last_seen: number | null; owned: number; joined: number; bookings: number; venues: number; devices: number }>();
+  ).all<{ id: string; email: string | null; name: string | null; created: number; delete_at: number | null; src: string | null; last_seen: number | null; owned: number; joined: number; bookings: number; venues: number; devices: number }>();
   const admins = adminEmails(env);
   const n = await env.DB.prepare("SELECT value FROM kv WHERE key='notifyNewUsers'").first<{ value: string }>();
   return {
     notifyNew: n ? n.value !== '0' : true,
     users: r.results.map((u) => ({
-      id: u.id, email: u.email || '', name: u.name || '', created: u.created, deleteAt: u.delete_at, lastSeen: u.last_seen,
+      id: u.id, email: u.email || '', name: u.name || '', created: u.created, deleteAt: u.delete_at, src: u.src || '', lastSeen: u.last_seen,
       owned: u.owned, joined: u.joined, bookings: u.bookings, venues: u.venues, devices: u.devices, admin: admins.includes((u.email || '').toLowerCase()),
     })),
   };

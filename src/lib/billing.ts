@@ -57,6 +57,8 @@ export interface AdminStats {
   totals: { users: number; companies: number; teams: number; bookings: number; paying: number; trial: number; active7: number; active30: number; deleting: number };
   base: { users: number; companies: number };
   users: { d: number; n: number }[]; companies: { d: number; n: number }[]; payments: { d: number; currency: string; n: number }[];
+  /** новые пользователи по дням и метке соцсети ('' — без метки); у старого сервера поля нет */
+  sources?: { d: number; src: string; n: number }[];
 }
 export const adminRevoke = async (company: string, b: { refund?: number; currency?: string; note?: string }) => api(`/admin/companies/${e(company)}/revoke`, { body: b, auth: await authed() });
 export const adminHistory = async (company: string) => api<{ actions: AdminAction[]; payments: { id: string; provider: string; amount: number; currency: string; plan: string | null; created: number; note: string | null }[] }>(`/admin/companies/${e(company)}/history`, { auth: await authed() });

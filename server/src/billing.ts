@@ -359,13 +359,15 @@ export async function adminStats(env: BillEnv, now = Date.now()) {
     one<{ n: number }>('SELECT count(*) AS n FROM users WHERE delete_at IS NOT NULL'),
   ]);
   const [uBase, cBase] = await Promise.all([one<{ n: number }>('SELECT count(*) AS n FROM users WHERE created<?', from), one<{ n: number }>('SELECT count(*) AS n FROM companies WHERE created<?', from)]);
-  const [uDays, cDays, pDays] = await Promise.all([
+  const [uDays, cDays, pDays, sDays] = await Promise.all([
     days('SELECT created / 86400000 AS d, count(*) AS n FROM users WHERE created>=? GROUP BY d'),
     days('SELECT created / 86400000 AS d, count(*) AS n FROM companies WHERE created>=? GROUP BY d'),
     env.DB.prepare('SELECT created / 86400000 AS d, currency, sum(amount) AS n FROM payments WHERE created>=? GROUP BY d, currency').bind(from).all<{ d: number; currency: string; n: number }>().then((r) => r.results),
+    // новые пользователи по дням и по метке соцсети (users.src, '' — без метки)
+    env.DB.prepare("SELECT created / 86400000 AS d, coalesce(src, '') AS src, count(*) AS n FROM users WHERE created>=? GROUP BY d, src").bind(from).all<{ d: number; src: string; n: number }>().then((r) => r.results),
   ]);
   return {
     now, totals: { users: users.n, companies: companies.n, teams: teams.n, bookings: bookings.n, paying: paying.n, trial: trial.n, active7: a7.n, active30: a30.n, deleting: deleting.n },
-    base: { users: uBase.n, companies: cBase.n }, users: uDays, companies: cDays, payments: pDays,
+    base: { users: uBase.n, companies: cBase.n }, users: uDays, companies: cDays, payments: pDays, sources: sDays,
   };
 }
