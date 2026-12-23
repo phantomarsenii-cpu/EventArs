@@ -76,9 +76,8 @@ export function Calendar() {
 
   const pickDay = (ds: string) => {
     app.setSelD(ds);
-    const dd = pd(ds), n = dd.getFullYear() * 12 + dd.getMonth();
     if (desk) return app.openSheet(<DaySheet ds={ds} />, 'day');
-    if (n !== cur) return app.setCur(n, n > cur ? 1 : -1);
+    // день соседнего месяца (серые числа по краям) — показываем его брони здесь же, месяц не перелистываем
     requestAnimationFrame(() => {
       const p = dayRef.current;
       if (!p) return;
