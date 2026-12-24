@@ -1,7 +1,7 @@
-import { useState, type CSSProperties } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { useApp } from '../state';
 import { useI18n } from '../i18n';
-import { Icon } from '../components/Icon';
+import { Icon, type IconName } from '../components/Icon';
 import { newId, venueOf } from '../lib/booking';
 import { shrink } from '../lib/image';
 import { EZ, motion } from '../lib/motion';
@@ -46,6 +46,8 @@ export function VenueForm({ id, hint }: { id?: string; hint?: string }) {
       <form id="vf" noValidate onSubmit={save}>
         <label className="fld"><span>{t('venueName')}</span><input id="v-name" value={v.name} onChange={(e) => { set('name', e.target.value); setErr(''); }} /></label>
         <label className="fld"><span>{t('capacity')}</span><input id="v-cap" type="number" min={1} inputMode="numeric" value={cap} onChange={(e) => setCap(e.target.value)} /></label>
+        <div className="checks"><label><input type="checkbox" id="v-on" checked={v.on} onChange={(e) => set('on', e.target.checked)} />{t('activeVenue')}</label></div>
+        <Fold id="v-look" icon="star" title={t('vf_look')} sub={t('vf_lookS')}>
         <div className="fld"><span>{t('color')}</span><div className="sw">
           {COLORS.map((c) => <label key={c}><input type="radio" name="v-color" value={c} checked={c === v.color} aria-label={c} onChange={() => set('color', c)} /><span style={{ '--c': c } as CSSProperties} /></label>)}
         </div></div>
@@ -54,6 +56,8 @@ export function VenueForm({ id, hint }: { id?: string; hint?: string }) {
         </div></div>
         <label className="fld"><span>{t('photo')}</span><input id="v-photo" type="file" accept="image/*" onChange={(e) => shrink(e.target.files?.[0], 1200).then((u) => u && set('photo', u))} /></label>
         <div id="v-pp">{/^data:image\//.test(v.photo) && <img className="bigimg" src={v.photo} alt="" />}</div>
+        </Fold>
+        <Fold id="v-more" icon="list" title={t('vf_more')} sub={v.feat.length ? v.feat.map((f) => t(('fe_' + f) as 'fe_tables')).join(', ') : t('vf_moreS')}>
         <div className="fld"><span>{t('equipment')}</span><div className="checks">
           {FEATS.map((fe) => (
             <label key={fe}><input type="checkbox" name="v-feat" value={fe} checked={v.feat.includes(fe)}
@@ -61,7 +65,7 @@ export function VenueForm({ id, hint }: { id?: string; hint?: string }) {
           ))}
         </div></div>
         <label className="fld"><span>{t('description')}</span><textarea id="v-desc" value={v.desc} onChange={(e) => set('desc', e.target.value)} /></label>
-        <div className="checks"><label><input type="checkbox" id="v-on" checked={v.on} onChange={(e) => set('on', e.target.checked)} />{t('activeVenue')}</label></div>
+        </Fold>
         {id && <IcalPanel venue={id} />}
         <p className="err" id="v-err" role="alert">{err}</p>
         <div className="acts">
@@ -76,5 +80,20 @@ export function VenueForm({ id, hint }: { id?: string; hint?: string }) {
         </div>
       </form>
     </>
+  );
+}
+
+/** Свёрнутый раздел формы: заголовок с подписью, содержимое — по нажатию. */
+function Fold({ id, icon, title, sub, children }: { id: string; icon: IconName; title: string; sub: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="ic fold">
+      <button type="button" className="opt perm-tg" id={id} aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Icon n={icon} />
+        <span><b>{title}</b><small>{sub}</small></span>
+        <i className="perm-chev" aria-hidden="true"><Icon n="r" /></i>
+      </button>
+      {open && <div className="fold-b">{children}</div>}
+    </div>
   );
 }

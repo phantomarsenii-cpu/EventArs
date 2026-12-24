@@ -740,3 +740,14 @@ main.gate{position:fixed;inset:0;height:auto;overflow-y:auto;overflow-x:hidden;-
 /* на компьютере название раздела уже есть в шапке — не повторяем его */
 @media(min-width:900px){.hd.pg{justify-content:flex-end;padding-top:0}.hd.pg>h2{display:none}.hd.pg:not(:has(>:not(h2))){display:none}}
 .li small.perms{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* помещения списком: миниатюра фото/цвета со значком */
+.vlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));column-gap:10px}
+.li.vrow{grid-template-columns:56px minmax(0,1fr) auto}
+.vth{position:relative;width:56px;height:56px;border-radius:14px;overflow:hidden;background:var(--c)}
+.vth>svg,.vth>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.vth>i{position:absolute;right:3px;bottom:3px;width:22px;height:22px;border-radius:8px;background:rgba(10,14,31,.72);display:grid;place-items:center;color:#fff}
+.vth>i .i{width:14px;height:14px}
+.li.vrow.off{opacity:.6}
+.fold{margin-bottom:10px}.fold-b{padding:12px 2px 2px}
+.cl-let{font-weight:800;color:var(--mute);font-size:13px;margin:12px 6px 6px}
+@media(max-width:899px){.hd.pg>.btn{flex:1 1 100%}}

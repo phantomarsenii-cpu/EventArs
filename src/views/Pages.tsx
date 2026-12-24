@@ -10,7 +10,7 @@ import { Hall } from '../components/Hall';
 import { EvCard } from '../components/EvCard';
 import { byStart, clients, monthBookings, occDays, telOf } from '../lib/booking';
 import { isDemo } from '../lib/demo';
-import { pd } from '../lib/dates';
+import { pd, ymd } from '../lib/dates';
 import { VenueForm } from '../sheets/VenueForm';
 import { BackupSheet } from '../sheets/Backup';
 import { TrashSheet } from '../sheets/Trash';
@@ -22,6 +22,7 @@ import { isDemoId } from '../db/db';
 import { ContactsSheet } from '../components/Contacts';
 import { SalesSheet } from '../components/SalesReport';
 import { receivedIn } from '../lib/pay';
+import type { Booking } from '../lib/types';
 import { insights, type Tip } from '../lib/insights';
 
 /** Статистика месяца: суммы, загрузка помещений. */
@@ -98,24 +99,55 @@ export function Venues() {
   const { t } = useI18n();
   const { data, cur } = app;
   const mb = monthBookings(data.bookings, Math.floor(cur / 12), cur % 12);
+  const on = data.venues.filter((v) => v.on), off = data.venues.filter((v) => !v.on);
+  const row = (v: (typeof data.venues)[number]) => (
+    <button key={v.id} className={'li vrow' + (v.on ? '' : ' off')} data-id={v.id} onClick={() => app.openSheet(<VenueSheet id={v.id} />, 'venue-view')}>
+      <span className="vth" style={{ '--c': v.color } as CSSProperties}><Hall v={v} /><i><Icon n={v.icon || 'venues'} /></i></span>
+      <span style={{ minWidth: 0 }}><b>{v.name}</b><small>{t('upTo', { n: v.cap })} · {t('bookingsMonth', { n: mb.filter((b) => b.venue === v.id).length })}</small></span>
+      <Icon n="r" />
+    </button>
+  );
   return (
     <>
-      <div className="hd pg"><h2>{t('nav_venues')}</h2>{app.can.venues && <button className="btn pri" onClick={() => app.openSheet(<VenueForm />, 'venue')}><Icon n="plus" />{t('addVenue')}</button>}</div>
+      <div className="hd pg"><h2>{t('nav_venues')}</h2>{app.can.venues && <button className="btn pri" id="v-add" onClick={() => app.openSheet(<VenueForm />, 'venue')}><Icon n="plus" />{t('addVenue')}</button>}</div>
       {!data.venues.length && <p className="empty">{t('emptyVenues')}</p>}
-      <div className="vgrid">
-        {data.venues.map((v) => (
-          <button key={v.id} className={'venue' + (v.on ? '' : ' off')} data-id={v.id} onClick={() => app.openSheet(<VenueForm id={v.id} />, 'venue')}>
-            <div className="hero"><Hall v={v} /><div className="tg"><span className="vtag" style={{ '--c': v.color } as CSSProperties}>{v.name}</span></div></div>
-            <div className="bd">
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><Icon n={v.icon || 'venues'} /><b>{t('upTo', { n: v.cap })}</b>{!v.on && <span className="mute"> · {t('disabled')}</span>}</div>
-              <div className="mute" style={{ fontSize: 14, marginTop: 4 }}>{t('bookingsMonth', { n: mb.filter((b) => b.venue === v.id).length })}</div>
-              {v.desc && <div style={{ marginTop: 6 }}>{v.desc}</div>}
-              <div className="tags">{v.feat.map((f) => <span key={f}>{t(('fe_' + f) as 'fe_tables')}</span>)}</div>
-            </div>
-          </button>
-        ))}
-      </div>
-      <p className="note">{t(cloudOn() ? 'demoCloud' : 'demo')}</p>
+      <div className="vlist">{on.map(row)}</div>
+      {off.length > 0 && <><h3 className="sec set-g">{t('vl_off')}</h3><div className="vlist">{off.map(row)}</div></>}
+      <p className="set-foot">{t(cloudOn() ? 'demoCloud' : 'demo')}</p>
+    </>
+  );
+}
+
+/** Помещение: фото, вместимость, оснащение, ближайшие брони; «Изменить» — форма. */
+function VenueSheet({ id }: { id: string }) {
+  const app = useApp();
+  const { t } = useI18n();
+  const v = app.data.venues.find((x) => x.id === id);
+  if (!v) return null;
+  const today = ymd(new Date());
+  const next = app.data.bookings.filter((b) => b.venue === id && b.status !== 'cancelled' && b.date >= today).sort(byStart);
+  return (
+    <>
+      <div className="hero" style={{ height: 150, marginBottom: 12 }}><Hall v={v} /><div className="tg"><span className="vtag" style={{ '--c': v.color } as CSSProperties}>{v.name}</span></div></div>
+      <h2 style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Icon n={v.icon || 'venues'} />{v.name}</h2>
+      <p className="acc-note" style={{ marginTop: 4 }}>{t('upTo', { n: v.cap })}{!v.on && ' · ' + t('disabled')}</p>
+      {v.desc && <p style={{ margin: '8px 0' }}>{v.desc}</p>}
+      {v.feat.length > 0 && <div className="tags" style={{ marginBottom: 6 }}>{v.feat.map((f) => <span key={f}>{t(('fe_' + f) as 'fe_tables')}</span>)}</div>}
+      <h3 className="sec set-g">{t('vl_next')}{next.length ? ' · ' + next.length : ''}</h3>
+      {next.length ? <ShowMore list={next} /> : <p className="empty">{t('vl_none')}</p>}
+      {app.can.venues && <button className="btn ghost" id="v-edit" style={{ width: '100%', marginTop: 10 }} onClick={() => app.openSheet(<VenueForm id={id} />, 'venue')}><Icon n="edit" />{t('edit')}</button>}
+    </>
+  );
+}
+
+/** Первые 3 брони и кнопка «Показать все». */
+function ShowMore({ list }: { list: Booking[] }) {
+  const { t } = useI18n();
+  const [all, setAll] = useState(false);
+  return (
+    <>
+      {(all ? list : list.slice(0, 3)).map((b) => <EvCard key={b.id} b={b} />)}
+      {!all && list.length > 3 && <button className="btn ghost" style={{ width: '100%' }} onClick={() => setAll(true)}>{t('cl_all', { n: list.length })}</button>}
     </>
   );
 }
@@ -128,32 +160,56 @@ export function Clients() {
   const all = clients(app.data.bookings, loc);
   const ql = q.trim().toLowerCase(), qd = ql.replace(/\D/g, '');
   const l = all.filter((c) => !ql || c.name.toLowerCase().includes(ql) || (qd && c.k.includes(qd)));
-  const open = (k: string) => {
-    const c = all.find((x) => x.k === k);
-    if (!c) return;
-    app.openSheet(
-      <>
-        <h2>{c.name}</h2>
-        <div className="rows"><div className="r"><Icon n="phone" /><span>{c.phone}</span>{c.phone && <a className="callb" href={'tel:' + telOf(c.phone)} aria-label={t('call')}><Icon n="phone" /></a>}</div></div>
-        <h3 className="sec">{t('history')}</h3>
-        {[...c.list].sort(byStart).reverse().map((b) => <EvCard key={b.id} b={b} />)}
-      </>,
-      'client',
-    );
-  };
+  // по первой букве — легче листать длинный список
+  const groups: [string, typeof l][] = [];
+  for (const c of l) {
+    const ch = (c.name.trim().charAt(0) || '#').toLocaleUpperCase(loc);
+    const g = groups[groups.length - 1];
+    if (g && g[0] === ch) g[1].push(c); else groups.push([ch, [c]]);
+  }
+  const big = !ql && l.length > 12;
   return (
     <>
       <div className="hd pg"><h2>{t('nav_clients')}</h2></div>
       <input className="srch" id="q" type="search" autoComplete="off" placeholder={t('search')} value={q} onChange={(e) => setQ(e.target.value)} />
+      {l.length > 0 && <h3 className="sec set-g">{t('cl_count', { n: l.length })}</h3>}
       <div className="list" id="clist">
-        {l.length ? l.map((c) => (
-          <button className="li" key={c.k} onClick={() => open(c.k)}>
-            <span className="av">{c.name.split(/\s+/).map((w) => w[0] || '').join('').slice(0, 2).toUpperCase()}</span>
-            <span><b>{c.name}</b><small>{c.phone} · {plural(c.list.length, 'booking')}</small></span>
-            <b style={{ whiteSpace: 'nowrap' }}>{money(c.sum)}</b>
-          </button>
+        {l.length ? groups.map(([ch, cs]) => (
+          <div key={ch}>
+            {big && <div className="cl-let">{ch}</div>}
+            {cs.map((c) => (
+              <button className="li" key={c.k} onClick={() => app.openSheet(<ClientSheet k={c.k} />, 'client')}>
+                <span className="av">{c.name.split(/\s+/).map((w) => w[0] || '').join('').slice(0, 2).toUpperCase()}</span>
+                <span style={{ minWidth: 0 }}><b>{c.name}</b><small>{plural(c.list.length, 'booking')}</small></span>
+                <b style={{ whiteSpace: 'nowrap' }}>{money(c.sum)}</b>
+              </button>
+            ))}
+          </div>
         )) : <p className="empty">{t('noClients')}</p>}
       </div>
+    </>
+  );
+}
+
+/** Клиент: телефон с кнопкой звонка, итоги, ближайшие и прошлые брони (по 3, остальные по кнопке). */
+function ClientSheet({ k }: { k: string }) {
+  const app = useApp();
+  const { t, money, loc } = useI18n();
+  const c = clients(app.data.bookings, loc).find((x) => x.k === k);
+  if (!c) return null;
+  const today = ymd(new Date());
+  const sorted = [...c.list].sort(byStart);
+  const next = sorted.filter((b) => b.date >= today), past = sorted.filter((b) => b.date < today).reverse();
+  return (
+    <>
+      <h2>{c.name}</h2>
+      {c.phone && <div className="rows"><div className="r"><Icon n="phone" /><span>{c.phone}</span><a className="callb" href={'tel:' + telOf(c.phone)} aria-label={t('call')}><Icon n="phone" /></a></div></div>}
+      <div className="kpis" style={{ marginTop: 10 }}>
+        <div className="kpi"><small>{t('kBookings')}</small><b>{c.list.length}</b></div>
+        <div className="kpi"><small>{t('kRevenue')}</small><b>{money(c.sum)}</b></div>
+      </div>
+      {next.length > 0 && <><h3 className="sec set-g">{t('vl_next')} · {next.length}</h3><ShowMore list={next} /></>}
+      {past.length > 0 && <><h3 className="sec set-g">{t('cl_past')} · {past.length}</h3><ShowMore list={past} /></>}
     </>
   );
 }
