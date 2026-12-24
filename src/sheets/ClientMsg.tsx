@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { useApp } from '../state';
 import { LANGS, loadLang, makeI18n, useI18n, type I18n, type Lang } from '../i18n';
 import { Icon } from '../components/Icon';
+import { Fold } from '../components/Fold';
+import { useBackStep } from '../lib/useBackStep';
 import { typeLabel } from '../components/EvCard';
 import { balance, endD, multi, venueOf } from '../lib/booking';
 import { pd } from '../lib/dates';
@@ -49,6 +51,8 @@ export function ClientMsg({ id, kind: k0 = 'confirm' }: { id: string; kind?: Msg
   const [L, setL] = useState<I18n>(() => makeI18n(app.lang, app.currency));
   const [kind, setKind] = useState<MsgKind>(k0);
   const [text, setText] = useState('');
+  const [edit, setEdit] = useState(false); // правка текста — по кнопке, «Назад» возвращает к превью
+  useBackStep(edit, () => setEdit(false));
   const venue = b ? venueOf(app.data.venues, b.venue).name : '';
   const seller = sellerOf(app);
   const canRemind = !!b && balance(b) > 0;
@@ -68,6 +72,7 @@ export function ClientMsg({ id, kind: k0 = 'confirm' }: { id: string; kind?: Msg
   return (
     <div id="msg">
       <h2>{t('msg_title')}</h2>
+      <p className="acc-note" style={{ marginTop: 2 }}>{t('msg_to')}: <b>{b.client || '—'}</b>{b.phone ? ' · ' + b.phone : ''}</p>
       {canRemind && (
         <div className="seg rep-mode" role="radiogroup" aria-label={t('msg_title')}>
           {(['confirm', 'remind'] as const).map((x) => (
@@ -75,22 +80,34 @@ export function ClientMsg({ id, kind: k0 = 'confirm' }: { id: string; kind?: Msg
           ))}
         </div>
       )}
-      <label className="fld"><span>{t('msg_lang')}</span>
-        <select id="msg-lang" value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
-          {LANGS.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
-        </select>
-      </label>
-      <label className="fld"><span>{t('msg_text')}</span>
-        <textarea id="msg-text" value={text} rows={11} onChange={(e) => setText(e.target.value)} />
-      </label>
+      <Fold id="msg-langf" icon="globe" title={t('msg_lang')} sub={(LANGS.find(([c]) => c === lang) || LANGS[0])[1]}>
+        <label className="fld"><span>{t('msg_lang')}</span>
+          <select id="msg-lang" value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
+            {LANGS.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+          </select>
+        </label>
+      </Fold>
+      <h3 className="sec set-g">{t('msg_text')}</h3>
+      {edit
+        ? <label className="fld" style={{ margin: 0 }}><textarea id="msg-text" className="msg-ta" value={text} rows={11} autoFocus onChange={(e) => setText(e.target.value)} aria-label={t('msg_text')} /></label>
+        : <div className="msg-prev" id="msg-prev">{text}</div>}
+      <button type="button" className="chipb" id="msg-edit" style={{ marginTop: 8 }} onClick={() => setEdit(!edit)}><Icon n={edit ? 'check' : 'edit'} />{t(edit ? 'msg_editDone' : 'msg_edit')}</button>
+      <h3 className="sec set-g">{t('msg_send')}</h3>
       {!b.phone && <p className="acc-note">{t('msg_noPhone')}</p>}
-      <div className="msg-acts">
-        {b.phone && <button className="btn pri" id="msg-wa" onClick={() => openExt(waUrl(b.phone, text))}><Icon n="chat" />WhatsApp</button>}
+      {b.phone && <button className="btn pri full" id="msg-wa" style={{ width: '100%' }} onClick={() => openExt(waUrl(b.phone, text))}><Icon n="chat" />WhatsApp</button>}
+      <div className="msg-acts" style={{ marginTop: 8 }}>
         {b.phone && <button className="btn ghost" id="msg-sms" onClick={() => openExt(smsUrl(b.phone, text))}><Icon n="mail" />SMS</button>}
         {canShare() && <button className="btn ghost" id="msg-share" onClick={() => shareText(text)}><Icon n="ext" />{t('msg_share')}</button>}
         <button className="btn ghost" id="msg-copy" onClick={copy}><Icon n="copy" />{t('copy')}</button>
       </div>
-      {kind === 'confirm' && <button className="btn ghost full" id="msg-pdf" style={{ marginTop: 10 }} onClick={() => printAs(`${L.t(b.status === 'confirmed' ? 'cf_title' : 'cf_titlePre')} ${b.client} ${b.date}`)}><Icon n="clip" />{t('msg_pdf')}</button>}
+      {kind === 'confirm' && (
+        <>
+          <h3 className="sec set-g">{t('msg_doc')}</h3>
+          <button className="li" id="msg-pdf" onClick={() => printAs(`${L.t(b.status === 'confirmed' ? 'cf_title' : 'cf_titlePre')} ${b.client} ${b.date}`)}>
+            <span className="av"><Icon n="clip" /></span><span><b>{t('msg_pdf')}</b><small>{t('msg_pdfS')}</small></span><Icon n="r" />
+          </button>
+        </>
+      )}
       {kind === 'confirm' && createPortal(<div id="print-doc">{doc}</div>, document.body)}
     </div>
   );
