@@ -719,3 +719,11 @@ main.gate{position:fixed;inset:0;height:auto;overflow-y:auto;overflow-x:hidden;-
 .adm-x{position:absolute;right:8px;top:8px;width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--ink);display:grid;place-items:center;cursor:pointer}
 .adm-x svg{width:16px;height:16px}
 .adm-ann .adm-act:first-of-type{padding-right:42px}
+/* демо без входа и встроенные браузеры соцсетей */
+.demo-bar{position:sticky;top:0;z-index:60;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(8px + env(safe-area-inset-top,0px)) 14px 8px;background:var(--grad);color:#fff;font-weight:700;font-size:14px}
+.demo-bar span{display:flex;align-items:center;gap:8px;min-width:0}.demo-bar .i{width:18px;height:18px;flex:none}
+.demo-go{flex:none;border:0;border-radius:12px;padding:8px 12px;background:#fff;color:#1b1340;font:inherit;font-weight:800;font-size:13px;cursor:pointer}
+.inapp{margin-bottom:12px;display:flex;flex-direction:column;gap:10px;border:1.5px solid var(--warn)}
+.inapp b{font-size:18px;white-space:normal}.inapp small{white-space:normal;font-size:14px;color:var(--ink)}
+.inapp .inapp-ios{font-weight:700}
+.gate-demo{margin-top:12px}

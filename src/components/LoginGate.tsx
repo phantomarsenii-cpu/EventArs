@@ -7,6 +7,9 @@ import { Toast } from './Toast';
 import { Sheet } from './Sheet';
 import { installNow, useInstallState } from './InstallHelp';
 import { mailHref, privacyHref } from '../lib/contacts';
+import { useEffect } from 'react';
+import { DemoCard, InAppBox } from './Demo';
+import { step } from '../lib/funnel';
 
 /**
  * Первый экран: вход через Google обязателен. Так брони сразу сохраняются в облаке
@@ -17,6 +20,7 @@ export function LoginGate() {
   const app = useApp();
   const { t, lang } = useI18n();
   const st = useInstallState();
+  useEffect(() => { step('open'); }, []);
   const why = (i: 'cloud' | 'venues' | 'sync', k: 'acc_why1' | 'acc_why2' | 'acc_why3') => (
     <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '7px 0' }}>
       <span style={{ width: 40, height: 40, flex: 'none', borderRadius: 12, background: 'var(--grad)', color: '#fff', display: 'grid', placeItems: 'center' }}><Icon n={i} /></span>
@@ -31,6 +35,7 @@ export function LoginGate() {
             <div className="logo" style={{ display: 'flex', alignItems: 'center', gap: 10 }}><img src="logo.png" alt="" width={44} height={44} style={{ borderRadius: 12 }} /><span style={{ fontSize: 26, fontWeight: 800 }}>Event<em style={{ fontStyle: 'normal', color: 'var(--bl, #168BFF)' }}>Ars</em></span></div>
             <LangMenu />
           </div>
+          <InAppBox />
           <div className="kpi gate-card">
             <div className="gate-intro">
               <b className="gate-t">{t(app.invite ? 'gt_inviteT' : 'gt_title')}</b>
@@ -46,6 +51,7 @@ export function LoginGate() {
               <small style={{ whiteSpace: 'normal' }}>{t('gt_private')}</small>
             </div>
           </div>
+          {!app.invite && <DemoCard />}
           {!st.installed && (
             <div className="kpi gate-inst">
               <small style={{ fontSize: 15, color: 'var(--ink)', whiteSpace: 'normal' }}>{t('gt_install')}</small>

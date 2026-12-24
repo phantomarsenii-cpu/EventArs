@@ -10,7 +10,8 @@ import { VitePWA } from 'vite-plugin-pwa';
  */
 function csp(mode: string): Plugin {
   const api = loadEnv(mode, '.', 'VITE_').VITE_API_URL;
-  const connect = ["'self'", api ? new URL(api).origin : ''].filter(Boolean).join(' ');
+  // + счётчик воронки go-stats (только название шага, без данных о человеке — src/lib/funnel.ts)
+  const connect = ["'self'", api ? new URL(api).origin : '', 'https://go-stats.eventars.workers.dev'].filter(Boolean).join(' ');
   const policy = [
     "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:",
     "font-src 'self' data:", `connect-src ${connect}`, "worker-src 'self'", "manifest-src 'self'",

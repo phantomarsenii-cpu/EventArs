@@ -34,11 +34,24 @@ export class EventArsDB extends Dexie {
  */
 export const companyDbName = (company: string | null) => (company ? 'eventars-' + company : 'eventars');
 export function activeCompanyPref(): string | null {
+  if (demoMode()) return null;
   try { return (globalThis as { localStorage?: { getItem(k: string): string | null } }).localStorage?.getItem('eventars.company') ?? null; } catch { return null; } // в service worker localStorage нет
+}
+/**
+ * Демо без входа: отдельная база «eventars-demo» с примерами. Она живёт только на устройстве,
+ * в облако не попадает (входа нет) и удаляется при выходе из демо или при входе через Google.
+ */
+export const DEMO_DB = 'eventars-demo';
+export function demoMode(): boolean {
+  try { return (globalThis as { localStorage?: { getItem(k: string): string | null } }).localStorage?.getItem('eventars.demoMode') === '1'; } catch { return false; }
+}
+export function setDemoMode(on: boolean) {
+  const ls = (globalThis as { localStorage?: { setItem(k: string, v: string): void; removeItem(k: string): void } }).localStorage;
+  try { if (on) ls?.setItem('eventars.demoMode', '1'); else ls?.removeItem('eventars.demoMode'); } catch { /* нет хранилища */ }
 }
 /** База своей компании: здесь же общие настройки (вход, уведомления, язык). */
 export const home = new EventArsDB('eventars');
-const activeName = companyDbName(activeCompanyPref());
+const activeName = demoMode() ? DEMO_DB : companyDbName(activeCompanyPref());
 /** База открытой компании (помещения, брони, очередь синхронизации). */
 export const db = activeName === 'eventars' ? home : new EventArsDB(activeName);
 

@@ -1,3 +1,4 @@
+import { step } from './funnel';
 import type { Billing } from './billing';
 import Dexie from 'dexie';
 import { activeCompanyPref, companyDbName, db, delMeta, getMeta, isDemoId, setMeta, type Kind } from '../db/db';
@@ -161,6 +162,7 @@ export async function completeLogin(code: string): Promise<Auth & { undeleted?: 
   forgetSource();
   const auth: Auth = { token: r.token, email: r.user.email, name: r.user.name, id: r.user.id };
   await setMeta('auth', auth);
+  step('login');
   await setMeta(K.cursor, 0); // после входа забираем из облака всё
   await queueAll();
   await syncNow();

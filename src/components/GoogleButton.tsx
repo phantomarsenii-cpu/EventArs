@@ -3,6 +3,8 @@ import { API } from '../config';
 import { useI18n } from '../i18n';
 import { serverConfig } from '../lib/api';
 import { newNonce } from '../lib/sync';
+import { step } from '../lib/funnel';
+import { setDemoMode } from '../db/db';
 
 /* Кнопка «Войти через Google» в стиле приложения.
    Вход — стандартный OpenID Connect Google с переходом на страницу Google (без всплывающих окон:
@@ -49,6 +51,8 @@ export function GoogleButton() {
       hl: lang,
     });
     setBusy(true);
+    step('gbtn');
+    setDemoMode(false); // из демо — во вход: после возврата откроется обычная база, демо-база удалится при запуске
     location.assign(AUTH + '?' + q.toString());
   };
 

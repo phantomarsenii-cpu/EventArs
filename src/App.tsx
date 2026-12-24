@@ -1,3 +1,4 @@
+import { demoMode } from './db/db';
 import { useEffect, useRef } from 'react';
 import { useApp, type View } from './state';
 import { useI18n } from './i18n';
@@ -54,7 +55,7 @@ export function App() {
 
   // первый запуск — обучение
   useEffect(() => {
-    if (!app.ready || (prefs.get('tourDone') && prefs.get(NEWS))) return;
+    if (!app.ready || demoMode() || (prefs.get('tourDone') && prefs.get(NEWS))) return;
     // обучение уже пройдено — короткое «Что нового»
     const id = setTimeout(() => app.setTourOn(prefs.get('tourDone') ? 'news' : true), motion() ? 650 : 0);
     return () => clearTimeout(id);

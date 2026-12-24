@@ -342,7 +342,7 @@ function useApp_() {
   const [bkSnooze, setBkSnooze] = useState(() => +(prefs.get('bkSnooze') || 0));
   const [lastBackup, setLastBackup] = useState(() => +(prefs.get('lastBackup') || 0));
   const needBk = Date.now() - lastBackup > 7 * 864e5;
-  const bkRem = !auth && needBk && Date.now() - bkSnooze > 7 * 864e5; // с облаком файл-бэкап не обязателен
+  const bkRem = !auth && !store.demoMode() && needBk && Date.now() - bkSnooze > 7 * 864e5; // с облаком файл-бэкап не обязателен
   const dismiss = useCallback((keys: string[]) => {
     const d = new Set(dismissed);
     const prevSn = bkSnooze;
