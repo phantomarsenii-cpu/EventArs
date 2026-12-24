@@ -1,10 +1,24 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../state';
 import { useI18n } from '../i18n';
 import { Icon } from './Icon';
 import * as store from '../db/db';
 import { step } from '../lib/funnel';
 import { carryUrl, chromeIntent, inApp, isAndroid } from '../lib/inapp';
+
+/** Метка «пришёл из демо»: экран входа показывает «Последний шаг» и сразу ведёт к кнопке Google. */
+const FROM_DEMO = 'eventars.fromDemo';
+export const fromDemo = () => { try { return sessionStorage.getItem(FROM_DEMO) === '1'; } catch { return false; } };
+/** В Chrome метка приходит в адресе (?from=demo): у обычного браузера своё хранилище. */
+export function takeFromDemoParam() {
+  try {
+    const u = new URL(location.href);
+    if (u.searchParams.get('from') !== 'demo') return;
+    sessionStorage.setItem(FROM_DEMO, '1');
+    u.searchParams.delete('from');
+    history.replaceState(null, '', u.pathname + u.search + u.hash);
+  } catch { /* нет хранилища */ }
+}
 
 /** «Посмотреть демо»: включает отдельную базу с примерами и перезапускает приложение. */
 export function enterDemo() {
@@ -14,23 +28,100 @@ export function enterDemo() {
 }
 
 /** Выход из демо: база примеров удаляется, снова экран входа. */
-export function exitDemo() {
+export function exitDemo(then: () => void = () => location.reload()) {
   store.setDemoMode(false);
-  store.db.delete().catch(() => {}).finally(() => location.reload());
+  store.db.delete().catch(() => {}).finally(then);
+}
+
+/**
+ * «Начать со своим залом» (полоса сверху или приглашение). Во встроенном браузере соцсети войти через Google нельзя,
+ * поэтому на Android сразу открываем Chrome — прямо на кнопке входа; на iPhone — подсказка, как открыть Safari.
+ */
+function useStartFromDemo() {
+  const app = useApp();
+  return () => {
+    step('dstart');
+    try { sessionStorage.setItem(FROM_DEMO, '1'); } catch { /* нет хранилища */ }
+    if (!inApp()) { exitDemo(); return; }
+    const u = new URL(carryUrl());
+    u.searchParams.set('from', 'demo');
+    const url = u.toString();
+    if (isAndroid()) {
+      exitDemo(() => {
+        location.href = chromeIntent(url);
+        // здесь (во встроенном браузере) остаётся экран входа с кнопкой «Открыть в Chrome»
+        setTimeout(() => location.reload(), 1500);
+      });
+      return;
+    }
+    app.openSheet(<SafariSheet url={url} />, 'demo-safari');
+  };
+}
+
+/** iPhone во встроенном браузере: как открыть EventArs в Safari, плюс копирование ссылки. */
+function SafariSheet({ url }: { url: string }) {
+  const { t } = useI18n();
+  const app = useApp();
+  const copy = () => navigator.clipboard?.writeText(url).then(() => app.toast(t('ia_copied')), () => app.toast(url));
+  return (
+    <div id="demo-safari">
+      <h2>{t('ia_t')}</h2>
+      <p className="empty" style={{ whiteSpace: 'normal' }}>{t('ia_s')}</p>
+      <p style={{ fontWeight: 700, whiteSpace: 'normal' }}>{t('ia_ios')}</p>
+      <button type="button" className="btn pri" id="demo-safari-copy" style={{ width: '100%' }} onClick={copy}><Icon n="ext" />{t('ia_copy')}</button>
+    </div>
+  );
 }
 
 /** Полоса сверху в демо: напоминает, что данные примерные, и ведёт ко входу. */
 export function DemoBar() {
   const app = useApp();
   const { t } = useI18n();
+  const start = useStartFromDemo();
   // в пустой демо-базе сразу появляются примеры
   useEffect(() => {
     if (app.ready && !app.data.venues.length && !app.data.bookings.length) app.loadDemo().catch(() => {});
   }, [app.ready]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className="demo-bar" id="demo-bar" role="status">
-      <span title={t('dm_bar')}><Icon n="eye" /><b className="dm-l">{t('dm_bar')}</b><b className="dm-s">{t('dm_barS')}</b></span>
-      <button type="button" className="demo-go" id="demo-exit" onClick={exitDemo}>{t('dm_start')}</button>
+    <>
+      <div className="demo-bar" id="demo-bar" role="status">
+        <span title={t('dm_bar')}><Icon n="eye" /><b className="dm-l">{t('dm_bar')}</b><b className="dm-s">{t('dm_barS')}</b></span>
+        <button type="button" className="demo-go" id="demo-exit" onClick={start}>{t('dm_start')}</button>
+      </div>
+      <DemoInvite start={start} />
+    </>
+  );
+}
+
+/**
+ * Приглашение начать: карточка снизу, когда человек уже посмотрел демо — через ~40 секунд, после нескольких экранов
+ * или сразу после того, как сам добавил бронь. Не больше двух раз за демо; «Смотрю дальше» закрывает.
+ */
+function DemoInvite({ start }: { start: () => void }) {
+  const app = useApp();
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const shown = useRef(0);
+  const views = useRef(0);
+  const bookings = useRef<number | null>(null);
+  const show = () => { if (shown.current < 2 && !open) { shown.current++; setOpen(true); } };
+  useEffect(() => { const id = setTimeout(() => { if (!shown.current) show(); }, 40000); return () => clearTimeout(id); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { views.current++; if (views.current === 5 && !shown.current) show(); }, [app.view]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!app.ready) return;
+    const n = app.data.bookings.length;
+    if (bookings.current !== null && n > bookings.current) show(); // своя бронь в демо — лучший момент
+    bookings.current = n;
+  }, [app.ready, app.data.bookings.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!open) return null;
+  return (
+    <div className="demo-inv" id="demo-invite" role="dialog" aria-labelledby="demo-inv-t">
+      <b id="demo-inv-t">{t('dm_invT')}</b>
+      <small>{t('dm_invS')}</small>
+      <div className="demo-inv-act">
+        <button type="button" className="btn ghost" id="demo-invite-later" onClick={() => setOpen(false)}>{t('dm_invLater')}</button>
+        <button type="button" className="btn pri" id="demo-invite-go" onClick={start}>{t('dm_start')}</button>
+      </div>
     </div>
   );
 }

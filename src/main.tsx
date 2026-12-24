@@ -19,10 +19,11 @@ import { browserLang, isLang, loadLang } from './i18n';
 rememberSource(); // метка соцсети из ссылки (?utm_source=…) — для статистики источников в админке
 import { prefs } from './lib/prefs';
 import { DEMO_DB, demoMode } from './db/db';
-import { DemoBar } from './components/Demo';
+import { DemoBar, takeFromDemoParam } from './components/Demo';
 
 // демо закончилось (вход через Google или «Начать со своим залом») — база примеров больше не нужна
 if (!demoMode()) try { indexedDB.deleteDatabase(DEMO_DB); } catch { /* нет IndexedDB */ }
+takeFromDemoParam(); // пришёл из демо во встроенном браузере (?from=demo) — экран входа покажет «Последний шаг»
 
 /** Без входа через Google приложением не пользуются: сначала окно входа. */
 function Gate() {

@@ -7,9 +7,10 @@ import { Toast } from './Toast';
 import { Sheet } from './Sheet';
 import { installNow, useInstallState } from './InstallHelp';
 import { mailHref, privacyHref } from '../lib/contacts';
-import { useEffect } from 'react';
-import { DemoCard, InAppBox } from './Demo';
+import { useEffect, useState } from 'react';
+import { DemoCard, InAppBox, fromDemo } from './Demo';
 import { step } from '../lib/funnel';
+import { inApp } from '../lib/inapp';
 
 /**
  * Первый экран: вход через Google обязателен. Так брони сразу сохраняются в облаке
@@ -21,6 +22,9 @@ export function LoginGate() {
   const { t, lang } = useI18n();
   const st = useInstallState();
   useEffect(() => { step('open'); }, []);
+  // после «Начать со своим залом» в демо: остался один шаг — вход; сразу показываем кнопку Google
+  const [last] = useState(() => fromDemo() && !inApp()); // во встроенном браузере войти нельзя — там своя плашка
+  useEffect(() => { if (last) document.getElementById('gate-card')?.scrollIntoView({ block: 'center' }); }, [last]);
   const why = (i: 'cloud' | 'venues' | 'sync', k: 'acc_why1' | 'acc_why2' | 'acc_why3') => (
     <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '7px 0' }}>
       <span style={{ width: 40, height: 40, flex: 'none', borderRadius: 12, background: 'var(--grad)', color: '#fff', display: 'grid', placeItems: 'center' }}><Icon n={i} /></span>
@@ -36,7 +40,8 @@ export function LoginGate() {
             <LangMenu />
           </div>
           <InAppBox />
-          <div className="kpi gate-card">
+          <div className={'kpi gate-card' + (last ? ' gate-last' : '')} id="gate-card">
+            {last && <b className="gate-step" id="gate-last">{t('gt_lastStep')}</b>}
             <div className="gate-intro">
               <b className="gate-t">{t(app.invite ? 'gt_inviteT' : 'gt_title')}</b>
               <small style={{ marginTop: 8, fontSize: 15, color: 'var(--ink)', whiteSpace: 'normal' }}>{t(app.invite ? 'gt_invite' : 'gt_text')}</small>
