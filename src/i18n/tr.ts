@@ -146,6 +146,7 @@ export const tr: Record<Key, string> = {
  "dm_tryS": "Örnek bir salon ve rezervasyonlar — her şeyin nasıl çalıştığını görün.",
  "dm_bar": "Demo: örnek veriler",
  "dm_start": "Kendi salonunla başla",
+ "wt_title": "Kış görünümü",
  "dm_invT": "Beğendin mi? Kendi salonunla başla",
  "dm_invS": "Google ile giriş birkaç saniye sürer ve rezervasyonların hemen bulutta güvende olur.",
  "dm_invLater": "İncelemeye devam",

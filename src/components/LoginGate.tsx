@@ -10,6 +10,7 @@ import { mailHref, privacyHref } from '../lib/contacts';
 import { useEffect, useState } from 'react';
 import { DemoCard, InAppBox, fromDemo } from './Demo';
 import { step } from '../lib/funnel';
+import { Garland, LogoImg } from './Winter';
 import { inApp } from '../lib/inapp';
 
 /**
@@ -34,9 +35,10 @@ export function LoginGate() {
   return (
     <>
       <main id="gate" className="gate">
+        <Garland />
         <div className="gate-in">
           <div className="gate-hd">
-            <div className="logo" style={{ display: 'flex', alignItems: 'center', gap: 10 }}><img src="logo.png" alt="" width={44} height={44} style={{ borderRadius: 12 }} /><span style={{ fontSize: 26, fontWeight: 800 }}>Event<em style={{ fontStyle: 'normal', color: 'var(--bl, #168BFF)' }}>Ars</em></span></div>
+            <div className="logo" style={{ display: 'flex', alignItems: 'center', gap: 10 }}><LogoImg size={44} /><span style={{ fontSize: 26, fontWeight: 800 }}>Event<em style={{ fontStyle: 'normal', color: 'var(--bl, #168BFF)' }}>Ars</em></span></div>
             <LangMenu />
           </div>
           <InAppBox />

@@ -146,6 +146,7 @@ export const cs: Record<Key, string> = {
  "dm_tryS": "Ukázkový sál a rezervace — podívejte se, jak vše funguje.",
  "dm_bar": "Demo: ukázková data",
  "dm_start": "Začít se svým sálem",
+ "wt_title": "Zimní vzhled",
  "dm_invT": "Líbí se vám to? Začněte se svým sálem",
  "dm_invS": "Přihlášení přes Google trvá pár vteřin a vaše rezervace jsou hned v bezpečí v cloudu.",
  "dm_invLater": "Dívám se dál",

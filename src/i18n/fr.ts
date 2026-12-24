@@ -146,6 +146,7 @@ export const fr: Record<Key, string> = {
  "dm_tryS": "Une salle d’exemple avec des réservations — voyez comment tout fonctionne.",
  "dm_bar": "Démo : données d’exemple",
  "dm_start": "Commencer avec votre salle",
+ "wt_title": "Décor d’hiver",
  "dm_invT": "Ça vous plaît ? Commencez avec votre salle",
  "dm_invS": "La connexion avec Google prend quelques secondes, et vos réservations sont aussitôt en sécurité dans le cloud.",
  "dm_invLater": "Continuer à explorer",

@@ -1,4 +1,5 @@
 import { demoMode } from './db/db';
+import { Garland, LogoImg } from './components/Winter';
 import { useEffect, useRef } from 'react';
 import { useApp, type View } from './state';
 import { useI18n } from './i18n';
@@ -87,7 +88,7 @@ export function App() {
       </svg>
       <div className="app">
         <aside className="side">
-          <div className="brand"><img src="logo.png" alt="" /><b>EventArs</b><small>{t('tagline')}</small></div>
+          <div className="brand"><LogoImg /><b>EventArs</b><small>{t('tagline')}</small></div>
           <nav id="snav">
             {VIEWS_D.filter(([k]) => cl || (k !== 'clients' && k !== 'stats')).map(([k, i, l]) => <button key={k} data-v={k} aria-current={view === k ? 'page' : undefined} onClick={() => app.go(k)}><Icon n={i} /><span>{t(l)}</span></button>)}
           </nav>
@@ -117,8 +118,9 @@ export function App() {
         </aside>
         <div className="col">
           <header className="top">
+            <Garland />
             <button className="ib" id="menuB" aria-label={t('nav_more')} onClick={more}><Icon n="menu" /></button>
-            <div className="logo"><img src="logo.png" alt="" /><span>Event<em>Ars</em></span></div>
+            <div className="logo"><LogoImg /><span>Event<em>Ars</em></span></div>
             <h1 id="ttl">{view === 'admin' ? adminTitle(app.lang) : t(view === 'cal' ? 'calTitle' : ('nav_' + view) as 'nav_stats')}</h1>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
               <LangMenu />

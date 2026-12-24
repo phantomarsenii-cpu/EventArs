@@ -1,4 +1,6 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { useWinter } from '../components/Winter';
+import { setWinter, winterSeason } from '../lib/winter';
 import { useApp } from '../state';
 import { LNAME, useI18n } from '../i18n';
 import { CurrencySheet, LangSheet } from '../sheets/Pickers';
@@ -254,6 +256,7 @@ export function Settings() {
     </button>
   );
   const curSym = currencySymbol(app.currency, app.i18n.loc), curLocked = !!app.company && !app.can.team;
+  const winter = useWinter();
   const ntOn = app.notify.on && notifySupported() && Notification.permission === 'granted';
   return (
     <>
@@ -266,6 +269,7 @@ export function Settings() {
         {!curLocked && <Icon n="r" />}
       </button>
       {row('set-nt', 'bell', t('nt_title'), ntOn ? t('sg_on') : t('sg_off'), () => open(<NotifySection />, 'notify'))}
+      {winterSeason() && row('set-winter', 'snow', t('wt_title'), winter ? t('sg_on') : t('sg_off'), () => setWinter(!winter))}
       <h3 className="sec set-g">{t('dataTitle')}</h3>
       {row('set-bk', 'backup', t('backupTitle'), <span style={{ color: app.needBk ? 'var(--warn)' : undefined }}>{t('lastBackup', { d: app.lastBackup ? fmtDay(new Date(app.lastBackup)) : t('never') })}</span>, () => open(<BackupSheet />, 'backup'))}
       {row('set-tf', 'sync', t('tf_title'), t('sg_tfS'), () => open(<TransferSheet />, 'transfer'))}

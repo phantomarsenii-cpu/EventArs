@@ -146,6 +146,7 @@ export const nl: Record<Key, string> = {
  "dm_tryS": "Een voorbeeldzaal met boekingen — zie hoe alles werkt.",
  "dm_bar": "Demo: voorbeeldgegevens",
  "dm_start": "Begin met je eigen zaal",
+ "wt_title": "Winterse look",
  "dm_invT": "Bevalt het? Begin met je eigen zaal",
  "dm_invS": "Inloggen met Google duurt een paar seconden, en je boekingen staan meteen veilig in de cloud.",
  "dm_invLater": "Verder kijken",

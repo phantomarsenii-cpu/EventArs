@@ -20,9 +20,12 @@ rememberSource(); // метка соцсети из ссылки (?utm_source=�
 import { prefs } from './lib/prefs';
 import { DEMO_DB, demoMode } from './db/db';
 import { DemoBar, takeFromDemoParam } from './components/Demo';
+import { Snow } from './components/Winter';
+import { applyWinter } from './lib/winter';
 
 // демо закончилось (вход через Google или «Начать со своим залом») — база примеров больше не нужна
 if (!demoMode()) try { indexedDB.deleteDatabase(DEMO_DB); } catch { /* нет IndexedDB */ }
+applyWinter(); // зима (1 декабря – конец февраля): снег, гирлянда, снег на логотипе
 takeFromDemoParam(); // пришёл из демо во встроенном браузере (?from=demo) — экран входа покажет «Последний шаг»
 
 /** Без входа через Google приложением не пользуются: сначала окно входа. */
@@ -39,6 +42,7 @@ const startLang = prefs.get('lang');
 loadLang(isLang(startLang) ? startLang : browserLang()).then(() => createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AppProvider>
+      <Snow />
       {isOldAddress() ? <Moved /> : <Gate />}
     </AppProvider>
   </StrictMode>,
