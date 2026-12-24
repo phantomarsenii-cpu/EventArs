@@ -4,12 +4,12 @@ import { useApp } from '../state';
 import { AnnSheet } from '../components/AnnSheet';
 import { annText } from '../lib/announce';
 import { useI18n } from '../i18n';
-import { Icon } from '../components/Icon';
+import { Icon, type IconName } from '../components/Icon';
 import { privacyHref } from '../lib/contacts';
 import { GoogleButton } from '../components/GoogleButton';
 import { db } from '../db/db';
 import { cloudCounts, reloadFromCloud } from '../lib/sync';
-import { SubscriptionCard } from '../components/Subscription';
+import { SubscriptionCard, useSubLine } from '../components/Subscription';
 
 /** Раздел «Аккаунт»: вход через Google и всё про синхронизацию с облаком. */
 export function Account() {
@@ -49,13 +49,9 @@ function SignedOut() {
 
 function SignedIn() {
   const app = useApp();
-  const { t, plural } = useI18n();
+  const { t } = useI18n();
   const { auth, sync } = app;
-  const [armDel, setArmDel] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [cloud, setCloud] = useState<{ venues: number; bookings: number } | null>(null);
-  const pending = useLiveQuery(() => db.outbox.count(), [], 0);
-  useEffect(() => { cloudCounts().then((c) => c && setCloud(c)); }, [sync.at]);
+  const sub = useSubLine();
   const time = (ms: number) => new Date(ms).toLocaleString(app.i18n.loc, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const status =
     sync.status === 'syncing' ? t('acc_syncing')
@@ -63,6 +59,12 @@ function SignedIn() {
     : sync.at ? t('acc_synced', { t: time(sync.at) })
     : t('acc_neverSync');
   const name = auth!.name || auth!.email;
+  const row = (id: string, icon: IconName, title: string, subt: React.ReactNode, onClick: () => void, color?: string) => (
+    <button className="li" id={id} onClick={onClick}>
+      <span className="av"><Icon n={icon} /></span>
+      <span style={{ minWidth: 0 }}><b>{title}</b><small style={color ? { color } : undefined}>{subt}</small></span><Icon n="r" />
+    </button>
+  );
   return (
     <>
       <div className="kpi" id="acc-card" style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 10 }}>
@@ -75,19 +77,39 @@ function SignedIn() {
         </span>
       </div>
 
-      {app.company && (
-        <button className="li" id="acc-company" onClick={() => app.go('team')}>
-          <span className="av"><Icon n="team" /></span>
-          <span style={{ minWidth: 0 }}><b>{app.company.name}</b><small>{app.can.team ? t('tm_rename') : t('tm_company')}</small></span>
-          <Icon n="r" />
-        </button>
-      )}
+      {app.company && row('acc-company', 'team', app.company.name, app.can.team ? t('tm_rename') : t('tm_company'), () => app.go('team'))}
+      {sub && row('acc-sub', 'star', t('sub_title'), sub.line, () => app.openSheet(<SubscriptionSheet />, 'sub'), sub.color)}
+      {row('acc-sync', 'sync', t('acc_sync'), <span id="acc-status">{status}</span>, () => app.openSheet(<SyncSheet />, 'sync'),
+        sync.status === 'offline' ? 'var(--warn)' : sync.status === 'ok' ? 'var(--ok)' : undefined)}
+      {app.anns.length > 0 && row('acc-anns', 'bell', t('an_listT'), t('an_listS', { n: Math.min(app.anns.length, 10) }), () => app.openSheet(<AnnListSheet />, 'anns'))}
 
-      <SubscriptionCard />
+      <h3 className="sec set-g">{t('acc_manage')}</h3>
+      {app.admin && row('acc-admin', 'shield', 'Admin', 'EventArs', () => app.go('admin'))}
+      {row('acc-exit', 'logout', t('acc_exitT'), t('acc_exitS'), () => app.openSheet(<ExitSheet />, 'exit'))}
+    </>
+  );
+}
 
-      <h3 className="sec" id="acc"><Icon n="sync" /> {t('acc_sync')}</h3>
+/** Синхронизация: состояние, «Синхронизировать сейчас», авто, загрузка из облака. */
+function SyncSheet() {
+  const app = useApp();
+  const { t, plural } = useI18n();
+  const { sync } = app;
+  const [busy, setBusy] = useState(false);
+  const [cloud, setCloud] = useState<{ venues: number; bookings: number } | null>(null);
+  const pending = useLiveQuery(() => db.outbox.count(), [], 0);
+  useEffect(() => { cloudCounts().then((c) => c && setCloud(c)); }, [sync.at]);
+  const time = (ms: number) => new Date(ms).toLocaleString(app.i18n.loc, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const status =
+    sync.status === 'syncing' ? t('acc_syncing')
+    : sync.status === 'offline' ? t('acc_offline')
+    : sync.at ? t('acc_synced', { t: time(sync.at) })
+    : t('acc_neverSync');
+  return (
+    <>
+      <h2 id="acc">{t('acc_sync')}</h2>
       <div className="kpi" style={{ marginBottom: 10 }}>
-        <small id="acc-status" style={{ fontSize: 15, color: sync.status === 'offline' ? 'var(--warn)' : sync.status === 'ok' ? 'var(--ok)' : undefined }}>{status}</small>
+        <small style={{ fontSize: 15, color: sync.status === 'offline' ? 'var(--warn)' : sync.status === 'ok' ? 'var(--ok)' : undefined }}>{status}</small>
         <small id="acc-pending" style={{ marginTop: 6 }}>{pending ? t('acc_pending', { n: pending }) : t('acc_allSent')}</small>
         {cloud && <small id="acc-cloud" style={{ marginTop: 6 }}>{t('acc_cloud', { v: plural(cloud.venues, 'venue'), b: plural(cloud.bookings, 'booking') })}</small>}
       </div>
@@ -105,31 +127,50 @@ function SignedIn() {
         app.toast(t('acc_reloadDone'));
       }}><Icon n="cloud" />{t('acc_reload')}</button>
       <p className="empty">{t('acc_reloadS')}</p>
+    </>
+  );
+}
 
-      {app.anns.length > 0 && (
-        <>
-          <h3 className="sec" id="acc-anns"><Icon n="bell" /> {t('an_title')}</h3>
-          {app.anns.slice(0, 10).map((a) => {
-            const x = annText(a.texts, app.lang);
-            return (
-              <button key={a.id} className="opt ann-row" data-ann={a.id} style={{ width: '100%', textAlign: 'left', gridTemplateColumns: 'minmax(0,1fr) auto' }} onClick={() => app.openSheet(<AnnSheet list={[a]} />, 'ann')}>
-                <span><b>{x.t || x.b.slice(0, 60)}</b><small>{new Date(a.created).toLocaleDateString(app.i18n.loc, { day: 'numeric', month: 'short', year: 'numeric' })}</small></span>
-                <Icon n="r" />
-              </button>
-            );
-          })}
-        </>
-      )}
+function SubscriptionSheet() {
+  const { t } = useI18n();
+  return <><h2 id="sub">{t('sub_title')}</h2><SubscriptionCard /></>;
+}
 
-      <h3 className="sec"><Icon n="account" /> {t('acc_manage')}</h3>
-      {app.admin && <button className="btn ghost" id="acc-admin" style={{ marginBottom: 6, width: '100%' }} onClick={() => app.go('admin')}><Icon n="shield" />Admin</button>}
-      <button className="btn ghost" style={{ marginBottom: 6, width: '100%' }} onClick={() => app.logout().then(() => app.setAuth(null))}>
+/** Последние сообщения от EventArs. */
+function AnnListSheet() {
+  const app = useApp();
+  const { t } = useI18n();
+  return (
+    <>
+      <h2 id="acc-anns">{t('an_listT')}</h2>
+      {app.anns.slice(0, 10).map((a) => {
+        const x = annText(a.texts, app.lang);
+        return (
+          <button key={a.id} className="opt ann-row" data-ann={a.id} style={{ width: '100%', textAlign: 'left', gridTemplateColumns: 'minmax(0,1fr) auto' }} onClick={() => app.openSheet(<AnnSheet list={[a]} />, 'ann')}>
+            <span><b>{x.t || x.b.slice(0, 60)}</b><small>{new Date(a.created).toLocaleDateString(app.i18n.loc, { day: 'numeric', month: 'short', year: 'numeric' })}</small></span>
+            <Icon n="r" />
+          </button>
+        );
+      })}
+    </>
+  );
+}
+
+/** Выход на этом устройстве и удаление данных из облака (в два нажатия). */
+function ExitSheet() {
+  const app = useApp();
+  const { t } = useI18n();
+  const [armDel, setArmDel] = useState(false);
+  return (
+    <>
+      <h2>{t('acc_exitT')}</h2>
+      <button className="btn ghost" id="acc-out" style={{ marginBottom: 6, width: '100%' }} onClick={() => { app.closeSheet(); app.logout().then(() => app.setAuth(null)); }}>
         <Icon n="logout" />{t('acc_out')}
       </button>
       <p className="empty">{t('acc_outInfo')}</p>
-      <button className="btn danger" style={{ marginBottom: 8, width: '100%' }} onClick={() => {
+      <button className="btn danger" id="acc-del" style={{ marginBottom: 8, width: '100%' }} onClick={() => {
         if (!armDel) return setArmDel(true);
-        app.deleteCloud().then(() => { app.setAuth(null); setArmDel(false); app.toast(t('acc_deleted')); }).catch(() => app.toast(t('acc_offline')));
+        app.deleteCloud().then(() => { app.closeSheet(); app.setAuth(null); setArmDel(false); app.toast(t('acc_deleted')); }).catch(() => app.toast(t('acc_offline')));
       }}><Icon n="trash" />{armDel ? t('acc_delAsk') : t('acc_del')}</button>
     </>
   );

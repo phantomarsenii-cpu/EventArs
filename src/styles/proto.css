@@ -739,3 +739,4 @@ main.gate{position:fixed;inset:0;height:auto;overflow-y:auto;overflow-x:hidden;-
 @media(min-width:900px){.li.desk-only{display:grid}}
 /* на компьютере название раздела уже есть в шапке — не повторяем его */
 @media(min-width:900px){.hd.pg{justify-content:flex-end;padding-top:0}.hd.pg>h2{display:none}.hd.pg:not(:has(>:not(h2))){display:none}}
+.li small.perms{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

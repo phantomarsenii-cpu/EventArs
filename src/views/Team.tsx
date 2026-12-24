@@ -13,7 +13,6 @@ import {
 } from '../lib/teams';
 
 const initial = (s: string) => (s.trim().charAt(0) || '?').toUpperCase();
-const row = { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' } as const;
 type Staff = Exclude<Role, 'owner'>;
 const ROLE_ICON = { admin: 'shield', manager: 'user', viewer: 'eye' } as const;
 type T = ReturnType<typeof useI18n>['t'];
@@ -160,74 +159,72 @@ function SignedIn() {
   return (
     <>
       <CompanyCard cid={cid} count={members?.length} />
-      {app.can.team && <InviteBlock cid={cid} onDone={load} />}
-      <h3 className="sec"><Icon n="users" /> {t('tm_members')}</h3>
+      {app.can.team && (
+        <button className="btn pri" id="tm-invite-open" style={{ width: '100%', marginBottom: 4 }} onClick={() => app.openSheet(<InviteFormSheet cid={cid} onDone={load} />, 'invform')}>
+          <Icon n="plus" />{t('tm_newInvite')}
+        </button>
+      )}
+      <h3 className="sec set-g">{t('tm_members')}{members ? ' · ' + members.length : ''}</h3>
       {err && <p className="empty" style={{ color: 'var(--warn)' }}>{t('tm_err')}</p>}
       <div id="tm-members">{members?.map((m) => <MemberRow key={m.id} cid={cid} m={m} onDone={load} />)}</div>
+      <h3 className="sec set-g">{t('nav_more')}</h3>
       {app.can.team && invites.length > 0 && (
-        <>
-          <h3 className="sec">{t('tm_invites')}</h3>
-          {invites.map((i) => (
-            <div className="li" key={i.id} data-inv={i.id}>
-              <span className="av"><Icon n="qr" /></span>
-              <span><b>{roleName(t, i.role)}</b><small style={{ whiteSpace: 'normal' }}>{permSummary(t, i.role, i.perms)}</small><small>{t('tm_until', { d: new Date(i.expires).toLocaleDateString(app.i18n.loc, { day: 'numeric', month: 'short' }) })}</small></span>
-              <button className="chipb" onClick={async () => {
-                try { await revokeInvite(cid, i.id); app.toast(t('tm_revoked')); load(); } catch { app.toast(t('tm_err')); }
-              }}>{t('tm_revoke')}</button>
-            </div>
-          ))}
-        </>
+        <button className="li" id="tm-invites" onClick={() => app.openSheet(<InvitesSheet cid={cid} list={invites} onDone={load} />, 'invites')}>
+          <span className="av"><Icon n="qr" /></span><span><b>{t('tm_invites')}</b><small>{t('tm_invRowS', { n: invites.length })}</small></span><Icon n="r" />
+        </button>
       )}
-      <Companies />
+      <button className="li" id="tm-companies-row" onClick={() => app.openSheet(<CompaniesSheet />, 'companies')}>
+        <span className="av"><Icon n="venues" /></span><span><b>{t('tm_companies')}</b><small>{t('tm_coRowS', { c: app.company?.name || '—', n: app.companies.length })}</small></span><Icon n="r" />
+      </button>
     </>
   );
 }
 
-/** Название компании и своя роль; администратор и владелец могут переименовать. */
+/** Название компании и своя роль; администратор и владелец могут переименовать (в панели). */
 function CompanyCard({ cid, count }: { cid: string; count?: number }) {
   const app = useApp();
   const { t } = useI18n();
-  const [edit, setEdit] = useState(false);
-  const [name, setName] = useState('');
   const c = app.company;
   // название по умолчанию — имя владельца из Google: подсказываем задать название фирмы
   const plain = !!c && (c.name === 'EventArs' || (!!app.auth?.name && c.name === app.auth.name));
+  const body = (
+    <>
+      <span className="av">{initial(c?.name || '?')}</span>
+      <span style={{ minWidth: 0 }}>
+        <b id="tm-cname">{c?.name || '—'}</b>
+        <small>{t('tm_yourRole', { r: roleName(t, app.role) })}{count ? ' · ' + t('tm_members_n', { n: count }) : ''}</small>
+        {app.can.team && plain && <small style={{ color: 'var(--warn)', whiteSpace: 'normal' }}>{t('tm_nameHint')}</small>}
+      </span>
+    </>
+  );
+  return app.can.team
+    ? <button className="li" id="tm-company" onClick={() => app.openSheet(<RenameSheet cid={cid} plain={plain} />, 'rename')}>{body}<Icon n="edit" /></button>
+    : <div className="li" id="tm-company">{body}<span /></div>;
+}
+
+function RenameSheet({ cid, plain }: { cid: string; plain: boolean }) {
+  const app = useApp();
+  const { t } = useI18n();
+  const [name, setName] = useState(plain ? '' : app.company?.name || '');
   const save = async () => {
     const n = name.trim();
     if (!n) return;
-    try { await renameCompany(cid, n); await app.refreshCompanies(); setEdit(false); app.toast(t('tm_renamed')); } catch { app.toast(t('tm_err')); }
+    try { await renameCompany(cid, n); await app.refreshCompanies(); app.closeSheet(); app.toast(t('tm_renamed')); } catch { app.toast(t('tm_err')); }
   };
   return (
-    <div className="kpi" id="tm-company" style={{ marginBottom: 10 }}>
-      <small>{t('tm_company')}</small>
-      {edit ? (
-        <form style={{ marginTop: 6 }} onSubmit={(e) => { e.preventDefault(); save(); }}>
-          <label className="fld"><span>{t('tm_name')}</span><input id="tm-name" value={name} maxLength={80} autoFocus onChange={(e) => setName(e.target.value)} /></label>
-          <div className="acts" style={{ gridTemplateColumns: '1fr 1fr' }}>
-            <button className="btn pri" type="submit">{t('tm_save')}</button>
-            <button className="btn ghost" type="button" onClick={() => setEdit(false)}>{t('cancel')}</button>
-          </div>
-        </form>
-      ) : (
-        <>
-          <b style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }} id="tm-cname">{c?.name || '—'}</b>
-          <small style={{ marginTop: 6 }}>{t('tm_yourRole', { r: roleName(t, app.role) })}{count ? ' · ' + t('tm_members_n', { n: count }) : ''}</small>
-          {app.can.team && plain && <small style={{ marginTop: 8, color: 'var(--warn)', whiteSpace: 'normal' }}>{t('tm_nameHint')}</small>}
-          {app.can.team && (
-            <button className="btn ghost" id="tm-rename" style={{ marginTop: 10, width: '100%' }} onClick={() => { setName(plain ? '' : c?.name || ''); setEdit(true); }}><Icon n="edit" />{t('tm_rename')}</button>
-          )}
-        </>
-      )}
-    </div>
+    <form onSubmit={(e) => { e.preventDefault(); save(); }}>
+      <h2>{t('tm_rename')}</h2>
+      <label className="fld"><span>{t('tm_name')}</span><input id="tm-name" value={name} maxLength={80} autoFocus onChange={(e) => setName(e.target.value)} /></label>
+      <button className="btn pri" type="submit" style={{ width: '100%' }}>{t('tm_save')}</button>
+    </form>
   );
 }
 
 /** Новое приглашение: роль и разрешения выбираются до создания ссылки. */
-function InviteBlock({ cid, onDone }: { cid: string; onDone: () => void }) {
+function InviteFormSheet({ cid, onDone }: { cid: string; onDone: () => void }) {
   const app = useApp();
   const { t } = useI18n();
   const allowed = grantablePerms(app.role, app.perms);
-  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [role, setRoleS] = useState<Staff>('manager');
   const [perms, setPerms] = useState<Perm[]>([]); // по умолчанию ничего: владелец отмечает сам
@@ -236,29 +233,40 @@ function InviteBlock({ cid, onDone }: { cid: string; onDone: () => void }) {
     try {
       const inv = await createInvite(cid, role, perms);
       app.openSheet(<InviteSheet inv={inv} />, 'invite');
-      setOpen(false); setPerms([]); setRoleS('manager');
       onDone();
-    } catch { app.toast(t('tm_err')); }
-    setBusy(false);
+    } catch { app.toast(t('tm_err')); setBusy(false); }
   };
   return (
     <>
-      <h3 className="sec"><Icon n="plus" /> {t('tm_newInvite')}</h3>
-      {!open ? (
-        <>
-          <p className="empty">{t('tm_info')}</p>
-          <button className="btn pri" id="tm-invite-open" onClick={() => setOpen(true)}><Icon n="plus" />{t('tm_newInvite')}</button>
-        </>
-      ) : (
-        <div className="kpi" id="tm-invite-form">
-          <small style={{ marginBottom: 10, whiteSpace: 'normal' }}>{t('tm_invSees', { c: app.company?.name || '—' })}</small>
-          <AccessEditor role={role} perms={perms} allowed={allowed} onChange={(r, p) => { setRoleS(r); setPerms(p); }} />
-          <div className="acts acc-acts">
-            <button className="btn pri" id="tm-make" disabled={busy} onClick={make}><Icon n="qr" />{t('tm_makeInvite')}</button>
-            <button className="btn ghost" onClick={() => setOpen(false)}>{t('cancel')}</button>
-          </div>
+      <h2>{t('tm_newInvite')}</h2>
+      <p className="empty">{t('tm_info')}</p>
+      <div id="tm-invite-form">
+        <small className="acc-note" style={{ display: 'block', marginBottom: 10 }}>{t('tm_invSees', { c: app.company?.name || '—' }).split(/(?<=[.!?])\s/)[0]}</small>
+        <AccessEditor role={role} perms={perms} allowed={allowed} onChange={(r, p) => { setRoleS(r); setPerms(p); }} />
+        <button className="btn pri" id="tm-make" style={{ width: '100%', marginTop: 12 }} disabled={busy} onClick={make}><Icon n="qr" />{t('tm_makeInvite')}</button>
+      </div>
+    </>
+  );
+}
+
+/** Ссылки-приглашения, которые ещё действуют: можно отозвать. */
+function InvitesSheet({ cid, list, onDone }: { cid: string; list: Invite[]; onDone: () => void }) {
+  const app = useApp();
+  const { t } = useI18n();
+  const [items, setItems] = useState(list);
+  return (
+    <>
+      <h2>{t('tm_invites')}</h2>
+      {!items.length && <p className="empty">—</p>}
+      {items.map((i) => (
+        <div className="li" key={i.id} data-inv={i.id}>
+          <span className="av"><Icon n="qr" /></span>
+          <span><b>{roleName(t, i.role)}</b><small style={{ whiteSpace: 'normal' }}>{permSummary(t, i.role, i.perms)}</small><small>{t('tm_until', { d: new Date(i.expires).toLocaleDateString(app.i18n.loc, { day: 'numeric', month: 'short' }) })}</small></span>
+          <button className="chipb" onClick={async () => {
+            try { await revokeInvite(cid, i.id); app.toast(t('tm_revoked')); setItems((x) => x.filter((y) => y.id !== i.id)); onDone(); } catch { app.toast(t('tm_err')); }
+          }}>{t('tm_revoke')}</button>
         </div>
-      )}
+      ))}
     </>
   );
 }
@@ -293,67 +301,70 @@ function InviteSheet({ inv }: { inv: NewInvite }) {
   );
 }
 
-/** Участник: роль и разрешения (меняются, если есть права), удаление в два нажатия; себе — «Выйти из компании». */
+/** Участник в списке: имя и роль одной строкой; права и удаление — в панели. */
 function MemberRow({ cid, m, onDone }: { cid: string; m: Member; onDone: () => void }) {
   const app = useApp();
   const { t } = useI18n();
-  const [arm, setArm] = useState(false);
-  const [edit, setEdit] = useState(false);
-  const [role, setRoleS] = useState<Staff>(m.role === 'owner' ? 'admin' : m.role);
-  const [perms, setPerms] = useState<Perm[]>(m.perms);
   const manage = !m.me && canManage(app.role, app.perms, m.role, m.perms);
   const leave = m.me && m.role !== 'owner';
   const name = m.name || m.email;
+  const body = (
+    <>
+      <span className="av">{initial(name)}</span>
+      <span style={{ minWidth: 0 }}>
+        <b>{name}{m.me && <span className="mute" style={{ fontWeight: 600 }}> · {t('tm_you')}</span>}</b>
+        <small className="perms">{m.role === 'owner' ? roleName(t, m.role) : roleName(t, m.role) + ' · ' + permSummary(t, m.role, m.perms)}</small>
+      </span>
+    </>
+  );
+  return manage || leave
+    ? <button className="li" data-member={m.id} onClick={() => app.openSheet(<MemberSheet cid={cid} m={m} onDone={onDone} />, 'member')}>{body}<Icon n="r" /></button>
+    : <div className="li" data-member={m.id}>{body}<span /></div>;
+}
+
+/** Участник: роль и разрешения (если есть права), удаление в два нажатия; себе — «Выйти из компании». */
+function MemberSheet({ cid, m, onDone }: { cid: string; m: Member; onDone: () => void }) {
+  const app = useApp();
+  const { t } = useI18n();
+  const [arm, setArm] = useState(false);
+  const [role, setRoleS] = useState<Staff>(m.role === 'owner' ? 'admin' : m.role);
+  const [perms, setPerms] = useState<Perm[]>(m.perms);
+  const manage = !m.me && canManage(app.role, app.perms, m.role, m.perms);
+  const name = m.name || m.email;
   const save = async () => {
-    try { await setAccess(cid, m.id, role, perms); app.toast(t('tm_accessSaved')); setEdit(false); onDone(); } catch { app.toast(t('tm_err')); }
+    try { await setAccess(cid, m.id, role, perms); app.toast(t('tm_accessSaved')); app.closeSheet(); onDone(); } catch { app.toast(t('tm_err')); }
   };
   const act = async () => {
     if (!arm) return setArm(true);
     try {
       await removeMember(cid, m.id);
+      app.closeSheet();
       if (m.me) {
         app.toast(t('tm_left'));
         await dropCompany(cid);
         setTimeout(() => switchCompany(null), 600);
-      } else { app.toast(t('tm_removed')); setArm(false); onDone(); }
+      } else { app.toast(t('tm_removed')); onDone(); }
     } catch { app.toast(t('tm_err')); }
   };
   return (
-    <div className="kpi" data-member={m.id} style={{ marginBottom: 8, padding: '12px 14px' }}>
-      <div style={{ ...row, flexWrap: 'nowrap' }}>
-        <span style={{ width: 42, height: 42, flex: 'none', borderRadius: 14, background: 'var(--grad)', color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 800 }}>{initial(name)}</span>
-        <span style={{ minWidth: 0, flex: 1 }}>
-          <b style={{ fontSize: 16, overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}{m.me && <span className="mute" style={{ fontWeight: 600 }}> · {t('tm_you')}</span>}</b>
-          {m.name && <small style={{ overflowWrap: 'anywhere' }}>{m.email}</small>}
-        </span>
-        <small style={{ flex: 'none', fontWeight: 700 }}>{roleName(t, m.role)}</small>
-      </div>
-      <small className="perms" style={{ marginTop: 8 }}>{permSummary(t, m.role, m.perms)}</small>
-      {manage && !edit && (
-        <button className="chipb tm-access" style={{ marginTop: 10 }} onClick={() => { setRoleS(m.role === 'owner' ? 'admin' : m.role); setPerms(m.perms); setEdit(true); }}>
-          <Icon n="settings" /> {t('tm_access')}
-        </button>
-      )}
-      {manage && edit && (
-        <div style={{ marginTop: 12 }}>
+    <>
+      <h2 style={{ overflowWrap: 'anywhere' }}>{name}</h2>
+      {m.name && <p className="acc-note" style={{ overflowWrap: 'anywhere' }}>{m.email}</p>}
+      {manage ? (
+        <>
           <AccessEditor role={role} perms={perms} allowed={grantablePerms(app.role, app.perms)} onChange={(r, p) => { setRoleS(r); setPerms(p); }} />
-          <div className="acts acc-acts">
-            <button className="btn pri tm-save" onClick={save}>{t('tm_save')}</button>
-            <button className="btn ghost" onClick={() => setEdit(false)}>{t('cancel')}</button>
-          </div>
-        </div>
-      )}
-      {(manage || leave) && (
-        <button className={arm ? 'btn danger' : 'btn ghost'} style={{ marginTop: 10, minHeight: 44 }} onClick={act}>
-          <Icon n={m.me ? 'logout' : 'trash'} />{arm ? t(m.me ? 'tm_leaveAsk' : 'tm_removeAsk') : t(m.me ? 'tm_leave' : 'tm_remove')}
-        </button>
-      )}
-    </div>
+          <button className="btn pri tm-save" style={{ width: '100%', marginTop: 12 }} onClick={save}>{t('tm_save')}</button>
+        </>
+      ) : <p className="empty">{roleName(t, m.role)} · {permSummary(t, m.role, m.perms)}</p>}
+      <button className={arm ? 'btn danger' : 'btn ghost'} style={{ marginTop: 10, minHeight: 44, width: '100%' }} onClick={act}>
+        <Icon n={m.me ? 'logout' : 'trash'} />{arm ? t(m.me ? 'tm_leaveAsk' : 'tm_removeAsk') : t(m.me ? 'tm_leave' : 'tm_remove')}
+      </button>
+    </>
   );
 }
 
 /** Все компании, где состоит пользователь: переключение и создание новой. */
-function Companies() {
+function CompaniesSheet() {
   const app = useApp();
   const { t } = useI18n();
   const [adding, setAdding] = useState(false);
@@ -365,15 +376,16 @@ function Companies() {
     try {
       const r = await createCompany(n);
       await app.refreshCompanies();
+      app.closeSheet();
       app.openCompany(r.id);
     } catch { app.toast(t('tm_err')); }
   };
   return (
     <>
-      <h3 className="sec"><Icon n="venues" /> {t('tm_companies')}</h3>
+      <h2>{t('tm_companies')}</h2>
       <div id="tm-companies">
         {app.companies.map((c) => (
-          <button className="li" key={c.id} data-company={c.id} onClick={() => c.id !== cur && app.openCompany(c.id)}>
+          <button className="li" key={c.id} data-company={c.id} onClick={() => { if (c.id === cur) return; app.closeSheet(); app.openCompany(c.id); }}>
             <span className="av">{initial(c.name)}</span>
             <span><b>{c.name}</b><small>{roleName(t, c.role)}{c.personal ? ' · ' + t('tm_own') : ''} · {t('tm_members_n', { n: c.members })}</small></span>
             {c.id === cur ? <span className="soon">{t('tm_current')}</span> : <span className="soon" style={{ color: 'var(--vi)' }}>{t('tm_open')}</span>}
@@ -397,25 +409,29 @@ function Companies() {
 }
 
 function RolesInfo() {
+  const app = useApp();
   const { t } = useI18n();
-  const [open, setOpen] = useState(false); // свёрнуто: список длинный, открывают по желанию
+  return (
+    <button className="li" id="tm-perms-tg" onClick={() => app.openSheet(<RolesSheet />, 'roles')}>
+      <span className="av"><Icon n="shield" /></span>
+      <span><b>{t('tm_permsTitle')}</b><small>{t('tm_permsHint').split('. ')[0]}.</small></span><Icon n="r" />
+    </button>
+  );
+}
+
+function RolesSheet() {
+  const { t } = useI18n();
   return (
     <>
-      <button className="opt perm-tg" id="tm-perms-tg" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <Icon n="shield" />
-        <span><b>{t('tm_permsTitle')}</b><small>{t('tm_permsHint').split('. ')[0]}.</small></span>
-        <i className="perm-chev" aria-hidden="true"><Icon n="r" /></i>
-      </button>
-      {open && (
-        <div className="perm-info">
-          <p className="empty">{t('tm_ownerAll')}</p>
-          {PERMS.map((p) => (
-            <div className="opt" key={p} style={{ cursor: 'default', gridTemplateColumns: '1fr' }}>
-              <span><b>{permName(t, p)}</b><small style={{ display: 'block', color: 'var(--mute)' }}>{t(('perm_' + p + 'S') as 'perm_createS')}</small></span>
-            </div>
-          ))}
-        </div>
-      )}
+      <h2>{t('tm_permsTitle')}</h2>
+      <div className="perm-info">
+        <p className="empty">{t('tm_ownerAll')}</p>
+        {PERMS.map((p) => (
+          <div className="opt" key={p} style={{ cursor: 'default', gridTemplateColumns: '1fr' }}>
+            <span><b>{permName(t, p)}</b><small style={{ display: 'block', color: 'var(--mute)' }}>{t(('perm_' + p + 'S') as 'perm_createS')}</small></span>
+          </div>
+        ))}
+      </div>
     </>
   );
 }

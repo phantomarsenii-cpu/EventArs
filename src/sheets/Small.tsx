@@ -7,10 +7,7 @@ import { EvCard } from '../components/EvCard';
 import { byStart, covers } from '../lib/booking';
 import { monday, pd } from '../lib/dates';
 import { BookingForm } from './BookingForm';
-import { installNow } from '../components/InstallHelp';
-import { installed } from '../lib/install';
 import { ContactsSheet } from '../components/Contacts';
-import { privacyHref } from '../lib/contacts';
 import { BackupSheet } from './Backup';
 
 /** Все брони дня (на компьютере открывается по клику на дату). */
@@ -62,7 +59,7 @@ export function MonthPicker() {
 /** Меню «Ещё» на телефоне. */
 export function MoreSheet() {
   const app = useApp();
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   const it = (i: Parameters<typeof Icon>[0]['n'], l: Parameters<typeof t>[0], f: () => void) => (
     <button className="li" onClick={f}><span className="av"><Icon n={i} /></span><span><b>{t(l)}</b></span><Icon n="r" /></button>
   );
@@ -83,13 +80,9 @@ export function MoreSheet() {
           <Icon n="r" />
         </button>
       )}
-      {!installed() && it('plus', 'in_add', () => { app.closeSheet(); setTimeout(() => installNow(app.openSheet), 300); })}
       {it('stats', 'nav_stats', () => { app.closeSheet(); app.go('stats'); })}
-      {it('backup', 'backupTitle', () => { app.closeSheet(); goBackup(app); })}
       {it('settings', 'nav_settings', () => { app.closeSheet(); app.go('settings'); })}
-      {it('tour', 'tourAgain', () => { app.closeSheet(); setTimeout(() => app.setTourOn(true), 300); })}
-      <a className="li" id="more-privacy" href={privacyHref(lang)} target="_blank" rel="noopener" style={{ color: 'inherit', textDecoration: 'none' }}><span className="av"><Icon n="shield" /></span><span><b>{t('acc_privacy')}</b></span><Icon n="ext" /></a>
-      <button className="li" id="more-ct" onClick={() => { app.closeSheet(); setTimeout(() => app.openSheet(<ContactsSheet />, 'contacts'), 300); }}><span className="av"><Icon n="mail" /></span><span><b>{t('ct_title')}</b></span><Icon n="r" /></button>
+      <button className="li" id="more-ct" onClick={() => app.openSheet(<ContactsSheet />, 'contacts')}><span className="av"><Icon n="mail" /></span><span><b>{t('ct_title')}</b><small>{t('sg_ctS')}</small></span><Icon n="r" /></button>
     </>
   );
 }

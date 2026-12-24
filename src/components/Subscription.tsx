@@ -29,8 +29,8 @@ async function manage(app: ReturnType<typeof useApp>) {
   try { location.href = await openPortal(app.company.id); } catch { app.toast(app.i18n.t('tm_err')); }
 }
 
-/** Карточка «Подписка» в разделе «Аккаунт». Пока подписки выключены на сервере — не показывается. */
-export function SubscriptionCard() {
+/** Строка состояния подписки для списка в «Аккаунте»; null — подписки нет или она выключена. */
+export function useSubLine(): { line: string; color?: string } | null {
   const app = useApp();
   const { t, loc } = useI18n();
   const b = app.billing;
@@ -41,12 +41,21 @@ export function SubscriptionCard() {
     : b.status === 'grace' ? t('sub_grace', { d: fmtDate((b.paidUntil || 0) + 3 * 864e5, loc) })
     : b.sub === 'canceling' ? t('sub_canceling', { d: fmtDate(b.paidUntil, loc) })
     : t('sub_active', { d: fmtDate(b.paidUntil, loc) });
+  return { line, color: b.status === 'expired' || b.status === 'grace' ? 'var(--warn)' : b.status === 'active' ? 'var(--ok)' : undefined };
+}
+
+/** Подписка: состояние и кнопки (открывается панелью из «Аккаунта»). */
+export function SubscriptionCard() {
+  const app = useApp();
+  const { t } = useI18n();
+  const b = app.billing;
+  const sl = useSubLine();
+  if (!b || !sl || !app.company) return null;
   const paid = b.status === 'active' || b.status === 'grace';
   return (
     <>
-      <h3 className="sec" id="sub"><Icon n="star" /> {t('sub_title')}</h3>
       <div className="kpi" id="sub-card" style={{ marginBottom: 10 }}>
-        <small id="sub-status" style={{ fontSize: 15, color: b.status === 'expired' || b.status === 'grace' ? 'var(--warn)' : b.status === 'active' ? 'var(--ok)' : undefined }}>{line}</small>
+        <small id="sub-status" style={{ fontSize: 15, color: sl.color }}>{sl.line}</small>
         {paid && b.plan && <small style={{ marginTop: 6 }}>{t(b.plan === 'year' ? 'sub_year' : 'sub_month')}{b.provider === 'polar' && b.sub === 'active' ? ' · ' + t('sub_renews') : ''}</small>}
       </div>
       {app.can.team ? (
