@@ -3,7 +3,8 @@
  * посмотрели демо, нажали «Войти через Google» и вошли. Каждый шаг считается один раз на устройство.
  * Отправляется только название шага — без адреса, аккаунта и любых данных о человеке.
  */
-export type Step = 'open' | 'inapp' | 'chrome' | 'demo' | 'gbtn' | 'login';
+/** new / back — вошёл впервые (создан аккаунт) или в уже существующий. */
+export type Step = 'open' | 'inapp' | 'chrome' | 'demo' | 'gbtn' | 'login' | 'new' | 'back';
 export const FUNNEL_URL = 'https://go-stats.eventars.workers.dev/c?l=f-ev-';
 
 // при разработке (vite dev) в статистику ничего не уходит

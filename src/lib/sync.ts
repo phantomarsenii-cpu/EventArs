@@ -166,12 +166,13 @@ export function takeLoginFromUrl(): { code?: string; error?: boolean } {
 export async function completeLogin(code: string): Promise<Auth & { undeleted?: boolean }> {
   const nonce = prefs.get('loginNonce') || '';
   const src = readSource();
-  const r = await api<{ token: string; user: { id: string; email: string; name: string }; undeleted?: boolean }>('/auth/exchange', { body: { code, nonce, ...(src || {}) } });
+  const r = await api<{ token: string; user: { id: string; email: string; name: string }; undeleted?: boolean; fresh?: boolean }>('/auth/exchange', { body: { code, nonce, ...(src || {}) } });
   prefs.del('loginNonce');
   forgetSource();
   const auth: Auth = { token: r.token, email: r.user.email, name: r.user.name, id: r.user.id };
   await setMeta('auth', auth);
   step('login');
+  step(r.fresh ? 'new' : 'back');
   await setMeta(K.cursor, 0); // после входа забираем из облака всё
   await queueAll();
   await syncNow();

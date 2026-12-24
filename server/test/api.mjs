@@ -47,6 +47,8 @@ ok((await post('/auth/exchange', { code, nonce: 'N1' })).status === 401, 'code i
 code = (await login('g1', 'N1')).split('#login=')[1];
 const s1 = await (await post('/auth/exchange', { code, nonce: 'N1' })).json();
 ok(s1.token && s1.user.email === 'g1@gmail.com', 'session issued');
+ok(s1.fresh === true, 'первый вход нового аккаунта помечен как новый');
+ok(!(await (await post('/auth/exchange', { code: (await login('g1', 'NF')).split('#login=')[1], nonce: 'NF' })).json()).fresh, 'второй вход — уже не новый');
 const bad1 = await fetch(API + '/auth/google', { method: 'POST', redirect: 'manual', body: new URLSearchParams({ credential: await idTok('g1', 'N1', other.privateKey) }) });
 ok(bad1.headers.get('location').endsWith('#loginError=1'), 'forged token rejected');
 const bad2 = await fetch(API + '/auth/google', { method: 'POST', redirect: 'manual', body: new URLSearchParams({ credential: await idTok('g1', 'N1', privateKey, 'other-app') }) });
@@ -305,7 +307,7 @@ ok((await post('/account', undefined, A, 'DELETE')).status === 200, 'account del
 ok((await post('/sync', { since: 0, changes: [] }, B)).status === 401, 'sessions gone');
 const back = await (await post('/auth/exchange', { code: (await login('g1', 'NB')).split('#login=')[1], nonce: 'NB' })).json();
 const AB = { Authorization: 'Bearer ' + back.token };
-ok(back.undeleted === true && back.user.id === uidA, 'вход в течение 14 дней отменил удаление');
+ok(back.undeleted === true && back.user.id === uidA && !back.fresh, 'вход в течение 14 дней отменил удаление');
 ok((await get('/companies', AB)).companies.some((c) => c.id === CO) && [...(await pull(AB, CO)).values()].some((c) => c.data), 'компания и брони на месте');
 ok(!(await (await post('/auth/exchange', { code: (await login('g1', 'NC')).split('#login=')[1], nonce: 'NC' })).json()).undeleted, 'обычный вход — без отметки');
 ok((await post('/account', undefined, AB, 'DELETE')).status === 200, 'удалён снова');

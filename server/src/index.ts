@@ -139,7 +139,11 @@ async function exchange(req: Request, env: Env) {
   const src = cleanSrc(b.src);
   if (src) await env.DB.prepare('UPDATE users SET src=?, src_campaign=? WHERE id=? AND src IS NULL AND created>?')
     .bind(src, cleanSrc(b.campaign) || null, l.user_id, Date.now() - SRC_WINDOW).run();
-  return json(await newSession(env, l.user_id));
+  // новый аккаунт: создан только что и ещё ни разу не входил (для воронки «новые / уже были» — без данных о человеке)
+  const u = await env.DB.prepare('SELECT created, (SELECT count(*) FROM sessions WHERE user_id=?1) AS n FROM users WHERE id=?1').bind(l.user_id).first<{ created: number; n: number }>();
+  const fresh = !!u && u.n === 0 && Date.now() - u.created < SRC_WINDOW;
+  const sess = await newSession(env, l.user_id);
+  return json({ ...sess, ...(fresh && !sess.undeleted ? { fresh: true } : {}) }); // вернулся после «Удалить аккаунт» — не новый
 }
 
 // ---------- синхронизация ----------
