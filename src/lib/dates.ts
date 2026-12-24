@@ -20,14 +20,16 @@ export const isYmd = (s: unknown): s is string => typeof s === 'string' && /^\d{
 export const isHm = (s: unknown): s is string => typeof s === 'string' && /^\d{1,2}:\d\d$/.test(s);
 export const ddmm = (d: Date) => pad(d.getDate()) + '.' + pad(d.getMonth() + 1);
 
-/** Календарь открыт с января прошлого года по декабрь через 10 лет. Индекс месяца = год*12 + месяц. */
+/** Календарь открыт с января прошлого года по декабрь 2099. Индекс месяца = год*12 + месяц. */
+export const LAST_YEAR = 2099;
 export function range(now = new Date()) {
   const y0 = now.getFullYear();
   return {
     y0,
+    y1: Math.max(LAST_YEAR, y0 + 10),
     minI: (y0 - 1) * 12,
-    maxI: (y0 + 10) * 12 + 11,
+    maxI: Math.max(LAST_YEAR, y0 + 10) * 12 + 11,
     minD: `${y0 - 1}-01-01`,
-    maxD: `${y0 + 10}-12-31`,
+    maxD: `${Math.max(LAST_YEAR, y0 + 10)}-12-31`,
   };
 }

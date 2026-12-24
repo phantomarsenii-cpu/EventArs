@@ -66,6 +66,7 @@ export const en: Record<Key, string> = {
  "mv_done": "Bookings moved from the old address: {n}",
  "gt_title": "Sign in to get started",
  "gt_text": "EventArs works with your Google account: every booking is saved to the cloud instantly, so nothing gets lost — not when you change phones, not if the browser is cleared.",
+ "pk_today": "Go to this month",
  "msg_to": "To",
  "msg_edit": "Edit text",
  "msg_editDone": "Done",

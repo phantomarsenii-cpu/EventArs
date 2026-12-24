@@ -275,7 +275,7 @@ export function Settings() {
       {!inst.installed && row('set-inst', 'plus', t('in_add'), t('sg_instS'), () => installNow(app.openSheet))}
       {row('set-tour', 'tour', t('tourAgain'), t('tourInfo'), () => app.setTourOn(true))}
       {row('set-ct', 'mail', t('ct_title'), t('sg_ctS'), () => open(<ContactsSheet />, 'contacts'), 'desk-only')}
-      <p className="empty set-foot">{t('calInfo', { a: app.R.y0 - 1, b: app.R.y0 + 10 })}</p>
+      <p className="empty set-foot">{t('calInfo', { a: app.R.y0 - 1, b: app.R.y1 })}</p>
     </>
   );
 }

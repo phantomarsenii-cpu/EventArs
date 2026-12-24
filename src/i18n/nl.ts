@@ -66,6 +66,7 @@ export const nl: Record<Key, string> = {
  "mv_done": "Reserveringen overgezet van het oude adres: {n}",
  "gt_title": "Log in om te beginnen",
  "gt_text": "EventArs werkt met je Google-account: elke reservering wordt meteen in de cloud opgeslagen en er gaat niets verloren, ook niet bij een nieuwe telefoon of als de browser wordt gewist.",
+ "pk_today": "Naar deze maand",
  "msg_to": "Aan",
  "msg_edit": "Tekst wijzigen",
  "msg_editDone": "Klaar",

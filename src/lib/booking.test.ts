@@ -93,9 +93,10 @@ describe('примеры и диапазон', () => {
     expect(isDemo({ ...d, venues: [...d.venues, { ...d.venues[0], id: 'v9' }] })).toBe(false);
     expect(isDemo({ venues: [], bookings: [] })).toBe(false);
   });
-  it('календарь на 10 лет вперёд', () => {
+  it('календарь до 2099 года', () => {
     const r = range(new Date(2026, 5, 1));
     expect(r.minD).toBe('2025-01-01');
-    expect(r.maxD).toBe('2036-12-31');
+    expect(r.maxD).toBe('2099-12-31');
+    expect(r.maxI).toBe(2099 * 12 + 11);
   });
 });

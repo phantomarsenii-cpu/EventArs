@@ -66,6 +66,7 @@ export const fr: Record<Key, string> = {
  "mv_done": "Réservations transférées depuis l’ancienne adresse : {n}",
  "gt_title": "Connectez-vous pour commencer",
  "gt_text": "EventArs fonctionne avec votre compte Google : chaque réservation est enregistrée aussitôt dans le cloud, et rien ne se perd — ni en changeant de téléphone, ni si le navigateur est vidé.",
+ "pk_today": "Revenir au mois en cours",
  "msg_to": "À",
  "msg_edit": "Modifier le texte",
  "msg_editDone": "Terminé",

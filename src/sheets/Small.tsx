@@ -9,6 +9,7 @@ import { monday, pd } from '../lib/dates';
 import { BookingForm } from './BookingForm';
 import { ContactsSheet } from '../components/Contacts';
 import { BackupSheet } from './Backup';
+import { useBackStep } from '../lib/useBackStep';
 
 /** Все брони дня (на компьютере открывается по клику на дату). */
 export function DaySheet({ ds }: { ds: string }) {
@@ -32,25 +33,48 @@ export function MonthPicker() {
   const app = useApp();
   const { t, monthShort } = useI18n();
   const { R, cur, now } = app;
+  const y0 = R.y0 - 1, y1 = R.y1;
   const [py, setPy] = useState(Math.floor(cur / 12));
-  const ys: number[] = [];
-  for (let y = R.y0 - 1; y <= R.y0 + 10; y++) ys.push(y);
-  const nowI = R.y0 * 12 + now.getMonth();
+  // выбор года — отдельный шаг (по десятилетиям); «Назад» возвращает к месяцам
+  const [years, setYears] = useState(false);
+  useBackStep(years, () => setYears(false));
+  const [dec, setDec] = useState(Math.floor(py / 10) * 10);
+  const nowI = now.getFullYear() * 12 + now.getMonth();
+  const pick = (i: number) => { app.setCur(i, i > cur ? 1 : -1); app.setWk(monday(new Date(Math.floor(i / 12), i % 12, 1))); app.closeSheet(); };
+  const step = (n: number) => setPy((y) => Math.min(y1, Math.max(y0, y + n)));
+  const decYs = [...Array(10)].map((_, k) => dec + k).filter((y) => y >= y0 && y <= y1);
   return (
     <>
       <h2>{t('pickMonth')}</h2>
       <div id="pk">
-        <div className="yrs">{ys.map((y) => <button key={y} className={y === py ? 'on' : ''} onClick={() => setPy(y)}>{y}</button>)}</div>
-        <div className="mos">
-          {[...Array(12)].map((_, m) => {
-            const i = py * 12 + m;
-            return (
-              <button key={m} className={(i === cur ? 'on' : '') + (i === nowI ? ' now' : '')}
-                onClick={() => { app.setCur(i, i > cur ? 1 : -1); app.setWk(monday(new Date(py, m, 1))); app.closeSheet(); }}>{monthShort(py, m)}</button>
-            );
-          })}
-        </div>
-        <p className="note">{t('rangeNote', { a: R.y0 - 1, b: R.y0 + 10 })}</p>
+        {years ? (
+          <>
+            <div className="pk-nav">
+              <button className="ib" aria-label={t('prevM')} disabled={dec <= Math.floor(y0 / 10) * 10} onClick={() => setDec(dec - 10)}><Icon n="l" /></button>
+              <b className="pk-y">{decYs[0]}–{decYs[decYs.length - 1]}</b>
+              <button className="ib" aria-label={t('nextM')} disabled={dec + 10 > y1} onClick={() => setDec(dec + 10)}><Icon n="r" /></button>
+            </div>
+            <div className="mos pk-ys">
+              {decYs.map((y) => <button key={y} className={(y === py ? 'on' : '') + (y === now.getFullYear() ? ' now' : '')} onClick={() => { setPy(y); history.back(); }}>{y}</button>)}
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="pk-nav">
+              <button className="ib" aria-label={t('prevM')} disabled={py <= y0} onClick={() => step(-1)}><Icon n="l" /></button>
+              <button className="pk-y" id="pk-year" aria-haspopup="true" onClick={() => { setDec(Math.floor(py / 10) * 10); setYears(true); }}>{py}<Icon n="r" /></button>
+              <button className="ib" aria-label={t('nextM')} disabled={py >= y1} onClick={() => step(1)}><Icon n="r" /></button>
+            </div>
+            <div className="mos">
+              {[...Array(12)].map((_, m) => {
+                const i = py * 12 + m;
+                return <button key={m} className={(i === cur ? 'on' : '') + (i === nowI ? ' now' : '')} onClick={() => pick(i)}>{monthShort(py, m)}</button>;
+              })}
+            </div>
+            {cur !== nowI && <button className="btn ghost" id="pk-today" style={{ width: '100%', marginTop: 10 }} onClick={() => pick(nowI)}><Icon n="cal" />{t('pk_today')}</button>}
+          </>
+        )}
+        <p className="note">{t('rangeNote', { a: y0, b: y1 })}</p>
       </div>
     </>
   );

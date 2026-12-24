@@ -44,10 +44,16 @@ export const admSeen = () => {
   if (seenOnce == null) { seenOnce = Number(localStorage.getItem('eventars.admSeen')) || 0; localStorage.setItem('eventars.admSeen', String(Date.now())); }
   return seenOnce;
 };
+/** Новые, которых уже открыли, — без метки «новый» (запоминается на этом устройстве). */
+const VK = 'eventars.admViewed';
+const viewed = new Set<string>((() => { try { return JSON.parse(localStorage.getItem(VK) || '[]') as string[]; } catch { return []; } })());
+export const markViewed = (id: string) => { if (viewed.has(id)) return; viewed.add(id); try { localStorage.setItem(VK, JSON.stringify([...viewed].slice(-500))); } catch { /* ignore */ } };
+/** Новый с прошлого захода и ещё не открыт. */
+export const isFresh = (u: { id: string; created: number }, seen: number) => !!seen && u.created > seen && !viewed.has(u.id);
 export const usersLang = (lang: string) => (lang === 'ru' || lang === 'uk' ? RU : EN);
 export { adminUsers };
 
-export function AdminUsers({ d, setD, load, onChange }: { d: UsersData | null; setD: (d: UsersData) => void; load: () => Promise<UsersData | undefined>; onChange: () => void }) {
+export function AdminUsers({ d, setD, load, onChange, onSeen }: { d: UsersData | null; setD: (d: UsersData) => void; load: () => Promise<UsersData | undefined>; onChange: () => void; onSeen: () => void }) {
   const app = useApp();
   const L = app.lang === 'ru' || app.lang === 'uk' ? RU : EN;
   const loc = app.i18n.loc;
@@ -64,7 +70,7 @@ export function AdminUsers({ d, setD, load, onChange }: { d: UsersData | null; s
       && (f === 'all' || (f === 'fresh' && now - u.created < 7 * DAY) || (f === 'idle' && now - (u.lastSeen || u.created) > 30 * DAY) || (f === 'del' && !!u.deleteAt)));
   }, [d, q, f]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!d) return <p className="empty">…</p>;
-  const nNew = seen ? d.users.filter((u) => u.created > seen).length : 0;
+  const nNew = d.users.filter((u) => isFresh(u, seen)).length;
   const cnt = (x: F) => d.users.filter((u) => x === 'all' || (x === 'fresh' && now - u.created < 7 * DAY) || (x === 'idle' && now - (u.lastSeen || u.created) > 30 * DAY) || (x === 'del' && !!u.deleteAt)).length;
 
   return (
@@ -86,12 +92,12 @@ export function AdminUsers({ d, setD, load, onChange }: { d: UsersData | null; s
       {/* короткие строки; подробности и удаление — в окне пользователя (поверх, «Назад» возвращает к списку) */}
       <div className="vlist">
         {list.slice(0, n).map((u) => {
-          const fresh = !!seen && u.created > seen;
+          const fresh = isFresh(u, seen);
           const tag = u.deleteAt ? <span className="adm-tag bad">{L.delAt} {date(u.deleteAt)}</span> : fresh ? <span className="adm-tag new">{L.isNew}</span>
             : u.admin ? <span className="adm-tag">{L.adminB}</span> : u.src ? <span className="adm-tag src" data-src={u.src}>{srcName(u.src)}</span> : <Icon n="r" />;
           return (
             <button key={u.id} className={'li adm-li' + (fresh ? ' fresh' : '')} data-user={u.id}
-              onClick={() => app.openSheet(<UserSheet id={u.id} init={u} L={L} date={date} fresh={fresh} load={load} onChange={onChange} />, 'adm-user')}>
+              onClick={() => { markViewed(u.id); onSeen(); app.openSheet(<UserSheet id={u.id} init={u} L={L} date={date} fresh={fresh} load={load} onChange={onChange} />, 'adm-user'); }}>
               <span className="av">{(u.name || u.email || '?').split(/[\s@.]+/).map((w) => w[0] || '').join('').slice(0, 2).toUpperCase()}</span>
               <span><b>{u.name || u.email || u.id}</b><small>{u.email || '—'} · {L.created} {date(u.created)}</small></span>
               {tag}

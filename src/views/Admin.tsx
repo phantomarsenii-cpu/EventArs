@@ -3,7 +3,7 @@ import { Chart, type Pt } from '../components/AdminCharts';
 import { useApp } from '../state';
 import { Icon } from '../components/Icon';
 import type { IconName } from '../components/iconPaths';
-import { AdminUsers, admSeen, adminUsers, More, PAGE, type UsersData } from '../components/AdminUsers';
+import { AdminUsers, admSeen, adminUsers, isFresh, More, PAGE, type UsersData } from '../components/AdminUsers';
 import { AdminAnnounce } from '../components/AdminAnnounce';
 import { srcName } from '../lib/admin';
 import { adminExtend, adminHistory, adminOverview, adminPayments, adminRevoke, adminSetLimit, adminStats, adminUndo, paymentsCsv, price, type AdminAction, type AdminCompany, type AdminOverview, type AdminStats } from '../lib/billing';
@@ -27,7 +27,7 @@ const RU = {
   aExtend: 'Выдано', aTrial: 'Пробный период', aRevoke: 'Доступ отозван', pays: 'Платежи', refundW: 'возврат',
   stats: 'Статистика', d30: '30 дней', m6: '6 месяцев', y1r: 'Год', users: 'Пользователи', inPeriod: 'за период', act7: 'Активны за 7 дней', act30: 'Активны за 30 дней',
   comps: 'Компании', teams: 'команд', paying: 'Платят', trials: 'на пробном', bookingsT: 'Броней в облаке', newUsers: 'Новые пользователи', allUsers: 'Всего пользователей', revenue: 'Выручка', noRev: 'Оплат за этот период нет', deleting: 'аккаунтов ждут удаления',
-  srcT: 'Откуда пришли новые', noSrc: 'без метки', noSrcHint: 'Метка — по ссылкам apstudiomobile.pl/go/eventars-tt, -ig, -fb, -yt. Записывается с 23.12.2026, при первом входе.', noNew: 'Новых пользователей за период нет',
+  srcT: 'Откуда пришли новые', noSrc: 'без метки', noSrcHint: 'Метка — по ссылкам apstudiomobile.pl/go/eventars-tt, -ig, -fb, -yt. Записывается с 23.12.2026, при первом входе.', noNew: 'Новых пользователей за период нет', srcWait: 'Пока у всех новых нет метки. Строки TikTok, Instagram, Facebook, YouTube появятся здесь сами, когда кто-то впервые войдёт, придя по ссылке apstudiomobile.pl/go/eventars-tt (-ig, -fb, -yt). Те, кто пришёл до 23.12.2026 или открыл приложение не по ссылке, — «без метки».',
   tOver: 'Обзор', tUsers: 'Аккаунты', tComp: 'Компании', tMsg: 'Сообщения', tSales: 'Продажи', all: 'Все', more: 'Показать ещё', empty: 'Ничего не найдено', newU: 'новых с прошлого захода', open: 'Открыть',
 };
 const EN: typeof RU = {
@@ -44,7 +44,7 @@ const EN: typeof RU = {
   aExtend: 'Given', aTrial: 'Trial', aRevoke: 'Access revoked', pays: 'Payments', refundW: 'refund',
   stats: 'Statistics', d30: '30 days', m6: '6 months', y1r: 'Year', users: 'Users', inPeriod: 'in period', act7: 'Active in 7 days', act30: 'Active in 30 days',
   comps: 'Companies', teams: 'teams', paying: 'Paying', trials: 'on trial', bookingsT: 'Bookings in the cloud', newUsers: 'New users', allUsers: 'Total users', revenue: 'Revenue', noRev: 'No payments in this period', deleting: 'accounts pending deletion',
-  srcT: 'Where new users came from', noSrc: 'no tag', noSrcHint: 'Tag comes from apstudiomobile.pl/go/eventars-tt, -ig, -fb, -yt links. Recorded since 23 Dec 2026, on first sign-in.', noNew: 'No new users in this period',
+  srcT: 'Where new users came from', noSrc: 'no tag', noSrcHint: 'Tag comes from apstudiomobile.pl/go/eventars-tt, -ig, -fb, -yt links. Recorded since 23 Dec 2026, on first sign-in.', noNew: 'No new users in this period', srcWait: 'No new user has a tag yet. TikTok, Instagram, Facebook, YouTube rows appear here by themselves when someone first signs in after following apstudiomobile.pl/go/eventars-tt (-ig, -fb, -yt). Anyone who came before 23 Dec 2026 or not via a link is “no tag”.',
   tOver: 'Overview', tUsers: 'Accounts', tComp: 'Companies', tMsg: 'Messages', tSales: 'Sales', all: 'All', more: 'Show more', empty: 'Nothing found', newU: 'new since last visit', open: 'Open',
 };
 
@@ -63,6 +63,7 @@ export function Admin() {
   const setTab = (t: Tab) => { setTabRaw(t); sessionStorage.setItem('eventars.admTab', t); document.querySelector('#adm-tabs')?.scrollIntoView({ block: 'nearest' }); };
   const [st, setSt] = useState<CStatus | 'all'>('all');
   const [n, setN] = useState(PAGE);
+  const [, bump] = useState(0); // открыли нового — пересчитать «+N»
   useEffect(() => setN(PAGE), [q, st]);
   const [ud, setUd] = useState<UsersData | null>(null);
   const loadUsers = useCallback(() => adminUsers().then((d) => { setUd(d); return d; }, () => undefined), []);
@@ -93,7 +94,7 @@ export function Admin() {
   };
   const now = new Date();
 
-  const nNew = seen && ud ? ud.users.filter((u) => u.created > seen).length : 0;
+  const nNew = ud ? ud.users.filter((u) => isFresh(u, seen)).length : 0;
   const statuses = (['trial', 'active', 'grace', 'expired', 'none', 'free'] as CStatus[]).filter((x) => ov.companies.some((c) => c.status === x));
   const tabs: [Tab, IconName, string, ReactNode][] = [
     ['over', 'stats', L.tOver, null],
@@ -127,7 +128,7 @@ export function Admin() {
         </>
       )}
 
-      {tab === 'users' && <AdminUsers d={ud} setD={setUd} load={loadUsers} onChange={load} />}
+      {tab === 'users' && <AdminUsers d={ud} setD={setUd} load={loadUsers} onChange={load} onSeen={() => bump((n) => n + 1)} />}
 
       {tab === 'comp' && (
         <>
@@ -392,7 +393,7 @@ function Stats({ L, loc, cur, go }: { L: typeof RU; loc: string; cur: string; go
             <b>{nf(n)}</b>
           </div>
         )) : <p className="empty" style={{ margin: '6px 0 2px' }}>{L.noNew}</p>}
-        <small className="adm-src-hint">{L.noSrcHint}</small>
+        <small className="adm-src-hint">{view.src.length && view.src.every(([k]) => !k) ? L.srcWait : L.noSrcHint}</small>
       </div>
     </section>
   );
