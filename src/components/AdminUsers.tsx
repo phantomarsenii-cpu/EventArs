@@ -47,13 +47,12 @@ export const admSeen = () => {
 export const usersLang = (lang: string) => (lang === 'ru' || lang === 'uk' ? RU : EN);
 export { adminUsers };
 
-export function AdminUsers({ d, setD, load, onChange }: { d: UsersData | null; setD: (d: UsersData) => void; load: () => Promise<unknown>; onChange: () => void }) {
+export function AdminUsers({ d, setD, load, onChange }: { d: UsersData | null; setD: (d: UsersData) => void; load: () => Promise<UsersData | undefined>; onChange: () => void }) {
   const app = useApp();
   const L = app.lang === 'ru' || app.lang === 'uk' ? RU : EN;
   const loc = app.i18n.loc;
   const [q, setQ] = useState('');
   const [f, setF] = useState<F>('all');
-  const [open, setOpen] = useState<string | null>(null);
   const [n, setN] = useState(PAGE);
   useEffect(() => setN(PAGE), [q, f]);
   const seen = admSeen();
@@ -84,16 +83,35 @@ export function AdminUsers({ d, setD, load, onChange }: { d: UsersData | null; s
         {(['all', 'fresh', 'idle', 'del'] as F[]).map((x) => <button key={x} data-f={x} className={f === x ? 'pri' : ''} onClick={() => setF(x)}>{L[x]} · {cnt(x)}</button>)}
       </div>
       {!list.length && <p className="empty">{L.empty}</p>}
-      {list.slice(0, n).map((u) => (
-        <User key={u.id} u={u} L={L} date={date} fresh={!!seen && u.created > seen} open={open === u.id} toggle={() => setOpen(open === u.id ? null : u.id)}
-          reload={async () => { await load(); onChange(); }} />
-      ))}
+      {/* короткие строки; подробности и удаление — в окне пользователя (поверх, «Назад» возвращает к списку) */}
+      <div className="vlist">
+        {list.slice(0, n).map((u) => {
+          const fresh = !!seen && u.created > seen;
+          const tag = u.deleteAt ? <span className="adm-tag bad">{L.delAt} {date(u.deleteAt)}</span> : fresh ? <span className="adm-tag new">{L.isNew}</span>
+            : u.admin ? <span className="adm-tag">{L.adminB}</span> : u.src ? <span className="adm-tag src" data-src={u.src}>{srcName(u.src)}</span> : <Icon n="r" />;
+          return (
+            <button key={u.id} className={'li adm-li' + (fresh ? ' fresh' : '')} data-user={u.id}
+              onClick={() => app.openSheet(<UserSheet id={u.id} init={u} L={L} date={date} fresh={fresh} load={load} onChange={onChange} />, 'adm-user')}>
+              <span className="av">{(u.name || u.email || '?').split(/[\s@.]+/).map((w) => w[0] || '').join('').slice(0, 2).toUpperCase()}</span>
+              <span><b>{u.name || u.email || u.id}</b><small>{u.email || '—'} · {L.created} {date(u.created)}</small></span>
+              {tag}
+            </button>
+          );
+        })}
+      </div>
       <More left={list.length - n} onMore={() => setN(n + PAGE)} L={L} />
     </>
   );
 }
 
-function User({ u, L, date, fresh, open, toggle, reload }: { u: AdminUser; L: typeof RU; date: (t: number | null) => string; fresh: boolean; open: boolean; toggle: () => void; reload: () => Promise<void> }) {
+/** Окно пользователя: данные свежие после каждого действия (список перечитывается, окно берёт запись оттуда). */
+function UserSheet({ id, init, L, date, fresh, load, onChange }: { id: string; init: AdminUser; L: typeof RU; date: (t: number | null) => string; fresh: boolean; load: () => Promise<UsersData | undefined>; onChange: () => void }) {
+  const [u, setU] = useState(init);
+  return <User u={u} L={L} date={date} fresh={fresh} open sheet toggle={() => {}}
+    reload={async () => { const d = await load(); onChange(); const nu = d?.users.find((x) => x.id === id); if (nu) setU(nu); }} />;
+}
+
+function User({ u, L, date, fresh, open, toggle, reload, sheet }: { u: AdminUser; L: typeof RU; date: (t: number | null) => string; fresh: boolean; open: boolean; toggle: () => void; reload: () => Promise<void>; sheet?: boolean }) {
   const app = useApp();
   const [ask, setAsk] = useState(false);
   const [typed, setTyped] = useState('');
@@ -106,7 +124,9 @@ function User({ u, L, date, fresh, open, toggle, reload }: { u: AdminUser; L: ty
   };
   const canNow = typed.trim().toLowerCase() === (u.email || u.id).toLowerCase();
   return (
-    <div className={'adm-row' + (fresh ? ' fresh' : '')} data-user={u.id}>
+    <div className={'adm-row' + (fresh ? ' fresh' : '') + (sheet ? ' adm-sheet' : '')} data-user={u.id}>
+      {sheet ? <h2>{u.name || u.email || u.id}</h2> : null}
+      {!sheet && (
       <button className="adm-rh" aria-expanded={open} onClick={toggle}>
         <b>{u.name || u.email || u.id}
           {fresh && <span className="adm-tag new">{L.isNew}</span>}
@@ -116,6 +136,9 @@ function User({ u, L, date, fresh, open, toggle, reload }: { u: AdminUser; L: ty
         </b>
         <small>{u.email || '—'} · {L.created} {date(u.created)}</small>
       </button>
+      )}
+      {sheet && <p className="adm-tags">{fresh && <span className="adm-tag new">{L.isNew}</span>}{u.admin && <span className="adm-tag">{L.adminB}</span>}{u.src && <span className="adm-tag src" data-src={u.src}>{srcName(u.src)}</span>}{u.deleteAt && <span className="adm-tag bad">{L.delAt} {date(u.deleteAt)}</span>}</p>}
+      {sheet && <small>{u.email || '—'} · {L.created} {date(u.created)}</small>}
       {open && <small>{L.seen} {date(u.lastSeen)} · {L.venues}: {u.venues} · {L.bookings}: {u.bookings}{u.joined ? ` · ${L.joined}: ${u.joined}` : ''}{u.devices ? ' · ' + L.push : ''}</small>}
       {open && !u.admin && (
         u.deleteAt ? (

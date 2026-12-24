@@ -757,3 +757,6 @@ main.gate{position:fixed;inset:0;height:auto;overflow-y:auto;overflow-x:hidden;-
 #st-nodep .av,#rep-open .av{flex:none}
 .fold-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:6px;vertical-align:-1px}
 #bf .set-g:first-of-type,#vf .set-g:first-child{margin-top:4px}
+.adm-li .adm-tag{flex:none;margin:0;white-space:nowrap}.li.fresh{border-color:color-mix(in srgb,var(--ok) 60%,var(--line))}
+.adm-sheet{background:none;border:0;padding:0}.adm-sheet>small{display:block;margin-bottom:6px}.adm-tags{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 6px}.adm-tags:empty{display:none}
+.adm-li small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.adm-li .av{width:38px;height:38px;border-radius:12px;font-size:14px}

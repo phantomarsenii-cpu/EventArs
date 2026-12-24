@@ -59,15 +59,14 @@ export function Admin() {
   const [ov, setOv] = useState<AdminOverview | null>(null);
   const [err, setErr] = useState(false);
   const [q, setQ] = useState('');
-  const [open, setOpen] = useState<string | null>(null);
   const [tab, setTabRaw] = useState<Tab>(() => (sessionStorage.getItem('eventars.admTab') as Tab) || 'over');
   const setTab = (t: Tab) => { setTabRaw(t); sessionStorage.setItem('eventars.admTab', t); document.querySelector('#adm-tabs')?.scrollIntoView({ block: 'nearest' }); };
   const [st, setSt] = useState<CStatus | 'all'>('all');
   const [n, setN] = useState(PAGE);
   useEffect(() => setN(PAGE), [q, st]);
   const [ud, setUd] = useState<UsersData | null>(null);
-  const loadUsers = useCallback(() => adminUsers().then(setUd, () => {}), []);
-  const load = useCallback(() => adminOverview().then(setOv, () => setErr(true)), []);
+  const loadUsers = useCallback(() => adminUsers().then((d) => { setUd(d); return d; }, () => undefined), []);
+  const load = useCallback(() => adminOverview().then((o) => { setOv(o); return o; }, () => { setErr(true); return undefined; }), []);
   useEffect(() => { load(); loadUsers(); }, [load, loadUsers]);
   const seen = admSeen();
   const date = (t: number | null) => (t ? new Date(t).toLocaleDateString(loc, { day: 'numeric', month: 'short', year: 'numeric' }) : L.none);
@@ -139,7 +138,16 @@ export function Admin() {
             {statuses.map((x) => <button key={x} data-st={x} className={st === x ? 'pri' : ''} onClick={() => setSt(x)}>{L[x]} · {ov.companies.filter((c) => c.status === x).length}</button>)}
           </div>
           {!list.length && <p className="empty">{L.empty}</p>}
-          {list.slice(0, n).map((c) => <Row key={c.id} c={c} L={L} date={date} open={open === c.id} toggle={() => setOpen(open === c.id ? null : c.id)} reload={load} />)}
+          {/* короткие строки; продление, отзыв и история — в окне компании */}
+          <div className="vlist">
+            {list.slice(0, n).map((c) => (
+              <button key={c.id} className="li adm-li" data-adm={c.id} onClick={() => app.openSheet(<CompanySheet id={c.id} init={c} L={L} date={date} load={load} />, 'adm-co')}>
+                <span className="av"><Icon n="team" /></span>
+                <span><b>{c.name}</b><small>{c.owner || '—'} · {c.bookings} {L.bookings}</small></span>
+                <span className={'adm-tag st-' + c.status}>{L[c.status]}</span>
+              </button>
+            ))}
+          </div>
           <More left={list.length - n} onMore={() => setN(n + PAGE)} L={L} />
         </>
       )}
@@ -165,10 +173,13 @@ export function Admin() {
           }}>{L.setLimit}</button>
 
           <h3 className="sec"><Icon n="backup" /> {L.csv}</h3>
-          <div className="adm-act" style={{ marginBottom: 10 }}>
-            <button id="adm-csv" onClick={() => csv(qStart(now), Date.now() + 864e5, 'q')}>{L.thisQ}</button>
-            <button onClick={() => csv(qStart(now, 1), qStart(now), 'prev-q')}>{L.prevQ}</button>
-            <button onClick={() => csv(new Date(now.getFullYear(), 0, 1).getTime(), Date.now() + 864e5, String(now.getFullYear()))}>{L.year}</button>
+          <div className="vlist">
+            {([['adm-csv', L.thisQ, qStart(now), Date.now() + 864e5, 'q'], ['adm-csv-p', L.prevQ, qStart(now, 1), qStart(now), 'prev-q'],
+              ['adm-csv-y', L.year, new Date(now.getFullYear(), 0, 1).getTime(), Date.now() + 864e5, String(now.getFullYear())]] as const).map(([id, label, a, b, nm]) => (
+              <button key={id} className="li adm-li" id={id} onClick={() => csv(a, b, nm)}>
+                <span className="av"><Icon n="backup" /></span><span><b>{label}</b><small>CSV · {new Date(a).toLocaleDateString(loc, { day: 'numeric', month: 'short' })} – {new Date(Math.min(b - 1, Date.now())).toLocaleDateString(loc, { day: 'numeric', month: 'short', year: 'numeric' })}</small></span><Icon n="r" />
+              </button>
+            ))}
           </div>
         </>
       )}
@@ -182,7 +193,13 @@ type CStatus = AdminCompany['status'];
 type Ask = { kind: 'm1' | 'y1' | 't14' | 'revoke' } | { kind: 'undo'; a: AdminAction };
 const addMonths = (t: number, m: number) => { const d = new Date(t); d.setUTCMonth(d.getUTCMonth() + m); return d.getTime(); };
 
-function Row({ c, L, date, open, toggle, reload }: { c: AdminCompany; L: typeof RU; date: (t: number | null) => string; open: boolean; toggle: () => void; reload: () => Promise<unknown> }) {
+/** Окно компании: после каждого действия берёт свежую запись из перечитанного списка. */
+function CompanySheet({ id, init, L, date, load }: { id: string; init: AdminCompany; L: typeof RU; date: (t: number | null) => string; load: () => Promise<AdminOverview | undefined> }) {
+  const [c, setC] = useState(init);
+  return <Row c={c} L={L} date={date} open sheet toggle={() => {}} reload={async () => { const o = await load(); const nc = o?.companies.find((x) => x.id === id); if (nc) setC(nc); }} />;
+}
+
+function Row({ c, L, date, open, toggle, reload, sheet }: { c: AdminCompany; L: typeof RU; date: (t: number | null) => string; open: boolean; toggle: () => void; reload: () => Promise<unknown>; sheet?: boolean }) {
   const app = useApp();
   const loc = app.i18n.loc;
   const [amount, setAmount] = useState('');
@@ -243,11 +260,15 @@ function Row({ c, L, date, open, toggle, reload }: { c: AdminCompany; L: typeof 
   };
   const title = ask ? (ask.kind === 'undo' ? L.undo : ask.kind === 'revoke' ? L.revoke : L.give + ' ' + (ask.kind === 'm1' ? L.m1 : ask.kind === 'y1' ? L.y1 : L.t14)) : '';
   return (
-    <div className="adm-row" data-adm={c.id}>
+    <div className={'adm-row' + (sheet ? ' adm-sheet' : '')} data-adm={c.id}>
+      {sheet && <h2>{c.name} <span className={'st-' + c.status} style={{ fontSize: '.6em' }}>· {L[c.status]}</span></h2>}
+      {sheet && <small>{c.owner || '—'} · {c.members} {L.members} · {c.bookings} {L.bookings} · {L.seen} {date(c.lastSeen)}</small>}
+      {!sheet && (
       <button className="adm-rh" aria-expanded={open} onClick={toggle}>
         <b>{c.name} <span className={'st-' + c.status}>· {L[c.status]}</span></b>
         <small>{c.owner || '—'} · {c.members} {L.members} · {c.bookings} {L.bookings} · {L.seen} {date(c.lastSeen)}</small>
       </button>
+      )}
       {open && (
         <>
           <small>{L.trialTo} {date(c.trialUntil)} · {L.paidTo} {date(c.paidUntil)}{c.plan ? ' · ' + c.plan : ''}{c.provider ? ' · ' + c.provider : ''}{c.sub ? ' · ' + c.sub : ''}</small>
