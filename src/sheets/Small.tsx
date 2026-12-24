@@ -100,11 +100,11 @@ export function MoreSheet() {
       {cloudOn() && (
         <button className="li" id="more-team" onClick={() => { app.closeSheet(); app.go('team'); }}>
           <span className="av"><Icon n="team" /></span>
-          <span style={{ minWidth: 0 }}><b>{t('nav_team')}</b>{app.auth && app.company && <small style={{ display: 'block', color: 'var(--mute)', fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{app.company.name} · {t(('role_' + app.role) as 'role_owner')}</small>}</span>
+          <span style={{ minWidth: 0 }}><b>{t('nav_team')}</b>{app.auth && app.company && <small style={{ display: 'block', color: 'var(--mute)', fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{app.company.name} · {(app.role !== 'owner' && app.company.title) || t(('role_' + app.role) as 'role_owner')}</small>}</span>
           <Icon n="r" />
         </button>
       )}
-      {it('stats', 'nav_stats', () => { app.closeSheet(); app.go('stats'); })}
+      {app.can.clients && it('stats', 'nav_stats', () => { app.closeSheet(); app.go('stats'); })}
       {it('settings', 'nav_settings', () => { app.closeSheet(); app.go('settings'); })}
       <button className="li" id="more-ct" onClick={() => app.openSheet(<ContactsSheet />, 'contacts')}><span className="av"><Icon n="mail" /></span><span><b>{t('ct_title')}</b><small>{t('sg_ctS')}</small></span><Icon n="r" /></button>
     </>

@@ -10,7 +10,7 @@ import { BookingView } from '../sheets/BookingView';
 /** Карточка брони. cont — бронь продолжается с прошлого дня. badge — вместо телефона показать метку. */
 export function EvCard({ b, cont, badge, onOpen }: { b: Booking; cont?: boolean; badge?: ReactNode; onOpen?: () => void }) {
   const { t, wdS } = useI18n();
-  const { data, openSheet } = useApp();
+  const { data, openSheet, can } = useApp();
   const v = venueOf(data.venues, b.venue), d = pd(b.date);
   const typeName = b.title || t(('ty_' + b.type) as 'ty_other');
   return (
@@ -19,8 +19,9 @@ export function EvCard({ b, cont, badge, onOpen }: { b: Booking; cont?: boolean;
       <span className="dt">{wdS(d)}<small>{ddmm(d)}</small></span>
       <span>
         <b>{v.name}{b.status === 'confirmed' && <span className="ok"><Icon n="check" /></span>}</b>
-        <span className="sub">{b.client} · {typeName}</span>
-        {badge || <span className="sub">{b.phone}</span>}
+        {/* «Только календарь»: имени и телефона клиента нет (сервер их не присылает) */}
+        <span className="sub">{can.clients ? b.client + ' · ' + typeName : typeName}</span>
+        {can.clients && (badge || <span className="sub">{b.phone}</span>)}
       </span>
       <span className="tm">
         {cont ? '→ ' + b.end : b.start}

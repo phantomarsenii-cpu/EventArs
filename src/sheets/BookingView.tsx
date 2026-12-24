@@ -72,6 +72,8 @@ export function BookingView({ id }: { id: string }) {
         <ConfirmSwitch id="bv-conf" on={b.status === 'confirmed'} noDep={depMissing(b)}
           onChange={(v) => app.saveBooking({ ...b, status: v ? 'confirmed' : 'pending' }).then(() => app.toast(t(v ? 'confOnT' : 'confOffT')), () => {})} />
       )}
+      {/* «Только календарь»: клиент, деньги, заметка, чек и лист ожидания сюда не приходят с сервера — и не показываются */}
+      {!app.can.clients ? <p className="set-foot" id="bv-calonly">{t('tm_calPriv')}</p> : <>
       {(b.status !== 'cancelled' || waitsOn(app.data.waits, b.date).length > 0) && <WaitChip date={b.date} style={{ margin: '10px 0' }} />}
       <h3 className="sec set-g">{t('fm_client')}</h3>
       <div className="rows">
@@ -104,6 +106,7 @@ export function BookingView({ id }: { id: string }) {
         </>
       ) : null}
       <button className="btn ghost full" id="bv-msg" style={{ marginTop: 14 }} onClick={() => app.openSheet(<ClientMsg id={b.id} kind={balance(b) > 0 && span(b)[1] < Date.now() ? 'remind' : 'confirm'} />, 'msg')}><Icon n="chat" />{t('msg_btn')}</button>
+      </>}
       <div className="acts">
         {app.can.edit && <button className="btn pri full" onClick={() => app.openSheet(<BookingForm id={b.id} />, 'form')}><Icon n="edit" />{t('edit')}</button>}
         {app.can.cancel && b.status === 'cancelled' && <button className="btn ghost full" onClick={restore}>{t('restore')}</button>}

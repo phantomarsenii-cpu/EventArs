@@ -1,7 +1,7 @@
 import { verifyGoogle } from './google';
 import { pushEndpointOk, sendPush, type Sub } from './push';
 import { bad, HttpError, isNum, isStr, randomToken, sha256 } from './util';
-import { canChange, PERMS } from './roles';
+import { calView, canChange, limited as calOnly, PERMS } from './roles';
 import { putTransfer, takeTransfer } from './transfer';
 import * as teams from './teams';
 import * as billing from './billing';
@@ -207,10 +207,13 @@ async function sync(req: Request, env: Env) {
     );
     await env.DB.batch(st);
   }
+  // «Только календарь»: из брони — только когда и где; лист ожидания (там клиенты) не отдаём вовсе
+  const lim = calOnly(role);
+  const view = (kind: string, data: unknown) => (!lim || data == null ? data : kind === 'wait' ? null : kind === 'booking' ? calView(data as Record<string, unknown>) : data);
   const restore: (Change & { force: true })[] = [];
   for (const r of rejected) {
     const x = await env.DB.prepare('SELECT data, updated, deleted FROM records WHERE company_id=? AND kind=? AND id=?').bind(company, r.kind, r.id).first<{ data: string | null; updated: number; deleted: number }>();
-    restore.push({ kind: r.kind, id: r.id, data: x && !x.deleted ? JSON.parse(x.data || 'null') : null, updated: x?.updated || 0, force: true });
+    restore.push({ kind: r.kind, id: r.id, data: view(r.kind, x && !x.deleted ? JSON.parse(x.data || 'null') : null), updated: x?.updated || 0, force: true });
   }
   const res = await env.DB.prepare('SELECT kind, id, data, updated, deleted, seq FROM records WHERE company_id=? AND seq>? ORDER BY seq LIMIT ?')
     .bind(company, since, PULL_ROWS)
@@ -222,8 +225,9 @@ async function sync(req: Request, env: Env) {
   for (const r of res.results) {
     size += r.data?.length || 0;
     if (out.length && size > PULL_BYTES) { more = true; break; }
-    out.push({ kind: r.kind, id: r.id, data: r.deleted ? null : JSON.parse(r.data || 'null'), updated: r.updated });
     cursor = r.seq;
+    if (lim && r.kind === 'wait') continue;
+    out.push({ kind: r.kind, id: r.id, data: view(r.kind, r.deleted ? null : JSON.parse(r.data || 'null')), updated: r.updated });
   }
   return json({ cursor, more, changes: out, restore, role, perms: access, billing: bill });
 }
@@ -447,11 +451,11 @@ async function route(req: Request, env: Env): Promise<Response> {
     }
     else if (p[2] === 'members') {
       if (p.length === 3 && req.method === 'GET') return json(await teams.listMembers(env, uid, c));
-      if (p.length === 4 && req.method === 'PUT') { const b = await body<{ role?: string; perms?: unknown }>(req); return json(await teams.setAccess(env, uid, c, p[3], b.role, b.perms)); }
+      if (p.length === 4 && req.method === 'PUT') { const b = await body<{ role?: string; perms?: unknown; title?: unknown }>(req); return json(await teams.setAccess(env, uid, c, p[3], b.role, b.perms, b.title)); }
       if (p.length === 4 && req.method === 'DELETE') return json(await teams.removeMember(env, uid, c, p[3]));
     } else if (p[2] === 'invites') {
       if (p.length === 3 && req.method === 'GET') return json(await teams.listInvites(env, uid, c));
-      if (p.length === 3 && req.method === 'POST') { const b = await body<{ role?: string; perms?: unknown }>(req); return json(await teams.createInvite(env, uid, c, b.role, b.perms)); }
+      if (p.length === 3 && req.method === 'POST') { const b = await body<{ role?: string; perms?: unknown; title?: unknown }>(req); return json(await teams.createInvite(env, uid, c, b.role, b.perms, b.title)); }
       if (p.length === 4 && req.method === 'DELETE') return json(await teams.revokeInvite(env, uid, c, p[3]));
     }
   }

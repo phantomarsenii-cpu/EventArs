@@ -98,7 +98,7 @@ export function Calendar() {
     </>
   );
   const dim = new Date(y, m + 1, 0).getDate();
-  const newB = () => app.openSheet(<BookingForm />, 'form-new');
+  const newB = () => (app.can.create ? app.openSheet(<BookingForm />, 'form-new') : app.deny());
 
   // ---- месяц ----
   const monthGrid = () => {
@@ -157,7 +157,7 @@ export function Calendar() {
             const n = Math.max(1, lanes.length);
             return (
               <div className="dcol" key={ds} data-wd={ds} onClick={(e) => {
-                if (e.target !== e.currentTarget) return;
+                if (e.target !== e.currentTarget || !app.can.create) return;
                 const mm = H0 + Math.floor((e.nativeEvent.offsetY / HH) * 2) * 30;
                 app.openSheet(<BookingForm date={ds} startT={pad(Math.floor(mm / 60) % 24) + ':' + pad(mm % 60)} />, 'form-new');
               }}>
@@ -217,7 +217,7 @@ export function Calendar() {
           const open = dayAll === selD || cards.length <= 3;
           return <>{open ? cards : cards.slice(0, 3)}{!open && <button className="btn ghost" id="day-all" style={{ width: '100%', marginBottom: 8 }} onClick={() => setDayAll(selD)}>{t('cl_all', { n: cards.length })}</button>}</>;
         })() : <p className="empty">{t('freeDay')}</p>}
-        {(contL.length > 0 || dayL.some((b) => b.status !== 'cancelled') || waitsOn(data.waits, selD).length > 0) && <WaitChip date={selD} style={{ marginTop: 4 }} />}
+        {app.can.clients && (contL.length > 0 || dayL.some((b) => b.status !== 'cancelled') || waitsOn(data.waits, selD).length > 0) && <WaitChip date={selD} style={{ marginTop: 4 }} />}
         {selD !== today && nearest}
       </>
     );
@@ -225,7 +225,7 @@ export function Calendar() {
 
   return (
     <>
-      <div className="seg2"><button className="on" onClick={() => app.go('cal')}><Icon n="cal" />{t('nav_cal')}</button><button onClick={() => app.go('stats')}><Icon n="stats" />{t('nav_stats')}</button></div>
+      {app.can.clients && <div className="seg2"><button className="on" onClick={() => app.go('cal')}><Icon n="cal" />{t('nav_cal')}</button><button onClick={() => app.go('stats')}><Icon n="stats" />{t('nav_stats')}</button></div>}
       <div className={'vcards' + (data.venues.length ? '' : ' none')}>
         {data.venues.map((v) => {
           const n = occDays(data.bookings, v.id, y, m);
@@ -239,7 +239,7 @@ export function Calendar() {
         })}
       </div>
       <div className="navx">{navBtns}</div>
-      <button className="btn pri newb top-only" onClick={newB}><Icon n="plus" />{t('newBooking')}</button>
+      {app.can.clients && <button className="btn pri newb top-only" onClick={newB}><Icon n="plus" />{t('newBooking')}</button>}
       <div className="calbox"
         onTouchStart={(e) => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }}
         onTouchEnd={(e) => {
@@ -252,7 +252,7 @@ export function Calendar() {
         {week ? weekGrid() : monthGrid()}
       </div>
       <div className="dayp" ref={dayRef}>{dayPanel()}</div>
-      <button className="btn pri newb bot-only" onClick={newB}><Icon n="plus" />{t('newBooking')}</button>
+      {app.can.clients && <button className="btn pri newb bot-only" onClick={newB}><Icon n="plus" />{t('newBooking')}</button>}
       <div className="legend">
         {/* цвета помещений видны на карточках сверху — здесь только значки статусов */}
         <span className="ok"><Icon n="check" /><span style={{ color: 'var(--mute)' }}>{t('confirmed')}</span></span>

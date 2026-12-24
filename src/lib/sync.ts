@@ -18,7 +18,7 @@ interface Change { kind: Kind; id: string; data: Record<string, unknown> | null;
 
 /** Ключи состояния синхронизации — свои у каждой компании (у своей — как раньше, без суффикса). */
 const company = activeCompanyPref();
-const K = { cursor: company ? 'syncCursor:' + company : 'syncCursor', at: company ? 'syncAt:' + company : 'syncAt' };
+const K = { cursor: company ? 'syncCursor:' + company : 'syncCursor', at: company ? 'syncAt:' + company : 'syncAt', cal: company ? 'calOnly:' + company : 'calOnly' };
 export const syncKeys = K;
 /** Сервер сообщил, что доступа к компании больше нет (удалили из команды). */
 export const accessLost = new EventTarget();
@@ -77,6 +77,15 @@ async function round() {
       cursor = r.cursor;
       await setMeta(K.cursor, cursor);
       if (!r.more && sent.length === out.length && out.length < BATCH) break;
+    }
+    // Роль сменилась на «Только календарь» (или обратно): на устройстве могли остаться полные брони и лист ожидания.
+    // Стираем их и забираем всё заново — сервер пришлёт ровно то, что этой роли можно видеть.
+    const cal = role === 'calendar';
+    if (role && cal !== (await getMeta<boolean>(K.cal, false))) {
+      await setMeta(K.cal, cal);
+      if (cal) await db.transaction('rw', db.bookings, db.waits, db.outbox, async () => { await db.bookings.clear(); await db.waits.clear(); await db.outbox.clear(); });
+      await setMeta(K.cursor, 0);
+      again = true;
     }
     const at = Date.now();
     await setMeta(K.at, at);

@@ -33,7 +33,9 @@ const VIEWS_D: [View, IconName, Parameters<ReturnType<typeof useI18n>['t']>[0]][
 export function App() {
   const app = useApp();
   const { t, plural, fmtDay } = useI18n();
-  const { view, data } = app;
+  const { data } = app;
+  // «Только календарь»: разделы «Клиенты» и «Статистика» закрыты — вместо них календарь
+  const view = !app.can.clients && (app.view === 'clients' || app.view === 'stats') ? 'cal' : app.view;
   const viewRef = useRef<HTMLElement>(null);
 
   useEffect(() => { enter(viewRef.current); }, [view]);
@@ -72,6 +74,7 @@ export function App() {
   const yn = data.bookings.filter((b) => b.status !== 'cancelled' && b.date === ymd(addD(app.now, -1))).length, df = tn - yn;
   const bkText = t('lastBackup', { d: app.lastBackup ? fmtDay(new Date(app.lastBackup)) : t('never') });
 
+  const cl = app.can.clients; // без клиентов, статистики, листа ожидания и напоминаний
   const page = { cal: <Calendar />, stats: <Stats />, venues: <Venues />, clients: <Clients />, settings: <Settings />, account: <Account />, team: <Team />, admin: <Admin /> }[view];
 
   return (
@@ -86,7 +89,7 @@ export function App() {
         <aside className="side">
           <div className="brand"><img src="logo.png" alt="" /><b>EventArs</b><small>{t('tagline')}</small></div>
           <nav id="snav">
-            {VIEWS_D.map(([k, i, l]) => <button key={k} data-v={k} aria-current={view === k ? 'page' : undefined} onClick={() => app.go(k)}><Icon n={i} /><span>{t(l)}</span></button>)}
+            {VIEWS_D.filter(([k]) => cl || (k !== 'clients' && k !== 'stats')).map(([k, i, l]) => <button key={k} data-v={k} aria-current={view === k ? 'page' : undefined} onClick={() => app.go(k)}><Icon n={i} /><span>{t(l)}</span></button>)}
           </nav>
           <svg className="beams" viewBox="0 0 236 220" preserveAspectRatio="none" aria-hidden="true">
             <defs>
@@ -119,19 +122,19 @@ export function App() {
             <h1 id="ttl">{view === 'admin' ? adminTitle(app.lang) : t(view === 'cal' ? 'calTitle' : ('nav_' + view) as 'nav_stats')}</h1>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
               <LangMenu />
-              <button className="ib bx" id="bell" aria-label={t('reminders')} onClick={() => app.openSheet(<BellSheet />, 'bell')}>
+              {cl && <button className="ib bx" id="bell" aria-label={t('reminders')} onClick={() => app.openSheet(<BellSheet />, 'bell')}>
                 <Icon n="bell" /><span className="badge" id="bdg">{badge || ''}</span>
-              </button>
+              </button>}
             </div>
           </header>
           <main id="main">
             {app.ready && <BillingBanner />}
             <section className="view on" id={'v-' + view} key={view} ref={viewRef}>{app.ready ? page : null}</section>
           </main>
-          <nav className="tabs" id="tabs">
+          <nav className={'tabs' + (cl ? '' : ' t3')} id="tabs">
             <button aria-current={view === 'cal' || view === 'stats' ? 'page' : undefined} onClick={() => app.go('cal')}><Icon n="home" /><span>{t('nav_home')}</span></button>
-            <button aria-current={view === 'clients' ? 'page' : undefined} onClick={() => app.go('clients')}><Icon n="clients" /><span>{t('nav_clients')}</span></button>
-            <button className="tadd" aria-label={t('newBooking')} onClick={newB}><span className="pl"><Icon n="plus" /></span><span>{t('add')}</span></button>
+            {cl && <button aria-current={view === 'clients' ? 'page' : undefined} onClick={() => app.go('clients')}><Icon n="clients" /><span>{t('nav_clients')}</span></button>}
+            {cl && <button className="tadd" aria-label={t('newBooking')} onClick={newB}><span className="pl"><Icon n="plus" /></span><span>{t('add')}</span></button>}
             <button aria-current={view === 'venues' ? 'page' : undefined} onClick={() => app.go('venues')}><Icon n="venues" /><span>{t('nav_venues')}</span></button>
             <button data-act="more" aria-current={view === 'settings' || view === 'account' || view === 'team' ? 'page' : undefined} onClick={more}><Icon n="more" /><span>{t('nav_more')}</span></button>
           </nav>

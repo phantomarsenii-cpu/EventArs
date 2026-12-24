@@ -4,10 +4,28 @@
  * их выбирают галочками при приглашении и меняют в любой момент. Владелец может всё.
  * Просмотр календаря и броней есть у всех участников.
  */
-export type Role = 'owner' | 'admin' | 'manager' | 'viewer';
-export const ROLES: Role[] = ['owner', 'admin', 'manager', 'viewer'];
+export type Role = 'owner' | 'admin' | 'manager' | 'viewer' | 'calendar';
+export const ROLES: Role[] = ['owner', 'admin', 'manager', 'viewer', 'calendar'];
 /** Роли, которые можно выдать (владелец у компании один). */
-export const STAFF: Exclude<Role, 'owner'>[] = ['admin', 'manager', 'viewer'];
+export const STAFF: Exclude<Role, 'owner'>[] = ['admin', 'manager', 'viewer', 'calendar'];
+/**
+ * «Только календарь» (уборщица, охрана, техник): видит, когда и какое помещение занято, — и всё.
+ * Имена, телефоны, деньги, заметки, чеки клиентов сервер на устройство не отдаёт; лист ожидания — тоже. Менять ничего нельзя.
+ */
+export const limited = (r: Role) => r === 'calendar';
+/** Поля брони, которые видит «Только календарь». */
+export const CAL_FIELDS = ['id', 'venue', 'date', 'endDate', 'start', 'end', 'status', 'type', 'guests', 'updatedAt'] as const;
+export function calView(rec: Record<string, unknown>): Record<string, unknown> {
+  const o: Record<string, unknown> = {};
+  for (const k of CAL_FIELDS) if (k in rec) o[k] = rec[k];
+  return o;
+}
+/** Своё название должности участника («Уборщица», «Охрана»): до 40 знаков; пусто — null. */
+export function cleanTitle(x: unknown): string | null {
+  if (typeof x !== 'string') return null;
+  const t = x.replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  return t || null;
+}
 export const isRole = (r: unknown): r is Role => typeof r === 'string' && (ROLES as string[]).includes(r);
 
 export type Perm = 'create' | 'edit' | 'cancel' | 'delete' | 'venues' | 'team';
@@ -20,11 +38,13 @@ export const PRESET: Record<Role, Perm[]> = {
   admin: ['create', 'edit', 'cancel', 'delete', 'venues', 'team'],
   manager: ['create', 'edit', 'cancel'],
   viewer: [],
+  calendar: [],
 };
 
 /** Разрешения из базы (строка через запятую). null — не сохранены (участник со времён ролей) — по роли. */
 export function permsOf(role: Role, stored?: string | null): Perm[] {
   if (role === 'owner') return PERMS;
+  if (role === 'calendar') return [];
   if (stored == null) return PRESET[role];
   const s = stored.split(',');
   return PERMS.filter((p) => s.includes(p));
@@ -74,7 +94,7 @@ export function canChange(perms: Perm[], kind: string, old: Rec | null, next: Re
 
 /** Что можно делать в интерфейсе. Без входа и в своей компании — владелец. */
 export function can(role: Role, perms: Perm[]) {
-  const p = role === 'owner' ? PERMS : perms;
+  const p = role === 'owner' ? PERMS : role === 'calendar' ? [] : perms;
   return {
     create: p.includes('create'),
     edit: p.includes('edit'),
@@ -84,6 +104,8 @@ export function can(role: Role, perms: Perm[]) {
     team: p.includes('team'),
     /** Восстановление из файла, «удалить всё», примеры — заменяют данные всей компании: только владелец. */
     data: role === 'owner',
+    /** Видит клиентов, деньги, лист ожидания, статистику. Нет у «Только календарь». */
+    clients: role !== 'calendar',
   };
 }
 export type Can = ReturnType<typeof can>;

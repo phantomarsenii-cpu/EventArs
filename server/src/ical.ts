@@ -5,6 +5,7 @@
  * эти брони в календаре зала и учитывает при проверке пересечений.
  */
 import * as teams from './teams';
+import { limited } from './roles';
 import { bad, HttpError, randomToken } from './util';
 
 /** Токен ссылки: только буквы и цифры (дефис занят под вариант «-d»). */
@@ -148,7 +149,9 @@ export async function state(env: Env, uid: string, c: string) {
   return {
     manage: mng,
     out: outs.map((o) => ({ venue: o.venue_id, token: o.token, hits: JSON.parse(o.hits || '{}') as Record<string, number> })),
-    feeds: ins.map((f) => ({ id: f.id, venue: f.venue_id, name: f.name, url: mng ? f.url : '', fetched: f.fetched, okAt: f.ok_at, error: f.error, events: JSON.parse(f.events) as Ev[] })),
+    // «Только календарь»: занятое время без названий событий (там бывают имена гостей)
+    feeds: ins.map((f) => ({ id: f.id, venue: f.venue_id, name: f.name, url: mng ? f.url : '', fetched: f.fetched, okAt: f.ok_at, error: f.error,
+      events: (JSON.parse(f.events) as Ev[]).map((e) => (limited(a.role) ? { ...e, t: '' } : e)) })),
   };
 }
 

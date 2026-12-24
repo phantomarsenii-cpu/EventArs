@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { db, deleteBooking, deleteVenue, mergeData, putBooking, putVenue, removeDemo, replaceAll, setMeta } from '../db/db';
 import { accessLost, applyRemote, syncNow, syncState } from './sync';
-import { bookingNeeds, can, canChange, canManage, cleanPerms, grantablePerms, PERMS, permsOf, PRESET } from './roles';
+import { bookingNeeds, calView, can, canChange, canManage, cleanPerms, cleanTitle, grantablePerms, PERMS, permsOf, PRESET } from './roles';
 import type { Booking, Venue } from './types';
 
 const V = (id: string, o: Partial<Venue> = {}): Venue => ({ id, name: 'Sala ' + id, cap: 50, color: '#7B6CF6', icon: 'venues', feat: [], desc: '', photo: '', on: true, ...o });
@@ -174,7 +174,7 @@ describe('роли', () => {
   it('разрешения: кто кому что выдаёт', () => {
     expect(can('owner', [])).toMatchObject({ create: true, delete: true, team: true, data: true });
     expect(can('admin', PRESET.admin)).toMatchObject({ venues: true, team: true, data: false });
-    expect(can('manager', ['create'])).toEqual({ create: true, edit: false, cancel: false, delete: false, venues: false, team: false, data: false });
+    expect(can('manager', ['create'])).toEqual({ create: true, edit: false, cancel: false, delete: false, venues: false, team: false, data: false, clients: true });
     expect(permsOf('manager', null)).toEqual(['create', 'edit', 'cancel']); // старые участники — права по роли
     expect(permsOf('manager', '')).toEqual([]);
     expect(permsOf('viewer', 'delete,create')).toEqual(['create', 'delete']);
@@ -187,6 +187,20 @@ describe('роли', () => {
     expect(canManage('owner', PERMS, 'owner', PERMS)).toBe(false);
     expect(cleanPerms(['team', 'create'])).toEqual(['create', 'team']);
     expect(cleanPerms(['x'])).toBeNull();
+  });
+  it('«Только календарь»: ничего не может, клиентов не видит', () => {
+    expect(permsOf('calendar', 'create,delete,team')).toEqual([]); // даже если в базе что-то записано
+    expect(can('calendar', ['create'])).toMatchObject({ create: false, edit: false, delete: false, venues: false, data: false, clients: false });
+    expect(canChange(permsOf('calendar', null), 'booking', null, { id: 'b' })).toBe(false);
+    expect(canManage('admin', ['create', 'team'], 'calendar', [])).toBe(true); // админ с «Командой» может её менять
+    const full = { ...B('b1'), client: 'Anna Kowalska', phone: '+48 600', note: 'код от двери 1234', total: 5000, paid: 1000, deposit: 500, receipt: 'data:image/jpeg;base64,xx', title: 'Wesele Anny', payments: [{ id: 'p', amount: 1000 }] };
+    const v = calView(full as unknown as Record<string, unknown>);
+    expect(Object.keys(v).sort()).toEqual(['date', 'end', 'endDate', 'guests', 'id', 'start', 'status', 'type', 'venue'].filter((k) => k in full).sort());
+    expect(JSON.stringify(v)).not.toMatch(/Anna|600|1234|5000|Wesele|base64/);
+    expect(cleanTitle('  Уборщица  ')).toBe('Уборщица');
+    expect(cleanTitle('<b>x</b>')).toBe('bx/b');
+    expect(cleanTitle('   ')).toBeNull();
+    expect(cleanTitle('a'.repeat(99))?.length).toBe(40);
   });
 });
 

@@ -230,6 +230,29 @@ ok(r.restore.length === 0, 'другое время изменения — не 
 ok((await post(`/companies/${CO}/members/${eid}`, { role: 'manager', perms: [] }, A, 'PUT')).status === 200, 'владелец снял все галочки');
 r = await (await post('/sync', { company: CO, since: 0, changes: [bk('e2', 9400)] }, E)).json();
 ok(r.restore.length === 1 && r.perms.length === 0, 'без разрешений — только просмотр');
+// --- «Только календарь» (уборщица, охрана): даты и помещения, без данных клиентов ---
+ok((await post(`/companies/${CO}/members/${eid}`, { role: 'calendar', perms: ['create'], title: '  Уборщица ' }, A, 'PUT')).status === 200, 'роль «Только календарь» и своя должность');
+const cm = (await get(`/companies/${CO}/members`, A)).members.find((m) => m.id === eid);
+ok(cm.role === 'calendar' && cm.title === 'Уборщица' && cm.perms.length === 0, 'должность сохранена, галочек нет (даже если прислали)');
+await post('/sync', { company: CO, since: 0, changes: [bk('cal1', 9500, { client: 'Секретная Анна', phone: '+48 111 222 333', note: 'код 4321', total: 7000, paid: 1500, deposit: 900, title: 'Свадьба Анны', start: '18:00', end: '23:00', guests: 80 }),
+  { kind: 'wait', id: 'w1', updated: 9500, data: { id: 'w1', name: 'Ждущая Ольга', phone: '+48 999 888', date: '2027-01-10' } }] }, A);
+const calAll = []; { let since = 0, more = true; while (more) { const x = await (await post('/sync', { company: CO, since, changes: [] }, E)).json(); calAll.push(...x.changes); since = x.cursor; more = x.more; } }
+const calTxt = JSON.stringify(calAll);
+ok(calAll.length > 0 && !/Секретная|111 222|4321|7000|1500|Свадьба|Ждущая|999 888|Anna|Другой|Хитрый/.test(calTxt), 'календарю не приходят имена, телефоны, суммы, заметки, лист ожидания');
+const c1 = calAll.find((c) => c.id === 'cal1')?.data;
+ok(c1 && c1.date === '2027-01-10' && c1.start === '18:00' && c1.end === '23:00' && c1.venue === 'v1' && c1.guests === 80, 'видно, когда и где бронь');
+ok(!calAll.some((c) => c.kind === 'wait'), 'лист ожидания не отдаётся вовсе');
+r = await (await post('/sync', { company: CO, since: 0, changes: [bk('cal2', 9600), bk('cal1', 9700, { status: 'cancelled' }), { kind: 'booking', id: 'e1', updated: 9800, data: null }] }, E)).json();
+ok(r.restore.length === 3, 'ничего не может создать, изменить, удалить');
+ok(!/Секретная|7000|Хитрый|Anna/.test(JSON.stringify(r.restore)), 'и в возвращённых версиях нет данных клиентов');
+const pull = async (h, co) => { const all = []; let since = 0, more = true; while (more) { const x = await (await post('/sync', { company: co, since, changes: [] }, h)).json(); all.push(...x.changes); since = x.cursor; more = x.more; } return new Map(all.map((c) => [c.kind + ':' + c.id, c])); };
+const ownerView = await pull(A, CO);
+ok(ownerView.get('booking:cal1').data.client === 'Секретная Анна' && !ownerView.has('booking:cal2'), 'у владельца всё на месте, чужое не сохранилось');
+inv = await (await post(`/companies/${CO}/invites`, { role: 'calendar', perms: ['create'], title: 'Охрана' }, A)).json();
+ok(inv.role === 'calendar' && inv.title === 'Охрана' && inv.perms.length === 0, 'приглашение «Только календарь» с должностью');
+ok((await get('/invites/' + inv.token, {})).title === 'Охрана', 'должность видна в приглашении');
+ok((await post(`/companies/${CO}/members/${eid}`, { role: 'manager', perms: [] }, A, 'PUT')).status === 200 && (await get(`/companies/${CO}/members`, A)).members.find((m) => m.id === eid).title === 'Уборщица', 'старое приложение без title — должность не теряется');
+await post('/sync', { company: CO, since: 0, changes: [{ kind: 'wait', id: 'w1', updated: 9900, data: null }] }, A); // дальше проверки корзины — только брони и залы
 // --- перенос по коду (без аккаунта) ---
 const big = 'x'.repeat(2_500_000); // больше одного куска
 const backup = { app: 'EventArs', format: 1, exportedAt: 1, data: { venues: [{ id: 'tv', name: 'Перенос' }], bookings: [{ id: 'tb', venue: 'tv', note: big }] } };
@@ -249,7 +272,6 @@ ok(made === 19, 'своих компаний не больше 20 (личная 
 // --- недавно удалённые: 14 дней в облаке, можно восстановить ---
 import { execSync } from 'node:child_process';
 const sql = (q) => execSync(`npx wrangler d1 execute eventars --local --command "${q}"`, { cwd: new URL('..', import.meta.url).pathname, stdio: 'pipe', env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } });
-const pull = async (h, co) => { const all = []; let since = 0, more = true; while (more) { const x = await (await post('/sync', { company: co, since, changes: [] }, h)).json(); all.push(...x.changes); since = x.cursor; more = x.more; } return new Map(all.map((c) => [c.kind + ':' + c.id, c])); };
 let live = await pull(A, CO);
 const before = [...live.values()].filter((c) => c.data);
 ok(before.length >= 3, 'в компании есть записи: ' + before.length);

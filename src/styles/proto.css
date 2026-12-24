@@ -763,3 +763,18 @@ main.gate{position:fixed;inset:0;height:auto;overflow-y:auto;overflow-x:hidden;-
 .msg-prev{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;font-size:14.5px;line-height:1.45;max-height:240px;overflow:auto}
 .msg-ta{width:100%;min-height:220px}
 .pk-nav{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;margin-bottom:12px}.pk-y{display:flex;align-items:center;justify-content:center;gap:6px;height:48px;border-radius:14px;background:var(--bg);font-size:20px;font-weight:800}.pk-y svg{width:18px;height:18px;opacity:.7;transform:rotate(90deg)}b.pk-y{background:none}
+
+/* роль «Только календарь» в выборе роли */
+.role-t{display:flex;flex-direction:column;min-width:0}
+.role-t small{color:var(--mute);font-size:13px;font-weight:600;white-space:normal}
+.cal-only{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:start;padding:12px 14px;border-radius:16px;background:rgba(22,139,255,.1);border:1px solid rgba(22,139,255,.35);margin-top:2px}
+.cal-only>svg{width:22px;height:22px;color:var(--bl,#168BFF);margin-top:2px}
+.cal-only b{display:block;font-size:15px;white-space:normal}
+.cal-only small{display:block;color:var(--mute);font-size:14px;margin-top:4px;white-space:normal;line-height:1.4}
+.tabs.t3{grid-template-columns:repeat(3,1fr)}
+
+/* учёт продаж */
+.rep-kpi{margin:12px 0}
+#rep #rep-change b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rep .rep-mode{margin-top:6px}
+#rep .fold-b .acc-h{margin-top:16px}

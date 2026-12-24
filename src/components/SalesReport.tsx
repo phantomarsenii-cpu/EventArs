@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useApp } from '../state';
 import { useI18n } from '../i18n';
 import { Icon } from './Icon';
+import { Fold } from './Fold';
 import { prefs } from '../lib/prefs';
 import { pd } from '../lib/dates';
 import { asciiName, download, printAs } from '../lib/print';
@@ -94,6 +95,7 @@ export function SalesSheet({ y, m }: { y: number; m: number }) {
     </form>
   );
 
+  // сверху — итог и период (меняют чаще всего); продавец и «что считать продажей» задаются один раз — свёрнуты
   return (
     <div id="rep">
       <h2>{t('rep_sheet')}</h2>
@@ -103,27 +105,35 @@ export function SalesSheet({ y, m }: { y: number; m: number }) {
           <label key={k}><input type="radio" name="rep-per" data-per={k} checked={per === k} onChange={() => setPer(k)} /><span>{t(k === 'q' ? 'rep_quarter' : 'rep_month')}</span></label>
         ))}
       </div>
-      <div className="seg rep-mode" role="radiogroup" aria-label={t('rep_mode')}>
-        {(['event', 'pay'] as const).map((k) => (
-          <label key={k}><input type="radio" name="rep-mode" data-mode={k} checked={mode === k} onChange={() => setMode(k)} /><span>{t(k === 'pay' ? 'rep_byPay' : 'rep_byEvent')}</span></label>
-        ))}
-      </div>
-      <p className="acc-note">{t(mode === 'pay' ? 'rep_hintPay' : 'rep_hintEv')}</p>
-      <div className="kpi" style={{ marginBottom: 12 }}>
+      <div className="kpi rep-kpi">
         <small>{period}</small>
         <b id="rep-total">{money(s.total)}</b>
         <small id="rep-count">{t('rep_count', { n: s.rows.length })}</small>
       </div>
-      <div className="rep-seller">
-        <span><small>{t('rep_name')}</small><b id="rep-who">{name}</b></span>
-        <button className="chipb" id="rep-change" onClick={() => { setDraft(name); setStep('who'); }}><Icon n="edit" />{t('change')}</button>
-      </div>
+      <Fold id="rep-set" icon="settings" title={t('rep_set')} sub={<>{name} · {t(mode === 'pay' ? 'rep_byPay' : 'rep_byEvent')}</>}>
+        <button className="li" id="rep-change" onClick={() => { setDraft(name); setStep('who'); }}>
+          <span className="av"><Icon n="user" /></span>
+          <span style={{ minWidth: 0 }}><small>{t('rep_name')}</small><b id="rep-who">{name}</b></span>
+          <Icon n="edit" />
+        </button>
+        <h4 className="acc-h">{t('rep_mode')}</h4>
+        <div className="seg rep-mode" role="radiogroup" aria-label={t('rep_mode')}>
+          {(['event', 'pay'] as const).map((k) => (
+            <label key={k}><input type="radio" name="rep-mode" data-mode={k} checked={mode === k} onChange={() => setMode(k)} /><span>{t(k === 'pay' ? 'rep_byPay' : 'rep_byEvent')}</span></label>
+          ))}
+        </div>
+        <p className="acc-note">{t(mode === 'pay' ? 'rep_hintPay' : 'rep_hintEv')}</p>
+      </Fold>
+      <h3 className="sec set-g">{t('rep_prevT')}</h3>
       <div className="rep-prev" ref={prev} aria-hidden="true" style={{ '--z': z } as CSSProperties}>{doc}</div>
-      <div className="acts" style={{ gridTemplateColumns: '1fr' }}>
-        <button className="btn pri" id="rep-pdf" onClick={print}><Icon n="clip" />{t('rep_pdf')}</button>
-        <button className="btn ghost" id="rep-csv" onClick={csv}><Icon n="ext" />{t('rep_csv')}</button>
-      </div>
-      <p className="note">{t('rep_pdfHint')}</p>
+      <h3 className="sec set-g">{t('rep_save')}</h3>
+      <button className="btn pri full" id="rep-pdf" onClick={print}><Icon n="clip" />{t('rep_pdf')}</button>
+      <button className="li" id="rep-csv" style={{ marginTop: 10 }} onClick={csv}>
+        <span className="av"><Icon n="ext" /></span>
+        <span style={{ minWidth: 0 }}><b>{t('rep_csv')}</b><small>{t('rep_csvS')}</small></span>
+        <Icon n="r" />
+      </button>
+      <p className="set-foot">{t('rep_pdfHint')}</p>
       {createPortal(<div id="print-doc">{doc}</div>, document.body)}
     </div>
   );
