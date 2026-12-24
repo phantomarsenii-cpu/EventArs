@@ -107,7 +107,8 @@ function DemoInvite() {
   useEffect(() => {
     if (!app.ready) return;
     const n = app.data.bookings.length;
-    if (bookings.current !== null && n > bookings.current) show(); // своя бронь в демо — лучший момент
+    // своя бронь в демо — лучший момент; загрузка примеров (с нуля до 18) — не в счёт
+    if (bookings.current && n > bookings.current) show();
     bookings.current = n;
   }, [app.ready, app.data.bookings.length]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!open) return null;

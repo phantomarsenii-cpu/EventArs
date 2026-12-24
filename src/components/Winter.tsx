@@ -14,7 +14,7 @@ export function useWinter() {
 }
 
 /**
- * Снег на фоне: холст под содержимым приложения (карточки его закрывают, снег виден между ними).
+ * Снег: прозрачный холст поверх страницы (под окнами и затемнением), нажатия проходят насквозь.
  * Лёгкий: до 110 снежинок, кадры только пока вкладка видна; при «уменьшить движение» снежинки стоят.
  */
 export function Snow() {
@@ -31,7 +31,7 @@ export function Snow() {
     let fl: F[] = [];
     const make = (top: boolean): F => {
       const r = 1 + Math.random() * Math.random() * 3.4;
-      return { x: Math.random() * w, y: top ? -8 : Math.random() * h, r, v: 14 + r * 14, s: 6 + Math.random() * 14, p: Math.random() * 6.3, a: 0.5 + Math.random() * 0.45 };
+      return { x: Math.random() * w, y: top ? -8 : Math.random() * h, r, v: 14 + r * 14, s: 6 + Math.random() * 14, p: Math.random() * 6.3, a: 0.3 + Math.random() * 0.45 };
     };
     const size = () => {
       const dpr = Math.min(2, window.devicePixelRatio || 1);

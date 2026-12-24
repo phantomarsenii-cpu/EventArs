@@ -779,7 +779,7 @@ main.gate{position:fixed;inset:0;height:auto;overflow-y:auto;overflow-x:hidden;-
 #rep .rep-mode{margin-top:6px}
 #rep .fold-b .acc-h{margin-top:16px}
 /* демо: приглашение начать со своим залом (карточка над нижней панелью) */
-.demo-inv{position:fixed;left:12px;right:12px;bottom:calc(104px + env(safe-area-inset-bottom,0px));z-index:70;max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:20px;background:var(--card,#141a3a);border:1.5px solid color-mix(in srgb,var(--bl,#168BFF) 55%,transparent);box-shadow:0 18px 50px rgba(0,0,0,.45);animation:demoInv .35s ease-out}
+.demo-inv{position:fixed;left:12px;right:12px;bottom:calc(104px + env(safe-area-inset-bottom,0px));z-index:6;max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:20px;background:var(--card,#141a3a);border:1.5px solid color-mix(in srgb,var(--bl,#168BFF) 55%,transparent);box-shadow:0 18px 50px rgba(0,0,0,.45);animation:demoInv .35s ease-out}
 .demo-inv b{font-size:18px;white-space:normal}.demo-inv small{white-space:normal;font-size:14px;color:var(--ink)}
 .demo-inv-act{display:flex;gap:10px;margin-top:4px}.demo-inv-act .btn{flex:1}
 @keyframes demoInv{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
@@ -789,9 +789,8 @@ main.gate{position:fixed;inset:0;height:auto;overflow-y:auto;overflow-x:hidden;-
 .gate-card.gate-last{border:1.5px solid color-mix(in srgb,var(--ok,#2ecc71) 60%,transparent)}
 a.demo-go{text-decoration:none;display:inline-flex;align-items:center}
 /* ---------- зима (1 декабря – конец февраля): снег, гирлянда, снег на логотипе ---------- */
-canvas.snow{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
-.app,.demo-wrap,main.gate{position:relative;z-index:1}
-main.gate{position:fixed}
+/* снег поверх страницы, но под затемнением и окнами (.scrim 8, .sheet 9); нажатия проходят насквозь */
+canvas.snow{position:fixed;inset:0;width:100%;height:100%;z-index:7;pointer-events:none}
 .top{position:relative}
 .garland{position:absolute;left:0;right:0;top:env(safe-area-inset-top,0px);height:30px;pointer-events:none;z-index:2;overflow:visible}
 .garland svg{position:absolute;inset:0 0 auto;width:100%;height:30px;overflow:visible}
