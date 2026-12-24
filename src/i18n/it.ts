@@ -66,6 +66,7 @@ export const it: Record<Key, string> = {
  "mv_done": "Prenotazioni trasferite dal vecchio indirizzo: {n}",
  "gt_title": "Accedi per iniziare",
  "gt_text": "EventArs funziona con il tuo account Google: ogni prenotazione viene salvata subito nel cloud e non si perde nulla, né cambiando telefono né se il browser viene cancellato.",
+ "dm_barS": "Demo",
  "vl_off": "Disattivati",
  "vl_next": "Prossime prenotazioni",
  "vl_none": "Nessuna prenotazione in arrivo",

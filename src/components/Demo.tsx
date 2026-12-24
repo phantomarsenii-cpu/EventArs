@@ -29,7 +29,7 @@ export function DemoBar() {
   }, [app.ready]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="demo-bar" id="demo-bar" role="status">
-      <span><Icon n="eye" />{t('dm_bar')}</span>
+      <span title={t('dm_bar')}><Icon n="eye" /><b className="dm-l">{t('dm_bar')}</b><b className="dm-s">{t('dm_barS')}</b></span>
       <button type="button" className="demo-go" id="demo-exit" onClick={exitDemo}>{t('dm_start')}</button>
     </div>
   );

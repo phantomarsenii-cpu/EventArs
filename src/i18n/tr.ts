@@ -66,6 +66,7 @@ export const tr: Record<Key, string> = {
  "mv_done": "Eski adresten aktarılan rezervasyon: {n}",
  "gt_title": "Başlamak için giriş yapın",
  "gt_text": "EventArs Google hesabınızla çalışır: her rezervasyon anında buluta kaydedilir ve telefon değiştirseniz de tarayıcı temizlense de hiçbir şey kaybolmaz.",
+ "dm_barS": "Demo",
  "vl_off": "Devre dışı",
  "vl_next": "Yaklaşan rezervasyonlar",
  "vl_none": "Yaklaşan rezervasyon yok",

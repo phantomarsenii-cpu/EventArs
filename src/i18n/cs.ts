@@ -66,6 +66,7 @@ export const cs: Record<Key, string> = {
  "mv_done": "Přeneseno rezervací ze staré adresy: {n}",
  "gt_title": "Pro začátek se přihlaste",
  "gt_text": "EventArs funguje s vaším účtem Google: každá rezervace se hned uloží do cloudu a nic se neztratí, ani při výměně telefonu, ani když se prohlížeč vymaže.",
+ "dm_barS": "Demo",
  "vl_off": "Vypnuté",
  "vl_next": "Nejbližší rezervace",
  "vl_none": "Žádné nejbližší rezervace",

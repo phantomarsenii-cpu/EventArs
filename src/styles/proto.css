@@ -751,3 +751,5 @@ main.gate{position:fixed;inset:0;height:auto;overflow-y:auto;overflow-x:hidden;-
 .fold{margin-bottom:10px}.fold-b{padding:12px 2px 2px}
 .cl-let{font-weight:800;color:var(--mute);font-size:13px;margin:12px 6px 6px}
 @media(max-width:899px){.hd.pg>.btn{flex:1 1 100%}}
+.demo-bar b{font-weight:inherit}.dm-s{display:none}
+@media(max-width:439px){.dm-l{display:none}.dm-s{display:inline}}

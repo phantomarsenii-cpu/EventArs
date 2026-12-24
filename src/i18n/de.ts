@@ -66,6 +66,7 @@ export const de: Record<Key, string> = {
  "mv_done": "Buchungen von der alten Adresse übertragen: {n}",
  "gt_title": "Melde dich an, um zu starten",
  "gt_text": "EventArs arbeitet mit deinem Google-Konto: Jede Buchung wird sofort in der Cloud gespeichert, und nichts geht verloren — weder beim Handywechsel noch wenn der Browser geleert wird.",
+ "dm_barS": "Demo",
  "vl_off": "Deaktiviert",
  "vl_next": "Nächste Buchungen",
  "vl_none": "Keine anstehenden Buchungen",
