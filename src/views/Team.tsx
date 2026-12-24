@@ -63,7 +63,7 @@ export function Team() {
   const { t } = useI18n();
   return (
     <>
-      <div className="hd"><h2>{t('nav_team')}</h2></div>
+      <div className="hd pg"><h2>{t('nav_team')}</h2></div>
       {app.invite && !(app.sheet.open && app.sheet.key === 'join') && <InviteCard token={app.invite} />}
       {app.invite ? null : app.auth ? <SignedIn /> : (
         <>

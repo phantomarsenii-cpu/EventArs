@@ -17,7 +17,7 @@ export function Account() {
   const { t } = useI18n();
   return (
     <>
-      <div className="hd"><h2>{t('nav_account')}</h2></div>
+      <div className="hd pg"><h2>{t('nav_account')}</h2></div>
       {app.auth ? <SignedIn /> : <SignedOut />}
       <p className="empty" style={{ marginTop: 18 }}><a href={privacyHref(app.i18n.lang)} target="_blank" rel="noopener" style={{ color: 'inherit' }}>{t('acc_privacy')}</a></p>
     </>

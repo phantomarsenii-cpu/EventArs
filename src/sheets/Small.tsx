@@ -6,12 +6,12 @@ import { Icon } from '../components/Icon';
 import { EvCard } from '../components/EvCard';
 import { byStart, covers } from '../lib/booking';
 import { monday, pd } from '../lib/dates';
-import type { Data } from '../lib/types';
 import { BookingForm } from './BookingForm';
 import { installNow } from '../components/InstallHelp';
 import { installed } from '../lib/install';
 import { ContactsSheet } from '../components/Contacts';
 import { privacyHref } from '../lib/contacts';
+import { BackupSheet } from './Backup';
 
 /** Все брони дня (на компьютере открывается по клику на дату). */
 export function DaySheet({ ds }: { ds: string }) {
@@ -95,24 +95,6 @@ export function MoreSheet() {
 }
 
 export function goBackup(app: ReturnType<typeof useApp>) {
-  app.go('settings');
-  setTimeout(() => document.getElementById('bk')?.scrollIntoView(), 60);
+  setTimeout(() => app.openSheet(<BackupSheet />, 'backup'), 300);
 }
 
-/** Подтверждение восстановления из файла. */
-export function RestoreSheet({ d, at }: { d: Data; at: number }) {
-  const app = useApp();
-  const { t, plural, fmtDay } = useI18n();
-  return (
-    <>
-      <h2>{t('restoreFile')}</h2>
-      <p className="empty">{t('restoreAsk', { v: plural(d.venues.length, 'venue'), b: plural(d.bookings.length, 'booking'), d: fmtDay(new Date(at)) })}</p>
-      <div className="acts">
-        <button className="btn ghost" onClick={app.closeSheet}>{t('cancel')}</button>
-        <button className="btn danger" onClick={() => app.replace(d).then(() => { app.setSel(new Set()); app.closeSheet(); app.go('cal'); app.toast(t('restored')); }, () => app.toast(t('noSave')))}>
-          <Icon n="restoreI" />{t('restoreGo')}
-        </button>
-      </div>
-    </>
-  );
-}

@@ -730,3 +730,12 @@ main.gate{position:fixed;inset:0;height:auto;overflow-y:auto;overflow-x:hidden;-
 .inapp b{font-size:18px;white-space:normal}.inapp small{white-space:normal;font-size:14px;color:var(--ink)}
 .inapp .inapp-ios{font-weight:700}
 .gate-demo{margin-top:12px}
+
+/* настройки: группы строк, подробности — в панели снизу */
+.sec.set-g{font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:var(--mute);margin:22px 4px 8px}
+.hd+.sec.set-g,.sec.set-g:first-child{margin-top:6px}
+.set-foot{margin:18px 4px 8px;color:var(--mute);font-size:13px;text-align:center}
+.li.desk-only{display:none}
+@media(min-width:900px){.li.desk-only{display:grid}}
+/* на компьютере название раздела уже есть в шапке — не повторяем его */
+@media(min-width:900px){.hd.pg{justify-content:flex-end;padding-top:0}.hd.pg>h2{display:none}.hd.pg:not(:has(>:not(h2))){display:none}}

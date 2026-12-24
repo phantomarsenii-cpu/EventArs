@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { useApp } from '../state';
 import { LNAME, useI18n } from '../i18n';
 import { CurrencySheet, LangSheet } from '../sheets/Pickers';
@@ -9,18 +9,17 @@ import { Icon, type IconName } from '../components/Icon';
 import { Hall } from '../components/Hall';
 import { EvCard } from '../components/EvCard';
 import { byStart, clients, monthBookings, occDays, telOf } from '../lib/booking';
-import { makeBackup, parseBackup } from '../lib/backup';
 import { isDemo } from '../lib/demo';
-import { pd, ymd } from '../lib/dates';
+import { pd } from '../lib/dates';
 import { VenueForm } from '../sheets/VenueForm';
-import { RestoreSheet } from '../sheets/Small';
+import { BackupSheet } from '../sheets/Backup';
 import { TrashSheet } from '../sheets/Trash';
 import { HOURS, type NotifySettings } from '../lib/notify';
 import { isIOS, notifySupported, showNow, standalone } from '../lib/notifier';
 import { cloudOn } from '../lib/api';
 import { testPush } from '../lib/pushsub';
 import { isDemoId } from '../db/db';
-import { ContactLinks } from '../components/Contacts';
+import { ContactsSheet } from '../components/Contacts';
 import { SalesSheet } from '../components/SalesReport';
 import { receivedIn } from '../lib/pay';
 import { insights, type Tip } from '../lib/insights';
@@ -101,7 +100,7 @@ export function Venues() {
   const mb = monthBookings(data.bookings, Math.floor(cur / 12), cur % 12);
   return (
     <>
-      <div className="hd"><h2>{t('nav_venues')}</h2>{app.can.venues && <button className="btn pri" onClick={() => app.openSheet(<VenueForm />, 'venue')}><Icon n="plus" />{t('addVenue')}</button>}</div>
+      <div className="hd pg"><h2>{t('nav_venues')}</h2>{app.can.venues && <button className="btn pri" onClick={() => app.openSheet(<VenueForm />, 'venue')}><Icon n="plus" />{t('addVenue')}</button>}</div>
       {!data.venues.length && <p className="empty">{t('emptyVenues')}</p>}
       <div className="vgrid">
         {data.venues.map((v) => (
@@ -144,7 +143,7 @@ export function Clients() {
   };
   return (
     <>
-      <div className="hd"><h2>{t('nav_clients')}</h2></div>
+      <div className="hd pg"><h2>{t('nav_clients')}</h2></div>
       <input className="srch" id="q" type="search" autoComplete="off" placeholder={t('search')} value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="list" id="clist">
         {l.length ? l.map((c) => (
@@ -159,60 +158,53 @@ export function Clients() {
   );
 }
 
-/** Сохраняет файл бэкапа: на телефоне через «Поделиться», иначе обычной загрузкой. */
-export async function saveFile(blob: Blob, name: string): Promise<boolean> {
-  try {
-    const f = new File([blob], name, { type: 'application/json' });
-    if (navigator.canShare?.({ files: [f] })) { await navigator.share({ files: [f], title: name }); return true; }
-  } catch (e) {
-    if ((e as Error)?.name === 'AbortError') return false;
-  }
-  const u = URL.createObjectURL(blob), a = document.createElement('a');
-  a.href = u; a.download = name;
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(u), 5000);
-  return true;
-}
 
+/** Настройки: короткий список разделов, подробности открываются панелью снизу. */
 export function Settings() {
   const app = useApp();
-  const { t, plural, fmtDay } = useI18n();
+  const { t, fmtDay } = useI18n();
   const { data, langPref } = app;
-  const [armClear, setArmClear] = useState(false);
-  const file = useRef<HTMLInputElement>(null);
-  const demo = data.venues.some((v) => isDemoId(v.id)) || data.bookings.some((b) => isDemoId(b.id)), empty = !data.venues.length && !data.bookings.length;
-
-  const backup = async () => {
-    const d = new Date(), name = `EventArs-backup-${ymd(d)}.json`;
-    const ok = await saveFile(new Blob([makeBackup(data, d.getTime())], { type: 'application/json' }), name);
-    if (ok) { app.markBackup(); app.toast(t('backupDone')); }
-  };
-  const restore = (f?: File) => {
-    if (!f) return;
-    f.text().then((txt) => {
-      const r = parseBackup(txt);
-      if (!r.ok) return app.toast(t('badFile'));
-      app.openSheet(<RestoreSheet d={r.data} at={r.exportedAt} />, 'restore');
-    });
-  };
+  const inst = useInstallState();
+  const open = (n: ReactNode, k: string) => app.openSheet(n, k);
+  const row = (id: string, icon: IconName, title: string, sub: ReactNode, onClick: () => void, cls = '') => (
+    <button className={'li ' + cls} id={id} onClick={onClick}>
+      <span className="av"><Icon n={icon} /></span><span><b>{title}</b><small>{sub}</small></span><Icon n="r" />
+    </button>
+  );
+  const curSym = currencySymbol(app.currency, app.i18n.loc), curLocked = !!app.company && !app.can.team;
+  const ntOn = app.notify.on && notifySupported() && Notification.permission === 'granted';
   return (
     <>
-      <div className="hd"><h2>{t('nav_settings')}</h2></div>
-      <InstallSection />
-      <h3 className="sec" id="bk">{t('backupTitle')}</h3>
-      <div className="kpi" style={{ marginBottom: 10 }}>
-        <small>{t('lastBackup', { d: '' }).replace(/[:\s]+$/, '')}</small>
-        <b style={{ color: app.needBk ? 'var(--warn)' : 'var(--ok)' }}>{app.lastBackup ? fmtDay(new Date(app.lastBackup)) : t('never')}</b>
-        <small style={{ marginTop: 6 }}>{plural(data.venues.length, 'venue')} · {plural(data.bookings.length, 'booking')}</small>
-      </div>
-      <div className="acts" style={{ marginBottom: 10, gridTemplateColumns: '1fr' }}>
-        <button className="btn pri" onClick={backup}><Icon n="backup" />{t('backupNow')}</button>
-        {app.can.data && <label className="btn ghost" style={{ cursor: 'pointer' }}><Icon n="restoreI" />{t('restoreFile')}
-          <input type="file" ref={file} accept=".json,application/json" hidden onChange={(e) => { restore(e.target.files?.[0]); e.target.value = ''; }} />
-        </label>}
-      </div>
-      <p className="empty">{t('backupHow')} {t('importHint')}</p>
-      <h3 className="sec" id="tf"><Icon n="sync" /> {t('tf_title')}</h3>
+      <div className="hd pg"><h2>{t('nav_settings')}</h2></div>
+      <h3 className="sec set-g">{t('sg_main')}</h3>
+      {row('set-lang', 'globe', t('langTitle'), LNAME[app.lang] + (langPref === 'auto' ? ' · ' + t('auto') : ''), () => open(<LangSheet />, 'lang'))}
+      <button className="li" id="set-cur" disabled={curLocked} onClick={() => open(<CurrencySheet />, 'cur')}>
+        <span className="av" style={{ fontSize: curSym.length > 2 ? 13 : 18 }}>{curSym}</span>
+        <span><b>{t('cur_title')}</b><small>{currencyName(app.currency, app.i18n.loc).replace(/^./, (c) => c.toUpperCase()) + (curLocked ? ' · ' + t('cur_ownerOnlyS') : '')}</small></span>
+        {!curLocked && <Icon n="r" />}
+      </button>
+      {row('set-nt', 'bell', t('nt_title'), ntOn ? t('sg_on') : t('sg_off'), () => open(<NotifySection />, 'notify'))}
+      <h3 className="sec set-g">{t('dataTitle')}</h3>
+      {row('set-bk', 'backup', t('backupTitle'), <span style={{ color: app.needBk ? 'var(--warn)' : undefined }}>{t('lastBackup', { d: app.lastBackup ? fmtDay(new Date(app.lastBackup)) : t('never') })}</span>, () => open(<BackupSheet />, 'backup'))}
+      {row('set-tf', 'sync', t('tf_title'), t('sg_tfS'), () => open(<TransferSheet />, 'transfer'))}
+      {app.auth && app.company && (app.can.create || app.can.venues) && row('set-bin', 'restoreI', t('bin_title'), t('bin_sub'), () => open(<TrashSheet />, 'bin'))}
+      {app.can.data && row('set-data', 'trash', t('sg_dataT'), isDemo(data) || data.venues.some((v) => isDemoId(v.id)) ? t('demoDel') : t('sg_dataS'), () => open(<DataSheet />, 'data'))}
+      <h3 className="sec set-g">{t('sg_help')}</h3>
+      {!inst.installed && row('set-inst', 'plus', t('in_add'), t('sg_instS'), () => installNow(app.openSheet))}
+      {row('set-tour', 'tour', t('tourAgain'), t('tourInfo'), () => app.setTourOn(true))}
+      {row('set-ct', 'mail', t('ct_title'), t('sg_ctS'), () => open(<ContactsSheet />, 'contacts'), 'desk-only')}
+      <p className="empty set-foot">{t('calInfo', { a: app.R.y0 - 1, b: app.R.y0 + 10 })}</p>
+    </>
+  );
+}
+
+/** Перенос броней кодом на другое устройство. */
+function TransferSheet() {
+  const app = useApp();
+  const { t } = useI18n();
+  return (
+    <>
+      <h2 id="tf">{t('tf_title')}</h2>
       <p className="empty">{t('tf_outS')}</p>
       <TransferOut />
       {app.can.data && (
@@ -222,68 +214,37 @@ export function Settings() {
           <TransferIn />
         </>
       )}
-      <NotifySection />
-      <h3 className="sec">{t('tourTitle')}</h3>
-      <p className="empty">{t('tourInfo')}</p>
-      <button className="btn ghost" style={{ marginBottom: 8 }} onClick={() => app.setTourOn(true)}><Icon n="tour" />{t('tourAgain')}</button>
-      <h3 className="sec"><Icon n="globe" /> {t('langTitle')}</h3>
-      <button className="li" id="set-lang" onClick={() => app.openSheet(<LangSheet />, 'lang')}>
-        <span className="av"><Icon n="globe" /></span>
-        <span><b>{LNAME[app.lang]}</b><small>{langPref === 'auto' ? t('auto') : t('change')}</small></span><Icon n="r" />
-      </button>
-      <h3 className="sec" id="cur">{t('cur_title')}</h3>
-      <button className="li" id="set-cur" disabled={!!app.company && !app.can.team} onClick={() => app.openSheet(<CurrencySheet />, 'cur')}>
-        <span className="av" style={{ fontSize: currencySymbol(app.currency, app.i18n.loc).length > 2 ? 13 : 18 }}>{currencySymbol(app.currency, app.i18n.loc)}</span>
-        <span><b>{currencyName(app.currency, app.i18n.loc).replace(/^./, (c) => c.toUpperCase())}</b><small>{app.currency + (app.companyCurrency ? '' : ' · ' + t('auto'))}</small></span>
-        {(!app.company || app.can.team) && <Icon n="r" />}
-      </button>
-      <p className="empty">{app.company && !app.can.team ? t('cur_ownerOnly') : t('cur_info')}</p>
-      <h3 className="sec" id="ct"><Icon n="mail" /> {t('ct_title')}</h3>
-      <p className="empty">{t('ct_info')}</p>
-      <ContactLinks />
-      <h3 className="sec">{t('calTitle2')}</h3>
-      <p className="empty">{t('calInfo', { a: app.R.y0 - 1, b: app.R.y0 + 10 })}</p>
-      {app.can.data && <>
-      <h3 className="sec">{t('dataTitle')}</h3>
+    </>
+  );
+}
+
+/** Примеры и удаление всех данных. */
+function DataSheet() {
+  const app = useApp();
+  const { t } = useI18n();
+  const { data } = app;
+  const [armClear, setArmClear] = useState(false);
+  const demo = data.venues.some((v) => isDemoId(v.id)) || data.bookings.some((b) => isDemoId(b.id)), empty = !data.venues.length && !data.bookings.length;
+  const done = (msg: string) => { app.setSel(new Set()); app.closeSheet(); app.toast(msg); };
+  return (
+    <>
+      <h2>{t('sg_dataT')}</h2>
       <p className="empty">{demo ? t('demoNow') : t(cloudOn() ? 'demoCloud' : 'demo')}</p>
-      {demo && <button className="btn ghost" onClick={() => app.removeDemo().then(() => { app.setSel(new Set()); app.toast(t('demoDeleted')); })}><Icon n="trash" />{t('demoDel')}</button>}
-      {empty && <button className="btn ghost" onClick={() => app.loadDemo().then(() => app.toast(t('resetDone')))}>{t('reset')}</button>}
-      {!isDemo(data) && !empty && (
-        <button className="btn danger" onClick={() => {
-          if (!armClear) return setArmClear(true);
-          app.clearAll().then(() => { setArmClear(false); app.setSel(new Set()); app.toast(t('cleared')); });
-        }}><Icon n="trash" />{armClear ? t(app.auth ? 'clearAskCloud' : 'clearAsk') : t('clearData')}</button>
-      )}
-      </>}
-      {app.auth && app.company && (app.can.create || app.can.venues) && <>
-        <h3 className="sec" id="bin"><Icon n="trash" /> {t('bin_title')}</h3>
-        <button className="li" id="set-bin" onClick={() => app.openSheet(<TrashSheet />, 'bin')}>
-          <span className="av"><Icon n="restoreI" /></span>
-          <span><b>{t('bin_title')}</b><small>{t('bin_sub')}</small></span><Icon n="r" />
-        </button>
-      </>}
+      <div className="acts" style={{ gridTemplateColumns: '1fr' }}>
+        {demo && <button className="btn ghost" onClick={() => app.removeDemo().then(() => done(t('demoDeleted')))}><Icon n="trash" />{t('demoDel')}</button>}
+        {empty && <button className="btn ghost" onClick={() => app.loadDemo().then(() => done(t('resetDone')))}>{t('reset')}</button>}
+        {!isDemo(data) && !empty && (
+          <button className="btn danger" id="data-clear" onClick={() => {
+            if (!armClear) return setArmClear(true);
+            app.clearAll().then(() => { setArmClear(false); done(t('cleared')); });
+          }}><Icon n="trash" />{armClear ? t(app.auth ? 'clearAskCloud' : 'clearAsk') : t('clearData')}</button>
+        )}
+      </div>
     </>
   );
 }
 
 /** «Добавить на главный экран» — первым в Настройках, пока приложение открыто в браузере. */
-function InstallSection() {
-  const app = useApp();
-  const { t } = useI18n();
-  const st = useInstallState();
-  return (
-    <>
-      <h3 className="sec" id="inst">{t('in_title')}</h3>
-      {st.installed ? <p className="empty" id="in-done" style={{ color: 'var(--ok)' }}>{t('in_done')}</p> : (
-        <>
-          <p className="empty">{t('in_addS')} {t('installHint')}</p>
-          <button className="btn pri" id="in-add" style={{ marginBottom: 8 }} onClick={() => installNow(app.openSheet)}><Icon n="plus" />{t('in_add')}</button>
-        </>
-      )}
-    </>
-  );
-}
-
 function NotifySection() {
   const app = useApp();
   const { t } = useI18n();
@@ -303,7 +264,7 @@ function NotifySection() {
   );
   return (
     <>
-      <h3 className="sec" id="nt"><Icon n="bell" /> {t('nt_title')}</h3>
+      <h2 id="nt">{t('nt_title')}</h2>
       <p className="empty">{t('nt_info')}</p>
       {iosBrowser && <p className="empty" style={{ color: 'var(--warn)' }}>{t('nt_ios')}</p>}
       <label className="opt"><input type="checkbox" checked={s.on && perm === 'granted'} disabled={!sup} onChange={(e) => upd({ on: e.target.checked })} /><span><b>{t('nt_on')}</b></span></label>

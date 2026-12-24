@@ -7,7 +7,7 @@ import { makeTransfer, ownData } from '../lib/transfer';
 import { makeBackup } from '../lib/backup';
 import { ymd } from '../lib/dates';
 import { standalone } from '../lib/notifier';
-import { saveFile } from '../views/Pages';
+import { saveFile } from '../sheets/Backup';
 
 /**
  * Старый адрес приложения. Броней на устройстве нет — сразу уходим на новый адрес.
