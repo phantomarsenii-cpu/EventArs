@@ -790,14 +790,22 @@ main.gate{position:fixed;inset:0;height:auto;overflow-y:auto;overflow-x:hidden;-
 a.demo-go{text-decoration:none;display:inline-flex;align-items:center}
 /* ---------- зима (1 декабря – конец февраля): снег, гирлянда, снег на логотипе ---------- */
 /* снег поверх страницы, но под затемнением и окнами (.scrim 8, .sheet 9); нажатия проходят насквозь */
-canvas.snow{position:fixed;inset:0;width:100%;height:100%;z-index:7;pointer-events:none}
+.snow{position:fixed;inset:0;z-index:7;pointer-events:none;overflow:hidden;contain:strict}
+.snow i{position:absolute;top:0;display:block;will-change:transform;animation:snowFall linear infinite;transform:translate3d(0,-12px,0)}
+.snow b{display:block;border-radius:50%;background:radial-gradient(circle,#fff 0 45%,rgba(255,255,255,.55) 65%,rgba(255,255,255,0) 72%);will-change:transform;animation:snowSway ease-in-out infinite alternate}
+@keyframes snowFall{from{transform:translate3d(0,-12px,0)}to{transform:translate3d(0,calc(100vh + 12px),0)}}
+@keyframes snowSway{from{transform:translate3d(calc(var(--sw) * -.5),0,0)}to{transform:translate3d(calc(var(--sw) * .5),0,0)}}
+.snow.still i,.snow.still b{animation-play-state:paused}
 .top{position:relative}
 .garland{position:absolute;left:0;right:0;top:env(safe-area-inset-top,0px);height:30px;pointer-events:none;z-index:2;overflow:visible}
 .garland svg{position:absolute;inset:0 0 auto;width:100%;height:30px;overflow:visible}
 .garland path{fill:none;stroke:#2B3A2F;stroke-width:2.2;vector-effect:non-scaling-stroke;opacity:.9}
-.garland i{position:absolute;top:9px;width:8px;height:11px;margin-left:-4px;border-radius:45% 45% 50% 50%/40% 40% 60% 60%;background:var(--b);box-shadow:0 0 6px 1px var(--b),0 0 14px 3px color-mix(in srgb,var(--b) 55%,transparent);animation:bulb 1.8s ease-in-out infinite}
+.garland i{position:absolute;top:9px;width:8px;height:11px;margin-left:-4px;border-radius:45% 45% 50% 50%/40% 40% 60% 60%;background:var(--b);animation:bulb 1.8s ease-in-out infinite;will-change:opacity}
+.garland i::after{content:'';position:absolute;inset:-7px -6px -5px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--b) 70%,transparent) 0,color-mix(in srgb,var(--b) 25%,transparent) 45%,transparent 70%);animation:glow 1.8s ease-in-out infinite;animation-delay:inherit;will-change:opacity}
 .garland i::before{content:'';position:absolute;left:1.5px;top:-3px;width:5px;height:4px;border-radius:1px;background:#3B4A3F}
-@keyframes bulb{0%,100%{opacity:1;filter:brightness(1.15)}50%{opacity:.45;filter:brightness(.7);box-shadow:0 0 2px var(--b)}}
+@keyframes bulb{0%,100%{opacity:1}50%{opacity:.5}}
+@keyframes glow{0%,100%{opacity:1}50%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.garland i,.garland i::after{animation:none}}
 html.winter .top{padding-top:calc(22px + env(safe-area-inset-top,0px))}
 html.winter main.gate{padding-top:calc(34px + env(safe-area-inset-top,0px))}
 @media(min-width:900px){html.winter .top{padding-top:calc(30px + var(--sat))}}
