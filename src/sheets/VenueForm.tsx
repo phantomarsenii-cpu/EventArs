@@ -1,13 +1,13 @@
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { useApp } from '../state';
 import { useI18n } from '../i18n';
-import { Icon, type IconName } from '../components/Icon';
+import { Icon } from '../components/Icon';
 import { newId, venueOf } from '../lib/booking';
 import { shrink } from '../lib/image';
 import { EZ, motion } from '../lib/motion';
 import { COLORS, FEATS, VICONS, type Venue } from '../lib/types';
 import { IcalPanel } from '../components/IcalPanel';
-import { useBackStep } from '../lib/useBackStep';
+import { Fold } from '../components/Fold';
 
 /** Добавить или изменить помещение. hint — подсказка над формой (например, после обучения). */
 export function VenueForm({ id, hint }: { id?: string; hint?: string }) {
@@ -45,10 +45,12 @@ export function VenueForm({ id, hint }: { id?: string; hint?: string }) {
       <h2>{id ? v.name || t('addVenue') : t('addVenue')}</h2>
       {hint && <p className="empty" style={{ margin: '-4px 0 12px' }}>{hint}</p>}
       <form id="vf" noValidate onSubmit={save}>
+        <h3 className="sec set-g">{t('fm_main')}</h3>
         <label className="fld"><span>{t('venueName')}</span><input id="v-name" value={v.name} onChange={(e) => { set('name', e.target.value); setErr(''); }} /></label>
         <label className="fld"><span>{t('capacity')}</span><input id="v-cap" type="number" min={1} inputMode="numeric" value={cap} onChange={(e) => setCap(e.target.value)} /></label>
         <div className="checks"><label><input type="checkbox" id="v-on" checked={v.on} onChange={(e) => set('on', e.target.checked)} />{t('activeVenue')}</label></div>
-        <Fold id="v-look" icon="star" title={t('vf_look')} sub={t('vf_lookS')}>
+        <h3 className="sec set-g">{t('fm_extra')}</h3>
+        <Fold id="v-look" icon={v.icon || 'star'} title={t('vf_look')} sub={<><i className="fold-dot" style={{ '--c': v.color } as CSSProperties} />{v.photo ? t('vf_lookPh') : t('vf_lookS')}</>}>
         <div className="fld"><span>{t('color')}</span><div className="sw">
           {COLORS.map((c) => <label key={c}><input type="radio" name="v-color" value={c} checked={c === v.color} aria-label={c} onChange={() => set('color', c)} /><span style={{ '--c': c } as CSSProperties} /></label>)}
         </div></div>
@@ -74,6 +76,7 @@ export function VenueForm({ id, hint }: { id?: string; hint?: string }) {
           <button className="btn pri" type="submit">{t('save')}</button>
           {id && (
             <>
+              <h3 className="sec set-g full">{t('fm_danger')}</h3>
               {n > 0 && <p className="empty full" style={{ margin: '6px 0 0' }}>{t('delVenueWarn', { b: plural(n, 'booking') })}</p>}
               <button type="button" className="btn danger full" onClick={del}><Icon n="trash" /><span>{arm ? t('confirmDel') : t('delVenue')}</span></button>
             </>
@@ -81,21 +84,5 @@ export function VenueForm({ id, hint }: { id?: string; hint?: string }) {
         </div>
       </form>
     </>
-  );
-}
-
-/** Свёрнутый раздел формы: заголовок с подписью, содержимое — по нажатию. */
-function Fold({ id, icon, title, sub, children }: { id: string; icon: IconName; title: string; sub: string; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  useBackStep(open, () => setOpen(false));
-  return (
-    <div className="ic fold">
-      <button type="button" className="opt perm-tg" id={id} aria-expanded={open} onClick={() => setOpen(!open)}>
-        <Icon n={icon} />
-        <span><b>{title}</b><small>{sub}</small></span>
-        <i className="perm-chev" aria-hidden="true"><Icon n="r" /></i>
-      </button>
-      {open && <div className="fold-b">{children}</div>}
-    </div>
   );
 }

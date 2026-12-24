@@ -11,6 +11,7 @@ import { PAY_METHODS, TYPES, type Booking, type PayMethod, type Status } from '.
 import { paySum } from '../lib/pay';
 import type { Heard } from '../lib/voice';
 import { VoiceFill } from '../components/VoiceFill';
+import { Fold } from '../components/Fold';
 
 type F = { [K in Exclude<keyof Booking, 'payments'>]: string };
 /** Поля формы — строки. Оплаты (список) живут отдельно. */
@@ -54,6 +55,7 @@ export function BookingForm({ id, date, copyOf, startT, fromWait }: { id?: strin
   const keepLegacy = legacy && !touched;
   const paidNow: Booking['paid'] = keepLegacy ? ex!.paid : goodPays.length ? paySum(goodPays) : '';
   const [err, setErr] = useState('');
+  const [payErr, setPayErr] = useState(0); // ошибка в оплатах — раздел раскрывается сам
   const alertRef = useRef<HTMLDivElement>(null);
   const errRef = useRef<HTMLParagraphElement>(null);
   const hadAlert = useRef(false);
@@ -123,7 +125,7 @@ export function BookingForm({ id, date, copyOf, startT, fromWait }: { id?: strin
       }
       return n;
     });
-    const ids: Record<string, string> = { date: 'f-date', start: 'f-start', end: 'f-end', client: 'f-client', phone: 'f-phone', guests: 'f-guests', total: 'f-total', deposit: 'f-deposit', type: 'f-type' };
+    const ids: Record<string, string> = { date: 'f-date', start: 'f-start', end: 'f-end', client: 'f-client', phone: 'f-phone', guests: 'f-guests', total: 'f-total', deposit: 'f-deposit', type: document.getElementById('f-type') ? 'f-type' : 'f-ev' };
     setTimeout(() => {
       for (const k of Object.keys(h)) {
         const el = k === 'venue' ? document.querySelector(`.vp[data-vid="${CSS.escape(h.venue!)}"] > span`) : document.getElementById(ids[k] || '');
@@ -144,6 +146,7 @@ export function BookingForm({ id, date, copyOf, startT, fromWait }: { id?: strin
       shake(alertRef.current);
       return;
     }
+    if (m === t('payNeedDate')) setPayErr((n) => n + 1);
     if (m) { setErr(m); setTimeout(() => errRef.current?.scrollIntoView({ block: 'center' }), 0); return; }
     const nb: Booking = { ...b, id: b.id || newId('b') };
     if (!b.id) prefs.set('lastSlot', JSON.stringify({ start: nb.start, end: nb.end, days: Math.round((+pd(nb.endDate) - +pd(nb.date)) / 864e5) }));
@@ -184,6 +187,7 @@ export function BookingForm({ id, date, copyOf, startT, fromWait }: { id?: strin
       </div>
       <form id="bf" noValidate onSubmit={submit}>
         {!ex && <VoiceFill onFill={fill} />}
+        <h3 className="sec set-g">{t('fm_when')}</h3>
         <div className="fld"><span>{t('venue')}</span>
           <div className="vpick">
             {data.venues.filter((x) => x.on || x.id === b.venue).map((x) => {
@@ -206,23 +210,29 @@ export function BookingForm({ id, date, copyOf, startT, fromWait }: { id?: strin
           <input type="time" id="f-end" aria-label={t('end')} value={f.end} step={900} onChange={(e) => setTime('end', e.target.value)} />
         </div></div>
         <p className="hint" id="f-night">{valid ? `${t('duration')}: ${dur(b)}` + (multi(b) ? ` · ${t('until')} ${fmtMid(pd(b.endDate))}, ${b.end}` : '') : ''}</p>
+        <h3 className="sec set-g">{t('fm_client')}</h3>
         <label className="fld"><span>{t('name')}</span><input id="f-client" value={f.client} autoComplete="off" onChange={(e) => set('client', e.target.value)} /></label>
         <div className="row2">
           <label className="fld"><span>{t('phone')}</span><input id="f-phone" type="tel" inputMode="tel" value={f.phone} onChange={(e) => set('phone', e.target.value)} /></label>
           <label className="fld"><span>{t('guests')}</span><input id="f-guests" type="number" min={0} inputMode="numeric" value={f.guests} onChange={(e) => set('guests', e.target.value)} /></label>
         </div>
         <p className="hint" id="f-cap" style={{ color: 'var(--warn)' }}>{+b.guests > v.cap ? t('capWarn', { n: v.cap }) : ''}</p>
+        <Fold id="f-ev" icon="star" title={t('fm_event')} sub={t(('ty_' + f.type) as 'ty_other') + (f.title.trim() ? ' · ' + f.title.trim() : '')}>
         <label className="fld"><span>{t('type')}</span>
           <select id="f-type" value={f.type} onChange={(e) => set('type', e.target.value)}>
             {TYPES.map((k) => <option key={k} value={k}>{t(('ty_' + k) as 'ty_other')}</option>)}
           </select>
         </label>
         <label className="fld"><span>{t('title')}</span><input id="f-title" value={f.title} placeholder={t('titlePh')} onChange={(e) => set('title', e.target.value)} /></label>
+        </Fold>
+        <h3 className="sec set-g">{t('fm_money')}</h3>
         <div className="row2">
           {(['total', 'deposit'] as const).map((k) => (
             <label className="fld" key={k}><span>{t(k)}</span><input id={'f-' + k} type="number" min={0} inputMode="decimal" value={f[k]} onChange={(e) => set(k, e.target.value)} /></label>
           ))}
         </div>
+        <Fold id="f-payf" icon="list" force={payErr} title={t('payments') + (f.receipt ? ' · ' + t('receipt').toLowerCase() : '')}
+          sub={goodPays.length || keepLegacy ? t('fm_paysN', { n: keepLegacy ? 1 : goodPays.length, s: money(b.paid) }) : t('fm_paysS')}>
         <div className="fld"><span>{t('payments')}</span>
           <div className="pays" id="f-pays">
             <div className="payrows">
@@ -245,15 +255,18 @@ export function BookingForm({ id, date, copyOf, startT, fromWait }: { id?: strin
             </div>
           </div>
         </div>
-        <div className="bal"><span>{t('paid')}: <span id="f-paid">{money(b.paid)}</span> · {t('balance')}</span><b id="f-bal">{money(Math.max(0, (+b.total || 0) - (+b.paid || 0)))}</b></div>
-        {f.status === 'cancelled'
-          ? <p className="hint" id="f-cancelled">{t('cancelledHint')}</p>
-          : <ConfirmSwitch on={f.status === 'confirmed'} noDep={noDep} onChange={(v) => set('status', v ? 'confirmed' : 'pending')} id="f-conf" />}
         <label className="fld"><span>{t('receipt')}</span>
           <input id="f-rc" type="file" accept="image/*" onChange={(e) => { const file = e.target.files?.[0]; shrink(file, 1000).then((u) => u && set('receipt', u)); }} />
         </label>
         <div id="f-rcp">{/^data:image\//.test(f.receipt) && <img className="bigimg" src={f.receipt} alt="" />}</div>
+        </Fold>
+        <div className="bal" hidden={!(+b.total > 0) && !(+b.paid > 0)}><span>{t('paid')}: <span id="f-paid">{money(b.paid)}</span> · {t('balance')}</span><b id="f-bal">{money(Math.max(0, (+b.total || 0) - (+b.paid || 0)))}</b></div>
+        {f.status === 'cancelled'
+          ? <p className="hint" id="f-cancelled">{t('cancelledHint')}</p>
+          : <ConfirmSwitch on={f.status === 'confirmed'} noDep={noDep} onChange={(v) => set('status', v ? 'confirmed' : 'pending')} id="f-conf" />}
+        <Fold id="f-notef" icon="edit" title={t('note')} sub={f.note.trim() ? f.note.trim().slice(0, 60) + (f.note.trim().length > 60 ? '…' : '') : t('fm_noteS')}>
         <label className="fld"><span>{t('note')}</span><textarea id="f-note" value={f.note} onChange={(e) => set('note', e.target.value)} /></label>
+        </Fold>
         <p className="err" id="f-err" role="alert" ref={errRef}>{ok2 && !valid ? t('endBefore') : err}</p>
         <div className="acts">
           <button type="button" className="btn ghost" onClick={() => app.sheetBack()}>{t('cancel')}</button>

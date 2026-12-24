@@ -755,3 +755,5 @@ main.gate{position:fixed;inset:0;height:auto;overflow-y:auto;overflow-x:hidden;-
 @media(max-width:439px){.dm-l{display:none}.dm-s{display:inline}}
 @media(min-width:700px){.kpis #st-in.wide{grid-column:auto}}
 #st-nodep .av,#rep-open .av{flex:none}
+.fold-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:6px;vertical-align:-1px}
+#bf .set-g:first-of-type,#vf .set-g:first-child{margin-top:4px}
