@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { useApp } from '../state';
 import { useI18n } from '../i18n';
 import { Icon } from '../components/Icon';
@@ -31,6 +31,7 @@ export function Calendar() {
   const extTip = (b: Booking) => app.toast(t('ic_extInfo', { n: isExt(b) ? b.ext : '' }));
   const grid = useRef<HTMLDivElement>(null);
   const dayRef = useRef<HTMLDivElement>(null);
+  const [dayAll, setDayAll] = useState(''); // день, где раскрыли все брони
 
   // анимация перелистывания
   useLayoutEffect(() => {
@@ -210,7 +211,12 @@ export function Calendar() {
     return (
       <>
         <h3><Icon n="cal" />{fmtLong(pd(selD))}</h3>
-        {dayL.length || contL.length ? <>{contL.map((b) => card(b, true))}{dayL.map((b) => card(b))}</> : <p className="empty">{t('freeDay')}</p>}
+        {dayL.length || contL.length ? (() => {
+          // много броней в день — первые 3 и «Показать все», чтобы не листать длинный список
+          const cards = [...contL.map((b) => card(b, true)), ...dayL.map((b) => card(b))];
+          const open = dayAll === selD || cards.length <= 3;
+          return <>{open ? cards : cards.slice(0, 3)}{!open && <button className="btn ghost" id="day-all" style={{ width: '100%', marginBottom: 8 }} onClick={() => setDayAll(selD)}>{t('cl_all', { n: cards.length })}</button>}</>;
+        })() : <p className="empty">{t('freeDay')}</p>}
         {(contL.length > 0 || dayL.some((b) => b.status !== 'cancelled') || waitsOn(data.waits, selD).length > 0) && <WaitChip date={selD} style={{ marginTop: 4 }} />}
         {selD !== today && nearest}
       </>
@@ -248,7 +254,7 @@ export function Calendar() {
       <div className="dayp" ref={dayRef}>{dayPanel()}</div>
       <button className="btn pri newb bot-only" onClick={newB}><Icon n="plus" />{t('newBooking')}</button>
       <div className="legend">
-        {data.venues.map((v) => <span key={v.id}><i style={{ '--c': v.color } as CSSProperties} />{v.name}</span>)}
+        {/* цвета помещений видны на карточках сверху — здесь только значки статусов */}
         <span className="ok"><Icon n="check" /><span style={{ color: 'var(--mute)' }}>{t('confirmed')}</span></span>
         <span><i style={{ '--c': 'transparent', boxShadow: 'inset 0 0 0 2px var(--warn)' } as CSSProperties} />{t('legendPend')}</span>
         <span><i style={{ '--c': 'transparent', boxShadow: 'inset 0 0 0 2px #8F6BFF', borderRadius: '50%' } as CSSProperties} />{t('legendNight')}</span>

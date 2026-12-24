@@ -34,6 +34,8 @@ export function Stats() {
   const sum = (k: 'total' | 'paid') => mb.reduce((s, b) => s + (+b[k] || 0), 0), rev = sum('total'), got = sum('paid');
   const inM = receivedIn(data.bookings, y, m);
   const tips = useMemo(() => insights(data.bookings, data.venues, data.waits || [], app.today, { y, m }), [data, app.today, y, m]);
+  const noDep = mb.filter((b) => +b.deposit > 0 && +b.paid < +b.deposit).sort(byStart);
+  const [allV, setAllV] = useState(false);
   return (
     <>
       <div className="seg2" style={{ marginBottom: 12 }}><button onClick={() => app.go('cal')}><Icon n="cal" />{t('nav_cal')}</button><button className="on"><Icon n="stats" />{t('nav_stats')}</button></div>
@@ -50,10 +52,18 @@ export function Stats() {
         <div className="kpi wide" id="st-in"><small>{t('kIn')}</small><b style={{ color: 'var(--ok)' }}>{money(inM.sum)}</b>
           {inM.undated > 0 && <small>{t('kInUndated', { s: money(inM.undated) })}</small>}</div>
       </div>
-      <button className="btn ghost" id="rep-open" style={{ marginTop: 10 }} onClick={() => app.openSheet(<SalesSheet y={y} m={m} />, 'sales')}><Icon n="list" />{t('rep_btn')}</button>
+      <h3 className="sec set-g">{t('st_docs')}</h3>
+      <button className="li" id="rep-open" onClick={() => app.openSheet(<SalesSheet y={y} m={m} />, 'sales')}>
+        <span className="av"><Icon n="list" /></span><span><b>{t('rep_btn')}</b><small>{t('rep_btnS')}</small></span><Icon n="r" />
+      </button>
+      {noDep.length > 0 && (
+        <button className="li" id="st-nodep" onClick={() => app.openSheet(<NoDepositSheet ids={noDep.map((b) => b.id)} title={monthName(y, m) + ' ' + y} />, 'nodep')}>
+          <span className="av" style={{ color: 'var(--warn)' }}><Icon n="clock" /></span><span><b>{t('nd_title')}</b><small>{t('nd_sub', { n: noDep.length })}</small></span><Icon n="r" />
+        </button>
+      )}
       <h3 className="sec">{t('occupancy')}</h3>
       <div className="bars">
-        {data.venues.map((v) => {
+        {(allV ? data.venues : data.venues.slice(0, 5)).map((v) => {
           const n = occDays(data.bookings, v.id, y, m);
           return (
             <div className="bar" key={v.id} style={{ '--c': v.color } as CSSProperties}>
@@ -62,17 +72,32 @@ export function Stats() {
           );
         })}
       </div>
+      {!allV && data.venues.length > 5 && <button className="btn ghost" style={{ width: '100%', marginTop: 8 }} onClick={() => setAllV(true)}>{t('cl_all', { n: data.venues.length })}</button>}
       <Tips tips={tips} />
-      <p className="note">{t('noDepositN', { n: mb.filter((b) => +b.deposit > 0 && +b.paid < +b.deposit).length })}</p>
     </>
   );
 }
 
 /** Подсказки по загрузке и цене (считаются по броням на устройстве). */
+/** Брони месяца, где задаток ещё не внесён: открыть бронь — внести оплату или написать клиенту. */
+function NoDepositSheet({ ids, title }: { ids: string[]; title: string }) {
+  const app = useApp();
+  const { t } = useI18n();
+  const list = app.data.bookings.filter((b) => ids.includes(b.id) && +b.deposit > 0 && +b.paid < +b.deposit).sort(byStart);
+  return (
+    <>
+      <h2>{t('nd_title')}</h2>
+      <p className="acc-note" style={{ marginTop: 4 }}>{title} · {t('nd_hint')}</p>
+      {list.length ? <ShowMore list={list} /> : <p className="empty">{t('nd_none')}</p>}
+    </>
+  );
+}
+
 function Tips({ tips }: { tips: Tip[] }) {
   const { t, money, monthName, fmt, fmtDay } = useI18n();
   const wdName = (wd: number) => { const s = fmt(new Date(2026, 10, 1 + wd), { weekday: 'long' }) /* 1.11.2026 — воскресенье */; return s.charAt(0).toUpperCase() + s.slice(1); };
   const dm = (ds: string) => fmt(pd(ds), { day: 'numeric', month: 'short' });
+  const [all, setAll] = useState(false);
   const card = (k: string, icon: IconName, title: string, text: string, tone = '') => (
     <div className={'tip ' + tone} key={k} data-tip={k}><span className="tip-ic"><Icon n={icon} /></span><span><b>{title}</b><small>{text}</small></span></div>
   );
@@ -80,7 +105,7 @@ function Tips({ tips }: { tips: Tip[] }) {
     <>
       <h3 className="sec">{t('ins_title')}</h3>
       <div className="tips" id="tips">
-        {tips.length ? tips.map((x, i) => {
+        {tips.length ? (all ? tips : tips.slice(0, 2)).map((x, i) => {
           const k = x.kind + i;
           if (x.kind === 'hot') return card(k, 'trend', t('ins_hot', { m: monthName(x.y, x.m) + ' ' + x.y, wd: wdName(x.wd), p: x.pct }), t('ins_hotT'), 'up');
           if (x.kind === 'cold') return card(k, 'cal', t('ins_cold', { n: x.n }), t('ins_coldT', { d: x.dates.map(dm).join(', ').replace(/\.$/, '') }), 'down');
@@ -88,6 +113,7 @@ function Tips({ tips }: { tips: Tip[] }) {
           if (x.kind === 'best') return card(k, 'star', t('ins_best', { m: monthName(x.y, x.m) + ' ' + x.y, s: money(x.sum) }), t('ins_bestT'));
           return card(k, 'stats', t(x.pct > 0 ? 'ins_yoyUp' : 'ins_yoyDown', { m: monthName(x.y, x.m), p: Math.abs(x.pct) }), t('ins_yoyT'), x.pct > 0 ? 'up' : 'down');
         }) : <p className="empty">{t('ins_none')}</p>}
+        {!all && tips.length > 2 && <button className="btn ghost" id="tips-all" style={{ width: '100%' }} onClick={() => setAll(true)}>{t('cl_all', { n: tips.length })}</button>}
       </div>
     </>
   );

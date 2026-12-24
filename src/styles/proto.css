@@ -753,3 +753,5 @@ main.gate{position:fixed;inset:0;height:auto;overflow-y:auto;overflow-x:hidden;-
 @media(max-width:899px){.hd.pg>.btn{flex:1 1 100%}}
 .demo-bar b{font-weight:inherit}.dm-s{display:none}
 @media(max-width:439px){.dm-l{display:none}.dm-s{display:inline}}
+@media(min-width:700px){.kpis #st-in.wide{grid-column:auto}}
+#st-nodep .av,#rep-open .av{flex:none}
