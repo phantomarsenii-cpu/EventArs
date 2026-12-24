@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { LANGS, LNAME, browserLang, useI18n, type Lang } from '../i18n';
+import { useBackStep } from '../lib/useBackStep';
 import { useApp } from '../state';
 import { EZ, motion } from '../lib/motion';
 import { Chev, Icon } from './Icon';
@@ -9,6 +10,7 @@ export function LangMenu() {
   const { lang, langPref, setLang } = useApp();
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
+  useBackStep(open, () => setOpen(false));
   const box = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const LG = LANGS.find((x) => x[0] === lang) || LANGS[0];

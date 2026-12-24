@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useState } from 'react';
+import { useBackStep } from '../lib/useBackStep';
 import { renderSVG } from 'uqr';
 import { useApp } from '../state';
 import { useI18n } from '../i18n';
@@ -209,7 +210,7 @@ function RenameSheet({ cid, plain }: { cid: string; plain: boolean }) {
   const save = async () => {
     const n = name.trim();
     if (!n) return;
-    try { await renameCompany(cid, n); await app.refreshCompanies(); app.closeSheet(); app.toast(t('tm_renamed')); } catch { app.toast(t('tm_err')); }
+    try { await renameCompany(cid, n); await app.refreshCompanies(); app.sheetBack(); app.toast(t('tm_renamed')); } catch { app.toast(t('tm_err')); }
   };
   return (
     <form onSubmit={(e) => { e.preventDefault(); save(); }}>
@@ -232,7 +233,7 @@ function InviteFormSheet({ cid, onDone }: { cid: string; onDone: () => void }) {
     setBusy(true);
     try {
       const inv = await createInvite(cid, role, perms);
-      app.openSheet(<InviteSheet inv={inv} />, 'invite');
+      app.openSheet(<InviteSheet inv={inv} />, 'invite', 'replace');
       onDone();
     } catch { app.toast(t('tm_err')); setBusy(false); }
   };
@@ -332,7 +333,7 @@ function MemberSheet({ cid, m, onDone }: { cid: string; m: Member; onDone: () =>
   const manage = !m.me && canManage(app.role, app.perms, m.role, m.perms);
   const name = m.name || m.email;
   const save = async () => {
-    try { await setAccess(cid, m.id, role, perms); app.toast(t('tm_accessSaved')); app.closeSheet(); onDone(); } catch { app.toast(t('tm_err')); }
+    try { await setAccess(cid, m.id, role, perms); app.toast(t('tm_accessSaved')); app.sheetBack(); onDone(); } catch { app.toast(t('tm_err')); }
   };
   const act = async () => {
     if (!arm) return setArm(true);
@@ -368,6 +369,7 @@ function CompaniesSheet() {
   const app = useApp();
   const { t } = useI18n();
   const [adding, setAdding] = useState(false);
+  useBackStep(adding, () => setAdding(false));
   const [name, setName] = useState('');
   const cur = app.company?.id;
   const create = async () => {

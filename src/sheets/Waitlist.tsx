@@ -65,7 +65,7 @@ export function WaitForm({ date, venue }: { date: string; venue?: string }) {
     if (!isYmd(f.date)) return setErr(t('outOfRange'));
     if (!f.client.trim() && !f.phone.trim()) return setErr(t('needName'));
     const w: Wait = { id: newId('w'), date: f.date, venue: f.venue, client: f.client.trim(), phone: f.phone.trim(), guests: f.guests.trim() === '' ? '' : Math.max(0, +f.guests || 0), note: f.note.trim() };
-    app.saveWait(w).then(() => { app.toast(t('wl_saved')); app.openSheet(<WaitList date={w.date} />, 'waitlist'); }, () => {});
+    app.saveWait(w).then(() => { app.toast(t('wl_saved')); app.sheetBack(<WaitList date={w.date} />, 'waitlist'); }, () => {});
   };
   return (
     <form id="wf" noValidate onSubmit={submit}>
@@ -86,7 +86,7 @@ export function WaitForm({ date, venue }: { date: string; venue?: string }) {
       <label className="fld"><span>{t('note')}</span><textarea id="wf-note" value={f.note} onChange={(e) => set('note', e.target.value)} /></label>
       <p className="err" role="alert">{err}</p>
       <div className="acts">
-        <button type="button" className="btn ghost" onClick={() => app.openSheet(<WaitList date={f.date} />, 'waitlist')}>{t('cancel')}</button>
+        <button type="button" className="btn ghost" onClick={() => app.sheetBack(<WaitList date={f.date} />, 'waitlist')}>{t('cancel')}</button>
         <button className="btn pri" type="submit" id="wf-save">{t('save')}</button>
       </div>
     </form>

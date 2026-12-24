@@ -36,7 +36,7 @@ export function AnnSheet({ list }: { list: Ann[] }) {
           </div>
         );
       })}
-      <button className="btn pri" id="ann-ok" style={{ width: '100%', marginTop: 6 }} onClick={app.closeSheet}><Icon n="check" />{t('an_ok')}</button>
+      <button className="btn pri" id="ann-ok" style={{ width: '100%', marginTop: 6 }} onClick={() => app.sheetBack()}><Icon n="check" />{t('an_ok')}</button>
     </>
   );
 }

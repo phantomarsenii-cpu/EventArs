@@ -7,6 +7,7 @@ import { shrink } from '../lib/image';
 import { EZ, motion } from '../lib/motion';
 import { COLORS, FEATS, VICONS, type Venue } from '../lib/types';
 import { IcalPanel } from '../components/IcalPanel';
+import { useBackStep } from '../lib/useBackStep';
 
 /** Добавить или изменить помещение. hint — подсказка над формой (например, после обучения). */
 export function VenueForm({ id, hint }: { id?: string; hint?: string }) {
@@ -27,7 +28,7 @@ export function VenueForm({ id, hint }: { id?: string; hint?: string }) {
     const name = v.name.trim();
     if (!name) return setErr(t('needVname'));
     const nv: Venue = { ...v, name, cap: Math.max(1, +cap || 1), desc: v.desc.trim(), id: v.id || newId('v') };
-    app.saveVenue(nv).then(() => { app.closeSheet(); app.toast(t('venueSaved')); }, (e) => { if ((e as Error)?.message !== 'noRights') app.toast(t('noSave')); });
+    app.saveVenue(nv).then(() => { app.sheetBack(); app.toast(t('venueSaved')); }, (e) => { if ((e as Error)?.message !== 'noRights') app.toast(t('noSave')); });
   };
   const del = () => {
     if (!arm) return setArm(true);
@@ -69,7 +70,7 @@ export function VenueForm({ id, hint }: { id?: string; hint?: string }) {
         {id && <IcalPanel venue={id} />}
         <p className="err" id="v-err" role="alert">{err}</p>
         <div className="acts">
-          <button type="button" className="btn ghost" onClick={app.closeSheet}>{t('cancel')}</button>
+          <button type="button" className="btn ghost" onClick={() => app.sheetBack()}>{t('cancel')}</button>
           <button className="btn pri" type="submit">{t('save')}</button>
           {id && (
             <>
@@ -86,6 +87,7 @@ export function VenueForm({ id, hint }: { id?: string; hint?: string }) {
 /** Свёрнутый раздел формы: заголовок с подписью, содержимое — по нажатию. */
 function Fold({ id, icon, title, sub, children }: { id: string; icon: IconName; title: string; sub: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  useBackStep(open, () => setOpen(false));
   return (
     <div className="ic fold">
       <button type="button" className="opt perm-tg" id={id} aria-expanded={open} onClick={() => setOpen(!open)}>

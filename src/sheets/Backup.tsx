@@ -35,8 +35,7 @@ export function BackupSheet() {
     f.text().then((txt) => {
       const r = parseBackup(txt);
       if (!r.ok) return app.toast(t('badFile'));
-      app.closeSheet();
-      setTimeout(() => app.openSheet(<RestoreSheet d={r.data} at={r.exportedAt} />, 'restore'), 300);
+      app.openSheet(<RestoreSheet d={r.data} at={r.exportedAt} />, 'restore');
     });
   };
   return (
@@ -67,7 +66,7 @@ export function RestoreSheet({ d, at }: { d: Data; at: number }) {
       <h2>{t('restoreFile')}</h2>
       <p className="empty">{t('restoreAsk', { v: plural(d.venues.length, 'venue'), b: plural(d.bookings.length, 'booking'), d: fmtDay(new Date(at)) })}</p>
       <div className="acts">
-        <button className="btn ghost" onClick={app.closeSheet}>{t('cancel')}</button>
+        <button className="btn ghost" onClick={() => app.sheetBack()}>{t('cancel')}</button>
         <button className="btn danger" onClick={() => app.replace(d).then(() => { app.setSel(new Set()); app.closeSheet(); app.go('cal'); app.toast(t('restored')); }, () => app.toast(t('noSave')))}>
           <Icon n="restoreI" />{t('restoreGo')}
         </button>

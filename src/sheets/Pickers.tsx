@@ -27,7 +27,7 @@ export function LangSheet() {
   const app = useApp();
   const { t, loc } = useI18n();
   const [q, setQ] = useState('');
-  const pick = (v: 'auto' | (typeof LANGS)[number][0]) => { app.setLang(v); app.closeSheet(); };
+  const pick = (v: 'auto' | (typeof LANGS)[number][0]) => { app.setLang(v); app.sheetBack(); };
   // Как в iOS: родное название и под ним — на текущем языке. Ищем по обоим и по-английски.
   const all = useMemo(() => LANGS.map(([k, nm, c]) => ({ k, nm, c, here: langName(k, loc), en: langName(k, 'en') })), [loc]);
   const n = norm(q.trim());

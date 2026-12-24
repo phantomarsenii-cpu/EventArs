@@ -9,7 +9,7 @@ export function Sheet() {
   const { sheet, closeSheet } = useApp();
   const { t } = useI18n();
   const ref = useRef<HTMLDivElement>(null);
-  const [node, setNode] = useState(sheet.node);
+  const [items, setItems] = useState(sheet.stack);
   const lastFocus = useRef<Element | null>(null);
   const wasOpen = useRef(false);
 
@@ -19,19 +19,19 @@ export function Sheet() {
       const fresh = !wasOpen.current;
       if (fresh) lastFocus.current = document.activeElement;
       wasOpen.current = true;
-      setNode(sheet.node);
+      setItems(sheet.stack);
       el.style.transform = '';
       el.scrollTop = 0;
       if (!fresh && motion())
-        requestAnimationFrame(() => { for (const c of el.children) c.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: EZ }); });
-      const id = setTimeout(() => { const h = el.querySelector('h2') as HTMLElement | null; if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } }, 60);
+        requestAnimationFrame(() => { for (const c of el.querySelectorAll('.sheet-l:not([hidden])')) c.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: EZ }); });
+      const id = setTimeout(() => { const h = el.querySelector('.sheet-l:not([hidden]) h2') as HTMLElement | null; if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } }, 60);
       return () => clearTimeout(id);
     }
     if (wasOpen.current) {
       wasOpen.current = false;
       const f = lastFocus.current as HTMLElement | null;
       if (f?.focus && document.contains(f)) f.focus({ preventScroll: true });
-      const id = setTimeout(() => setNode(null), 520);
+      const id = setTimeout(() => setItems([]), 520);
       return () => clearTimeout(id);
     }
   }, [sheet]);
@@ -65,11 +65,12 @@ export function Sheet() {
     <>
       <div className={'scrim' + (sheet.open ? ' on' : '')} onClick={closeSheet} />
       <div className={'sheet' + (sheet.open ? ' on' : '')} id="sheet" role="dialog" aria-modal="true" ref={ref} aria-hidden={!sheet.open}>
-        {node && (
+        {items.length > 0 && (
           <>
             <div className="grab" />
             <button className="ib x-close" onClick={closeSheet} aria-label={t('cancel')}><Icon n="x" /></button>
-            {node}
+            {/* нижние панели стопки остаются в памяти (с введёнными данными), видна только верхняя */}
+            {items.map((it, i) => <div className="sheet-l" key={it.id} hidden={i !== items.length - 1}>{it.node}</div>)}
           </>
         )}
       </div>

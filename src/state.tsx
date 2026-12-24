@@ -17,6 +17,7 @@ import { disablePush, enablePush, getDevice, pushSupported, uploadSchedule } fro
 import { billingOnStart, isAdmin, type Billing } from './lib/billing';
 import { extBookings, loadIcal, type IcalState } from './lib/ical';
 import { loadAnns, markAnnsRead, type Ann } from './lib/announce';
+import { dropSteps, pushStep } from './lib/backstack';
 
 export type View = 'cal' | 'stats' | 'venues' | 'clients' | 'settings' | 'account' | 'team' | 'admin';
 export const HASH: Record<View, string> = { cal: 'calendar', stats: 'stats', venues: 'venues', clients: 'clients', settings: 'settings', account: 'account', team: 'team', admin: 'admin' };
@@ -28,13 +29,16 @@ const fromHash = (): View => (Object.keys(HASH) as View[]).find((k) => HASH[k] =
    одна запись над ним (переходы между разделами её заменяют); открытая панель — ещё одна запись.
    «Назад» закрывает панель, затем возвращает в Календарь, и только из Календаря выходит из приложения. */
 interface NavSt { sec?: 1; sheet?: 1 }
+interface SheetItem { node: ReactNode; key: string; id: number }
+interface SheetSt { node: ReactNode; key: string; open: boolean; stack: SheetItem[] }
+let sheetSeq = 0;
 const navSt = () => (history.state || {}) as NavSt;
 let waitBack: (() => void)[] | null = null;
 /** Шаг назад по истории; действия после него ждут, пока браузер его выполнит. */
-function navBack() {
+function navBack(n = 1) {
   if (waitBack) return;
   waitBack = [];
-  history.back();
+  history.go(-n);
   setTimeout(navFlush, 700); // если шага не было — не ждать вечно
 }
 function navFlush() { const q = waitBack; waitBack = null; q?.forEach((f) => f()); }
@@ -98,7 +102,7 @@ function useApp_() {
   const top = () => document.getElementById('main')?.scrollTo({ top: 0 });
   const go = useCallback((v: View) => {
     // переход в другой раздел закрывает открытую панель
-    if (v !== viewRef.current && navSt().sheet) { setSheet((s) => ({ ...s, open: false })); navBack(); }
+    if (v !== viewRef.current && navSt().sheet) { setSheet((s) => ({ ...s, open: false })); navBack(dropSteps() + 1); }
     afterBack(() => {
       const h = '#' + HASH[v];
       const st = navSt();
@@ -117,7 +121,7 @@ function useApp_() {
     navInit();
     const pop = () => {
       setView(fromHash());
-      if (!navSt().sheet) setSheet((s) => (s.open ? { ...s, open: false } : s));
+      if (!navSt().sheet) { dropSteps(); setSheet((s) => (s.open ? { ...s, open: false } : s)); }
       navFlush();
     };
     const hash = () => { setView(fromHash()); top(); };
@@ -145,24 +149,47 @@ function useApp_() {
   useEffect(() => { if (sel.size && sel.size >= data.venues.length) setSel(new Set()); }, [sel, data.venues.length]);
 
   // ---- нижняя панель (sheet) ----
-  const [sheet, setSheet] = useState<{ node: ReactNode; key: string; open: boolean }>({ node: null, key: '', open: false });
+  // панели стопкой: панель, открытая из панели, ложится сверху; «Назад» возвращает к предыдущей
+  const [sheet, setSheet] = useState<SheetSt>({ node: null, key: '', open: false, stack: [] });
   const canRef = useRef(canOf('owner', PERMS));
   const toastRef = useRef<(m: string) => void>(() => {});
   const denyRef = useRef<'noRights' | 'sub_readOnly'>('noRights');
-  const openSheet = useCallback((node: ReactNode, key = '') => {
+  const sheetRef = useRef(sheet);
+  sheetRef.current = sheet;
+  const openSheet = useCallback((node: ReactNode, key = '', mode: 'push' | 'replace' = 'push') => {
     // формы редактирования открываются только при наличии прав
     const c = canRef.current;
     if ((key === 'form-new' && !c.create) || (key === 'form' && !c.edit) || (key === 'venue' && !c.venues)) return toastRef.current(denyRef.current);
     afterBack(() => {
+      const it = { node, key, id: ++sheetSeq };
       // панель — отдельная запись в истории: «Назад» закрывает её, а не приложение
-      if (!navSt().sheet) history.pushState({ ...navSt(), sheet: 1 }, '', location.href);
-      setSheet({ node, key, open: true });
+      if (!navSt().sheet || !sheetRef.current.open) {
+        if (!navSt().sheet) history.pushState({ ...navSt(), sheet: 1 }, '', location.href);
+        dropSteps();
+        setSheet({ node, key, open: true, stack: [it] });
+        return;
+      }
+      if (mode === 'replace') { setSheet((s) => { const st = [...s.stack.slice(0, -1), it]; return { node, key, open: true, stack: st }; }); return; }
+      pushStep(() => setSheet((s) => {
+        const st = s.stack.slice(0, -1), top = st[st.length - 1];
+        return top ? { node: top.node, key: top.key, open: true, stack: st } : { ...s, open: false };
+      }));
+      setSheet((s) => ({ node, key, open: true, stack: [...s.stack, it] }));
     });
   }, []);
+  /** Вернуться к предыдущей панели; если её нет — показать fallback вместо текущей. */
+  const sheetBack = useCallback((fallback?: ReactNode, key = '') => {
+    if (sheetRef.current.stack.length > 1) history.back();
+    else if (fallback) openSheet(fallback, key, 'replace');
+    else closeSheetRef.current();
+  }, [openSheet]);
+  const closeSheetRef = useRef(() => {});
   const closeSheet = useCallback(() => {
     setSheet((s) => (s.open ? { ...s, open: false } : s));
-    if (navSt().sheet) navBack();
+    const n = dropSteps();
+    if (navSt().sheet) navBack(n + 1);
   }, []);
+  closeSheetRef.current = closeSheet;
 
   // ---- всплывающие сообщения ----
   const [toastS, setToast] = useState<ToastState | null>(null);
@@ -454,7 +481,7 @@ function useApp_() {
   return {
     now, today, R, data, ready, i18n, lang, langPref, setLang, currency, companyCurrency, setCurrency,
     view, go, cur, setCur, dir, wk, setWk, mode, setMode, selD, setSelD, sel, setSel, toggleSel,
-    sheet, openSheet, closeSheet, toastS, toast, setToast,
+    sheet, openSheet, closeSheet, sheetBack, toastS, toast, setToast,
     dismissed, dismiss, needBk, bkRem, lastBackup, markBackup, notify, setNotify, pushOn,
     auth, authKnown, setAuth, sync, syncAuto, setSyncAuto, loginBusy, setLoginBusy, completeLogin, logout, deleteCloud, syncNow,
     ical, ext, reloadIcal, anns, readAnns,

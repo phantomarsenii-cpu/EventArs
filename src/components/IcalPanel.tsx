@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useBackStep } from '../lib/useBackStep';
 import { useApp } from '../state';
 import { useI18n } from '../i18n';
 import { Icon } from './Icon';
@@ -14,6 +15,7 @@ export function IcalPanel({ venue }: { venue: string }) {
   const app = useApp();
   const { t, plural } = useI18n();
   const [open, setOpen] = useState(false);
+  useBackStep(open, () => setOpen(false));
   const [busy, setBusy] = useState('');
   const [arm, setArm] = useState('');
   const [name, setName] = useState('');

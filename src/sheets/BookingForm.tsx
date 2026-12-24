@@ -256,7 +256,7 @@ export function BookingForm({ id, date, copyOf, startT, fromWait }: { id?: strin
         <label className="fld"><span>{t('note')}</span><textarea id="f-note" value={f.note} onChange={(e) => set('note', e.target.value)} /></label>
         <p className="err" id="f-err" role="alert" ref={errRef}>{ok2 && !valid ? t('endBefore') : err}</p>
         <div className="acts">
-          <button type="button" className="btn ghost" onClick={app.closeSheet}>{t('cancel')}</button>
+          <button type="button" className="btn ghost" onClick={() => app.sheetBack()}>{t('cancel')}</button>
           <button className="btn pri" type="submit">{t('save')}</button>
         </div>
       </form>

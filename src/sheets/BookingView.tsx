@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from 'react';
+import { useBackStep } from '../lib/useBackStep';
 import { useApp } from '../state';
 import { useI18n } from '../i18n';
 import { Icon } from '../components/Icon';
@@ -20,6 +21,7 @@ export function BookingView({ id }: { id: string }) {
   const [armCancel, setArmCancel] = useState(false);
   const [armDel, setArmDel] = useState(false);
   const [zoom, setZoom] = useState(false);
+  useBackStep(zoom, () => setZoom(false));
   const b = app.data.bookings.find((x) => x.id === id);
   if (!b) return <h2>{t('deleted')}</h2>;
   const v = venueOf(app.data.venues, b.venue), bal = balance(b);
