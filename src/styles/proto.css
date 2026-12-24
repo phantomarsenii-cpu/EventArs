@@ -787,3 +787,4 @@ main.gate{position:fixed;inset:0;height:auto;overflow-y:auto;overflow-x:hidden;-
 /* экран входа после демо: «последний шаг» */
 .gate-card .gate-step{display:block;font-weight:700;line-height:1.35;overflow-wrap:anywhere;margin-bottom:12px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--ok,#2ecc71) 16%,transparent);color:var(--ink);font-size:15px!important;white-space:normal!important}
 .gate-card.gate-last{border:1.5px solid color-mix(in srgb,var(--ok,#2ecc71) 60%,transparent)}
+a.demo-go{text-decoration:none;display:inline-flex;align-items:center}

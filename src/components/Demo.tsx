@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useApp } from '../state';
 import { useI18n } from '../i18n';
 import { Icon } from './Icon';
@@ -35,27 +35,25 @@ export function exitDemo(then: () => void = () => location.reload()) {
 
 /**
  * «Начать со своим залом» (полоса сверху или приглашение). Во встроенном браузере соцсети войти через Google нельзя,
- * поэтому на Android сразу открываем Chrome — прямо на кнопке входа; на iPhone — подсказка, как открыть Safari.
+ * поэтому на Android это обычная ссылка, открывающая Chrome прямо на кнопке входа: Instagram пропускает переход
+ * в Chrome только по прямому нажатию на ссылку, не из кода после ожидания. Базу примеров удаляет следующий запуск
+ * (main.tsx), здесь только выключаем демо. На iPhone — подсказка, как открыть Safari.
  */
-function useStartFromDemo() {
+type StartProps = { id: string; className: string; children: ReactNode };
+function StartButton({ id, className, children }: StartProps) {
   const app = useApp();
-  return () => {
-    step('dstart');
-    try { sessionStorage.setItem(FROM_DEMO, '1'); } catch { /* нет хранилища */ }
-    if (!inApp()) { exitDemo(); return; }
-    const u = new URL(carryUrl());
-    u.searchParams.set('from', 'demo');
-    const url = u.toString();
-    if (isAndroid()) {
-      exitDemo(() => {
-        location.href = chromeIntent(url);
-        // здесь (во встроенном браузере) остаётся экран входа с кнопкой «Открыть в Chrome»
-        setTimeout(() => location.reload(), 1500);
-      });
-      return;
-    }
-    app.openSheet(<SafariSheet url={url} />, 'demo-safari');
-  };
+  const mark = () => { step('dstart'); try { sessionStorage.setItem(FROM_DEMO, '1'); } catch { /* нет хранилища */ } };
+  if (!inApp()) return <button type="button" id={id} className={className} onClick={() => { mark(); exitDemo(); }}>{children}</button>;
+  const u = new URL(carryUrl());
+  u.searchParams.set('from', 'demo');
+  const url = u.toString();
+  if (isAndroid()) {
+    return (
+      <a id={id} className={className} href={chromeIntent(url)}
+        onClick={() => { mark(); store.setDemoMode(false); setTimeout(() => location.reload(), 1500); }}>{children}</a>
+    );
+  }
+  return <button type="button" id={id} className={className} onClick={() => { mark(); app.openSheet(<SafariSheet url={url} />, 'demo-safari'); }}>{children}</button>;
 }
 
 /** iPhone во встроенном браузере: как открыть EventArs в Safari, плюс копирование ссылки. */
@@ -77,7 +75,6 @@ function SafariSheet({ url }: { url: string }) {
 export function DemoBar() {
   const app = useApp();
   const { t } = useI18n();
-  const start = useStartFromDemo();
   // в пустой демо-базе сразу появляются примеры
   useEffect(() => {
     if (app.ready && !app.data.venues.length && !app.data.bookings.length) app.loadDemo().catch(() => {});
@@ -86,9 +83,9 @@ export function DemoBar() {
     <>
       <div className="demo-bar" id="demo-bar" role="status">
         <span title={t('dm_bar')}><Icon n="eye" /><b className="dm-l">{t('dm_bar')}</b><b className="dm-s">{t('dm_barS')}</b></span>
-        <button type="button" className="demo-go" id="demo-exit" onClick={start}>{t('dm_start')}</button>
+        <StartButton className="demo-go" id="demo-exit">{t('dm_start')}</StartButton>
       </div>
-      <DemoInvite start={start} />
+      <DemoInvite />
     </>
   );
 }
@@ -97,7 +94,7 @@ export function DemoBar() {
  * Приглашение начать: карточка снизу, когда человек уже посмотрел демо — через ~40 секунд, после нескольких экранов
  * или сразу после того, как сам добавил бронь. Не больше двух раз за демо; «Смотрю дальше» закрывает.
  */
-function DemoInvite({ start }: { start: () => void }) {
+function DemoInvite() {
   const app = useApp();
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -120,7 +117,7 @@ function DemoInvite({ start }: { start: () => void }) {
       <small>{t('dm_invS')}</small>
       <div className="demo-inv-act">
         <button type="button" className="btn ghost" id="demo-invite-later" onClick={() => setOpen(false)}>{t('dm_invLater')}</button>
-        <button type="button" className="btn pri" id="demo-invite-go" onClick={start}>{t('dm_start')}</button>
+        <StartButton className="btn pri" id="demo-invite-go">{t('dm_start')}</StartButton>
       </div>
     </div>
   );
