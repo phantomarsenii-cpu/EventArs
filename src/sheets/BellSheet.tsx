@@ -18,6 +18,7 @@ export function BellSheet() {
   const { t, money, fmtDay } = useI18n();
   const list = useRef<HTMLDivElement>(null);
   const [gone, setGone] = useState<Set<string>>(new Set());
+  const [open, setOpen] = useState<Set<string>>(new Set()); // группы, где нажали «Показать все»
   const r = reminders(app.data.bookings, Date.now(), app.dismissed).filter((x) => !gone.has(x.key));
   const bk = app.bkRem && !gone.has('backup');
   const fw = freeWaits(app.data.waits || [], app.data.bookings, app.data.venues, app.today, app.dismissed).filter((x) => !gone.has(x.key));
@@ -47,7 +48,8 @@ export function BellSheet() {
   const removeOne = (sw: HTMLElement, dir: number) => { const k = sw.dataset.k!; flyOut(sw, dir).then(() => remove([k], t('rm_del'))); };
   const removeAll = () => {
     const all = [...(list.current?.querySelectorAll<HTMLElement>('.nt') || [])];
-    const keys = all.map((x) => x.dataset.k!);
+    // и те, что скрыты под «Показать все»
+    const keys = [...(bk ? ['backup'] : []), ...fw.map((x) => x.key), ...r.map((x) => x.key)];
     Promise.all(all.map((x, i) => new Promise<void>((res) => setTimeout(() => flyOut(x, 1).then(res), motion() ? i * 60 : 0)))).then(() => remove(keys, t('rm_cleared')));
   };
 
@@ -130,6 +132,14 @@ export function BellSheet() {
     </div>
   );
 
+  /** Группа напоминаний одного вида: заголовок с числом, первые 3, остальные по «Показать все». */
+  const group = (k: string, title: string, items: React.ReactNode[]) => !items.length ? null : (
+    <div className="nt-g" key={k} data-g={k}>
+      <h3 className="sec set-g">{title} · {items.length}</h3>
+      {open.has(k) ? items : items.slice(0, 3)}
+      {!open.has(k) && items.length > 3 && <button className="btn ghost nt-all" style={{ width: '100%', marginBottom: 8 }} onClick={() => setOpen((o) => new Set([...o, k]))}>{t('cl_all', { n: items.length })}</button>}
+    </div>
+  );
   return (
     <>
       <h2>{t('reminders')}</h2>
@@ -144,19 +154,19 @@ export function BellSheet() {
                 <Icon n="r" />
               </button>
             ))}
-            {fw.map((x) => wrap(x.key, (
+            {group('wait', t('rm_gWait'), fw.map((x) => wrap(x.key, (
               <button className="li" data-wait={x.date} onClick={() => app.openSheet(<WaitList date={x.date} freed />, 'waitlist')}>
                 <span className="av"><Icon n="users" /></span>
                 <span><b>{t('remWait', { d: fmtDay(pd(x.date)) })}</b><small>{t('wl_n', { n: x.list.length })} · {x.list.map((w) => w.client).filter(Boolean).join(', ')}</small></span>
                 <Icon n="r" />
               </button>
-            )))}
-            {r.map((x) => wrap(x.key, (
+            ))))}
+            {(['nodep', 'pending', 'unpaid'] as const).map((kind) => group(kind, t(kind === 'nodep' ? 'rm_gNodep' : kind === 'pending' ? 'rm_gPend' : 'rm_gUnpaid'), r.filter((x) => x.kind === kind).map((x) => wrap(x.key, (
               <>
                 <EvCard b={x.b} badge={<span className={'st ' + (x.kind === 'pending' ? 'pending' : 'cancelled')} style={{ marginTop: 4 }}>{label(x.kind, x.amount)}</span>} />
                 {x.kind !== 'pending' && <button className="chipb nt-msg" data-msg={x.b.id} onClick={() => app.openSheet(<ClientMsg id={x.b.id} kind="remind" />, 'msg')}><Icon n="chat" />{t('msg_remindBtn')}</button>}
               </>
-            )))}
+            )))))}
           </>
         ) : <p className="empty">{t('noReminders')}</p>}
       </div>

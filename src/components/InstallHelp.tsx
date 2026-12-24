@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useI18n, type Key } from '../i18n';
 import { Icon } from './Icon';
 import { TransferOut } from './Transfer';
+import { Fold } from './Fold';
 import { canPrompt, installed, installEvents, platform, promptInstall, type Platform } from '../lib/install';
 
 const STEPS: Record<Platform, { h: Key; steps: Key[]; note: Key }> = {
@@ -37,14 +38,27 @@ export function InstallHelp({ compact }: { compact?: boolean }) {
           <Icon n="plus" />{t('in_add')}
         </button>
       )}
-      {order.map((k) => (
+      {order.map((k) => {
+        const card = (
         <div className={'inst-p' + (k === p ? ' here' : '')} key={k} data-p={k}>
           <b className="inst-h">{t(STEPS[k].h)}{k === p && <span className="inst-tag">{t('in_here')}</span>}</b>
           <ol className={compact ? 'inst-ol sm' : 'inst-ol'}>{STEPS[k].steps.map((s) => <li key={s}>{t(s)}</li>)}</ol>
           <span className="tr-small" style={{ marginTop: 2 }}>{t(STEPS[k].note)}</span>
           {k === 'ios' && p === 'ios' && <div style={{ marginTop: 8 }}><TransferOut /></div>}
         </div>
-      ))}
+        );
+        return k === p ? card : null;
+      })}
+      {/* инструкции для других устройств — свёрнуты */}
+      <Fold id="in-other" icon="grid" title={t('in_other')} sub={order.slice(1).map((k) => t(STEPS[k].h)).join(', ')}>
+        {order.slice(1).map((k) => (
+          <div className="inst-p" key={k} data-p={k}>
+            <b className="inst-h">{t(STEPS[k].h)}</b>
+            <ol className={compact ? 'inst-ol sm' : 'inst-ol'}>{STEPS[k].steps.map((s) => <li key={s}>{t(s)}</li>)}</ol>
+            <span className="tr-small" style={{ marginTop: 2 }}>{t(STEPS[k].note)}</span>
+          </div>
+        ))}
+      </Fold>
     </div>
   );
 }

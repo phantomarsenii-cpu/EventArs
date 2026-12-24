@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from 'react';
 import { useBackStep } from '../lib/useBackStep';
+import { Fold } from '../components/Fold';
 import { useApp } from '../state';
 import { useI18n } from '../i18n';
 import { Icon } from '../components/Icon';
@@ -51,6 +52,7 @@ export function BookingView({ id }: { id: string }) {
     setTimeout(() => vanish(b.id).then(() => app.removeBooking(b.id).then(() => { app.toast(t('deleted')); if (active) freed(app.data.bookings.filter((x) => x.id !== b.id)); }, () => {})), 180);
   };
 
+  const more = [app.can.create && t('copy'), app.can.cancel && b.status !== 'cancelled' && t('cancelBooking'), app.can.delete && t('del')].filter(Boolean) as string[];
   return (
     <>
       <div className="hero">
@@ -71,10 +73,12 @@ export function BookingView({ id }: { id: string }) {
           onChange={(v) => app.saveBooking({ ...b, status: v ? 'confirmed' : 'pending' }).then(() => app.toast(t(v ? 'confOnT' : 'confOffT')), () => {})} />
       )}
       {(b.status !== 'cancelled' || waitsOn(app.data.waits, b.date).length > 0) && <WaitChip date={b.date} style={{ margin: '10px 0' }} />}
+      <h3 className="sec set-g">{t('fm_client')}</h3>
       <div className="rows">
         <div className="r"><Icon n="user" /><span><b>{b.client}</b><br /><span className="mute">{b.phone}</span></span>
           {b.phone && <a className="callb" href={'tel:' + telOf(b.phone)} aria-label={t('call')}><Icon n="phone" /></a>}</div>
       </div>
+      <h3 className="sec set-g">{t('fm_money')}</h3>
       <div className="rows">
         <div className="r">
           <span className={depOk ? 'ok' : ''} style={{ color: depOk ? undefined : 'var(--warn)' }}>{depOk ? <Icon n="check" /> : <Icon n="clock" />}</span>
@@ -98,18 +102,22 @@ export function BookingView({ id }: { id: string }) {
           </div>
           {zoom && <img className="bigimg" src={b.receipt} alt="" />}
         </>
-      ) : (
-        <div className="rows"><div className="r"><Icon n="clip" /><span className="mute">{t('receiptNone')}</span><span /></div></div>
-      )}
+      ) : null}
       <button className="btn ghost full" id="bv-msg" style={{ marginTop: 14 }} onClick={() => app.openSheet(<ClientMsg id={b.id} kind={balance(b) > 0 && span(b)[1] < Date.now() ? 'remind' : 'confirm'} />, 'msg')}><Icon n="chat" />{t('msg_btn')}</button>
       <div className="acts">
         {app.can.edit && <button className="btn pri full" onClick={() => app.openSheet(<BookingForm id={b.id} />, 'form')}><Icon n="edit" />{t('edit')}</button>}
-        {app.can.create && <button className="btn ghost" onClick={() => app.openSheet(<BookingForm copyOf={b.id} />, 'form-new')}><Icon n="copy" />{t('copy')}</button>}
-        {app.can.cancel && (b.status === 'cancelled'
-          ? <button className="btn ghost" onClick={restore}>{t('restore')}</button>
-          : <button className="btn soft" onClick={cancel}>{armCancel ? t('confirmCancel') : t('cancelBooking')}</button>)}
-        {app.can.delete && <button className="btn danger full" onClick={del}><Icon n="trash" />{armDel ? t('confirmDel') : t('del')}</button>}
+        {app.can.cancel && b.status === 'cancelled' && <button className="btn ghost full" onClick={restore}>{t('restore')}</button>}
       </div>
+      {/* редкие действия — свёрнуты, чтобы внизу не было стены кнопок */}
+      {more.length > 0 && (
+        <Fold id="bv-more" icon="list" title={t('bv_more')} sub={more.join(' · ')}>
+          <div className="acts" style={{ marginTop: 0 }}>
+            {app.can.create && <button className="btn ghost" onClick={() => app.openSheet(<BookingForm copyOf={b.id} />, 'form-new')}><Icon n="copy" />{t('copy')}</button>}
+            {app.can.cancel && b.status !== 'cancelled' && <button className="btn soft" onClick={cancel}>{armCancel ? t('confirmCancel') : t('cancelBooking')}</button>}
+            {app.can.delete && <button className="btn danger full" onClick={del}><Icon n="trash" />{armDel ? t('confirmDel') : t('del')}</button>}
+          </div>
+        </Fold>
+      )}
     </>
   );
 }
