@@ -28,7 +28,7 @@ if (!demoMode()) try { indexedDB.deleteDatabase(DEMO_DB); } catch { /* нет In
 function Gate() {
   const app = useApp();
   if (!cloudOn()) return <App />;
-  if (demoMode()) return <><DemoBar /><App /></>;
+  if (demoMode()) return <div className="demo-wrap"><DemoBar /><App /></div>;
   if (!app.authKnown) return null; // доли секунды, пока читается вход: только фон, без мелькания окна входа
   return app.auth ? <App /> : <LoginGate />;
 }

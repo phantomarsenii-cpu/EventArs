@@ -248,7 +248,7 @@ main{flex:1;overflow:auto;padding:4px 14px 24px;overscroll-behavior:contain}
 .mg{grid-auto-rows:minmax(96px,1fr)}
 }
 @media(min-width:900px){
-.side{display:flex;flex-direction:column;width:236px;flex:none;background:linear-gradient(180deg,#12163A,#0D1130 60%,#150F3D);border-right:1px solid var(--line);padding:calc(22px + var(--sat)) 14px calc(16px + var(--sab)) calc(14px + var(--sal));position:relative;overflow:hidden}
+.side{display:flex;flex-direction:column;width:236px;flex:none;background:linear-gradient(180deg,#12163A,#0D1130 60%,#150F3D);border-right:1px solid var(--line);padding:calc(22px + var(--sat)) 14px calc(16px + var(--sab)) calc(14px + var(--sal));position:relative;overflow-x:hidden;overflow-y:auto;scrollbar-width:none}
 .side .brand{display:flex;flex-direction:column;align-items:center;gap:6px;padding:0 0 22px;text-align:center}
 .side .brand b{font-size:24px;font-weight:800;letter-spacing:-.02em}
 .side .brand small{color:var(--mute);font-size:13px}
@@ -720,7 +720,10 @@ main.gate{position:fixed;inset:0;height:auto;overflow-y:auto;overflow-x:hidden;-
 .adm-x svg{width:16px;height:16px}
 .adm-ann .adm-act:first-of-type{padding-right:42px}
 /* демо без входа и встроенные браузеры соцсетей */
-.demo-bar{position:sticky;top:0;z-index:60;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(8px + env(safe-area-inset-top,0px)) 14px 8px;background:var(--grad);color:#fff;font-weight:700;font-size:14px}
+.demo-wrap{height:100%;display:flex;flex-direction:column}
+.demo-wrap>.app{flex:1;min-height:0;height:auto}
+.demo-wrap .top{padding-top:6px}
+.demo-bar{position:relative;flex:none;z-index:60;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(8px + env(safe-area-inset-top,0px)) 14px 8px;background:var(--grad);color:#fff;font-weight:700;font-size:14px}
 .demo-bar span{display:flex;align-items:center;gap:8px;min-width:0}.demo-bar .i{width:18px;height:18px;flex:none}
 .demo-go{flex:none;border:0;border-radius:12px;padding:8px 12px;background:#fff;color:#1b1340;font:inherit;font-weight:800;font-size:13px;cursor:pointer}
 .inapp{margin-bottom:12px;display:flex;flex-direction:column;gap:10px;border:1.5px solid var(--warn)}
