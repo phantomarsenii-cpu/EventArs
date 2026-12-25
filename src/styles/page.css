@@ -21,4 +21,8 @@
   html.pg .tabs { position: sticky; bottom: 0; background: #12172E; }
   html.pg .alert { top: calc(var(--th, 70px) - 10px); }
   html.pg .adm-tabs { top: var(--th, 70px); }
+  /* страница листается: снег затихает, гирлянда замирает (Winter.tsx, useCalmOnScroll) — чтобы склеивался длинный снимок */
+  html.pg .snow { opacity: 1; transition: opacity 1s ease; }
+  html.pg.calm .snow { opacity: 0; transition-duration: .18s; }
+  html.pg.calm .garland i, html.pg.calm .garland i::after { animation-play-state: paused; }
 }
