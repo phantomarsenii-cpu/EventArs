@@ -30,38 +30,9 @@ function makeFlakes(n: number): Flake[] {
   });
 }
 
-/**
- * Android: пока страница листается, снег затихает и гирлянда замирает, потом плавно возвращаются. Длинный снимок
- * экрана (Samsung) сам листает страницу и склеивает кадры по совпадающим местам — падающий снег срывал склейку.
- * Прокрутка от нажатия (выбор дня, переход в раздел) не считается: снег из-за неё не мигает.
- */
-const CALM = 2500, TAP = 900;
-function useCalmOnScroll(on: boolean) {
-  useEffect(() => {
-    const c = document.documentElement.classList;
-    if (!on || !c.contains('pg')) return;
-    let tm = 0, tap = -TAP;
-    const later = () => { clearTimeout(tm); if (document.hasFocus()) tm = window.setTimeout(() => c.remove('calm'), CALM); };
-    const click = () => { tap = performance.now(); };
-    const scroll = () => {
-      if (!c.contains('calm') && performance.now() - tap < TAP) return;
-      c.add('calm');
-      later();
-    };
-    // поверх приложения открылась системная панель (в том числе панель снимка экрана) — снег тоже ждёт
-    const blur = () => { clearTimeout(tm); c.add('calm'); };
-    addEventListener('click', click, true);
-    addEventListener('scroll', scroll, { passive: true });
-    addEventListener('blur', blur);
-    addEventListener('focus', later);
-    return () => { clearTimeout(tm); c.remove('calm'); removeEventListener('click', click, true); removeEventListener('scroll', scroll); removeEventListener('blur', blur); removeEventListener('focus', later); };
-  }, [on]);
-}
-
 export function Snow() {
   const on = useWinter();
   const [flakes] = useState(() => makeFlakes(typeof innerWidth === 'number' && innerWidth >= 900 ? 70 : 45));
-  useCalmOnScroll(on);
   if (!on) return null;
   return (
     <div className={'snow' + (motion() ? '' : ' still')} aria-hidden="true">
