@@ -14,6 +14,10 @@ export const multi = (b: Slot) => endD(b) > b.date;
 export const covers = (b: Slot, ds: string) => b.date < ds && (endD(b) > ds || (endD(b) === ds && mins(b.end) > 0));
 export const byStart = (a: Slot, b: Slot) => span(a)[0] - span(b)[0];
 
+/** Ближайшая бронь после выбранного дня: начинается позже него и ещё не закончилась. Для прошедших дней — ближайшая от сейчас. */
+export const nextAfter = <T extends Slot & Pick<Booking, 'status'>>(all: T[], ds: string, now: number): T | undefined =>
+  all.filter((b) => b.status !== 'cancelled' && b.date > ds && span(b)[1] >= now).sort(byStart)[0];
+
 /** Брони того же помещения, которые пересекаются по времени (отменённые не мешают). */
 export function conflicts(b: Booking, all: Booking[]): Booking[] {
   if (b.status === 'cancelled') return [];

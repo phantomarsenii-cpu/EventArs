@@ -1,0 +1,24 @@
+/* Android, телефон: прокручивается сама страница, а не блок #main внутри неё. Только так система умеет делать
+   длинный снимок экрана («Захват с прокруткой» на Samsung). Класс pg ставит lib/pageScroll.ts.
+   Высоты шапки (--th, вместе с полосой демо) и полосы демо (--dh) измеряются там же. */
+@media screen and (max-width: 899px) {
+  html.pg { height: auto; background: var(--bg); overscroll-behavior-y: contain; }
+  html.pg.lock { overflow: hidden; } /* открыто окно или обучение — страница под ним стоит */
+  html.pg body { height: auto; overflow: visible; background: none; }
+  /* фон экрана стоит на месте, листается только содержимое */
+  html.pg body::before { content: ''; position: fixed; inset: 0 0 auto; height: 100lvh; z-index: -1; pointer-events: none; background: var(--pgbg); }
+  html.pg #root, html.pg .app, html.pg .demo-wrap { height: auto; }
+  html.pg .app { min-height: calc(100dvh - var(--dh, 0px)); }
+  html.pg .col { height: auto; min-height: inherit; }
+  html.pg #main { overflow: visible; overflow-x: clip; }
+  /* прокрутка к элементу не прячет его под шапку и нижнее меню. Не scroll-padding у страницы: с ним фокус на кнопке в шапке сдвигал бы страницу */
+  html.pg #main * { scroll-margin: calc(var(--th, 70px) + 8px) 0 100px; }
+  html.pg { --pgbg: radial-gradient(900px 500px at 85% -10%, rgba(103, 56, 245, .28), transparent 60%), radial-gradient(700px 420px at -10% 110%, rgba(22, 139, 255, .18), transparent 60%), var(--bg); }
+  /* шапка закрывает уехавшее под неё содержимое: тот же фон, что у экрана, в тех же координатах */
+  html.pg .top { position: sticky; top: var(--dh, 0px); z-index: 4; }
+  html.pg .top::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--pgbg); background-size: 100vw 100lvh; background-position: 0 calc(-1 * var(--dh, 0px)); }
+  html.pg .demo-bar { position: sticky; top: 0; }
+  html.pg .tabs { position: sticky; bottom: 0; background: #12172E; }
+  html.pg .alert { top: calc(var(--th, 70px) - 10px); }
+  html.pg .adm-tabs { top: var(--th, 70px); }
+}

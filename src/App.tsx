@@ -26,6 +26,7 @@ import { reminders } from './lib/booking';
 import { addD, ymd } from './lib/dates';
 import { prefs } from './lib/prefs';
 import { enter, motion } from './lib/motion';
+import { usePageScroll } from './lib/pageScroll';
 
 const VIEWS_D: [View, IconName, Parameters<ReturnType<typeof useI18n>['t']>[0]][] = [
   ['cal', 'cal', 'nav_cal'], ['venues', 'venues', 'nav_venues'], ['clients', 'clients', 'nav_clients'], ['stats', 'stats', 'nav_stats'], ['settings', 'settings', 'nav_settings'], ...(cloudOn() ? [['team', 'team', 'nav_team'] as [View, IconName, 'nav_team'], ['account', 'account', 'nav_account'] as [View, IconName, 'nav_account']] : []),
@@ -38,6 +39,7 @@ export function App() {
   // «Только календарь»: разделы «Клиенты» и «Статистика» закрыты — вместо них календарь
   const view = !app.can.clients && (app.view === 'clients' || app.view === 'stats') ? 'cal' : app.view;
   const viewRef = useRef<HTMLElement>(null);
+  usePageScroll(app.sheet.open || !!app.tourOn);
 
   useEffect(() => { enter(viewRef.current); }, [view]);
 

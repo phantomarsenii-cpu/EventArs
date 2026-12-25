@@ -22,9 +22,11 @@ import { DEMO_DB, demoMode } from './db/db';
 import { DemoBar, takeFromDemoParam } from './components/Demo';
 import { Snow } from './components/Winter';
 import { applyWinter } from './lib/winter';
+import { initPageScroll } from './lib/pageScroll';
 
 // демо закончилось (вход через Google или «Начать со своим залом») — база примеров больше не нужна
 if (!demoMode()) try { indexedDB.deleteDatabase(DEMO_DB); } catch { /* нет IndexedDB */ }
+initPageScroll(); // Android: листается сама страница — работает длинный снимок экрана
 applyWinter(); // зима (1 декабря – конец февраля): снег, гирлянда, снег на логотипе
 takeFromDemoParam(); // пришёл из демо во встроенном браузере (?from=demo) — экран входа покажет «Последний шаг»
 

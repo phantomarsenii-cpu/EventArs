@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clients, conflicts, covers, endD, multi, occDays, reminders, span } from './booking';
+import { clients, conflicts, covers, endD, multi, nextAfter, occDays, reminders, span } from './booking';
 import { cleanData, makeBackup, parseBackup } from './backup';
 import { demoData, isDemo } from './demo';
 import { range } from './dates';
@@ -8,6 +8,23 @@ import type { Booking } from './types';
 const B = (o: Partial<Booking>): Booking => ({
   id: 'x', venue: 'v1', date: '2026-12-10', endDate: '2026-12-10', start: '10:00', end: '12:00', client: 'A', phone: '1',
   guests: '', type: 'other', title: '', total: '', deposit: '', paid: '', status: 'confirmed', note: '', receipt: '', ...o,
+});
+
+describe('ближайшая бронь после выбранного дня', () => {
+  const now = new Date(2026, 11, 25, 13, 9).getTime();
+  const day = (n: number, o: Partial<Booking> = {}) => B({ id: 'd' + n, date: `2026-12-${n}`, endDate: `2026-12-${n + 1}`, start: '11:00', end: '11:00', ...o });
+  const all = [day(27), day(25), day(26), day(17)];
+  it('показывает следующую после выбранного дня, а не идущую сейчас', () => {
+    expect(nextAfter(all, '2026-12-26', now)?.id).toBe('d27');
+    expect(nextAfter(all, '2026-12-25', now)?.id).toBe('d26');
+    expect(nextAfter(all, '2026-12-27', now)).toBeUndefined();
+  });
+  it('выбран прошедший день — прошедшие брони не показываются', () => {
+    expect(nextAfter(all, '2026-12-10', now)?.id).toBe('d25');
+  });
+  it('отменённые пропускаются', () => {
+    expect(nextAfter([day(27, { status: 'cancelled' }), day(28)], '2026-12-26', now)?.id).toBe('d28');
+  });
 });
 
 describe('даты брони', () => {

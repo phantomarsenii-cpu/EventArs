@@ -99,7 +99,7 @@ function useApp_() {
   const [view, setView] = useState<View>(fromHash);
   const viewRef = useRef(view);
   viewRef.current = view;
-  const top = () => document.getElementById('main')?.scrollTo({ top: 0 });
+  const top = () => { document.getElementById('main')?.scrollTo({ top: 0 }); scrollTo({ top: 0 }); }; // на Android прокручивается сама страница (lib/pageScroll)
   const go = useCallback((v: View) => {
     // переход в другой раздел закрывает открытую панель
     if (v !== viewRef.current && navSt().sheet) { setSheet((s) => ({ ...s, open: false })); navBack(dropSteps() + 1); }

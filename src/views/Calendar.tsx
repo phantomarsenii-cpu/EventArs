@@ -3,7 +3,7 @@ import { useApp } from '../state';
 import { useI18n } from '../i18n';
 import { Icon } from '../components/Icon';
 import { EvCard, typeLabel } from '../components/EvCard';
-import { byStart, covers, endD, multi, occDays, span, venueOf } from '../lib/booking';
+import { byStart, covers, endD, multi, nextAfter, occDays, span, venueOf } from '../lib/booking';
 import { addD, ddmm, monday, pad, pd, pdT, ymd } from '../lib/dates';
 import { EZ, motion, stagger } from '../lib/motion';
 import { useMedia } from '../lib/useMedia';
@@ -200,7 +200,7 @@ export function Calendar() {
     const card = (b: Booking, cont?: boolean) => (isExt(b)
       ? <EvCard key={(cont ? 'c' : '') + b.id} b={b} cont={cont} badge={<span className="sub ext-b"><Icon n="sync" />{t('ic_fromFeed')}</span>} onOpen={() => extTip(b)} />
       : <EvCard key={(cont ? 'c' : '') + b.id} b={b} cont={cont} />);
-    const nextB = data.bookings.filter((b) => b.status !== 'cancelled' && span(b)[1] >= Date.now()).sort(byStart)[0];
+    const nextB = nextAfter(data.bookings, selD, Date.now()); // следующая после выбранного дня
     const nearest = (
       <>
         <h3 style={selD === today && !dayL.length && !contL.length ? undefined : { marginTop: 16 }}><Icon n="clock" />{t('nearest')}</h3>
