@@ -1,4 +1,4 @@
-import { StrictMode } from 'react';
+import { StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource/manrope/500.css';
 import '@fontsource/manrope/600.css';
@@ -13,13 +13,15 @@ import { Moved } from './components/Moved';
 import { isOldAddress } from './lib/moved';
 import { LoginGate } from './components/LoginGate';
 import { useApp } from './state';
+import { GuestBar } from './components/Guest';
+import { transferPending } from './lib/moved';
 import { cloudOn } from './lib/api';
 import { browserLang, isLang, loadLang } from './i18n';
 
 rememberSource(); // метка соцсети из ссылки (?utm_source=…) — для статистики источников в админке
 import { prefs } from './lib/prefs';
 import { DEMO_DB, demoMode } from './db/db';
-import { DemoBar, takeFromDemoParam } from './components/Demo';
+import { DemoBar } from './components/Demo';
 import { Snow } from './components/Winter';
 import { applyWinter } from './lib/winter';
 import { initPageScroll } from './lib/pageScroll';
@@ -28,15 +30,22 @@ import { initPageScroll } from './lib/pageScroll';
 if (!demoMode()) try { indexedDB.deleteDatabase(DEMO_DB); } catch { /* нет IndexedDB */ }
 initPageScroll(); // Android: листается сама страница — работает длинный снимок экрана
 applyWinter(); // зима (1 декабря – конец февраля): снег, гирлянда, снег на логотипе
-takeFromDemoParam(); // пришёл из демо во встроенном браузере (?from=demo) — экран входа покажет «Последний шаг»
 
-/** Без входа через Google приложением не пользуются: сначала окно входа. */
+/**
+ * Без входа — первый экран (components/LoginGate.tsx). С него можно начать без аккаунта: тогда открывается
+ * приложение с полосой «только на этом устройстве» (components/Guest.tsx), пока человек не войдёт.
+ */
 function Gate() {
   const app = useApp();
+  const [arriving, setArriving] = useState(transferPending); // пришёл с бронями из Instagram: первый экран их принимает
   if (!cloudOn()) return <App />;
   if (demoMode()) return <div className="demo-wrap"><DemoBar /><App /></div>;
   if (!app.authKnown) return null; // доли секунды, пока читается вход: только фон, без мелькания окна входа
-  return app.auth ? <App /> : <LoginGate />;
+  if (app.auth) return <App />;
+  if (!app.ready) return null;
+  // начатое без аккаунта: зал уже создан или создаётся сейчас. Пустое после перезапуска — снова первый экран
+  if (app.guest && (app.data.venues.length > 0 || app.guestFresh) && !app.invite && !app.loginBusy && !arriving) return <div className="demo-wrap"><GuestBar /><App /></div>;
+  return <LoginGate arriving={arriving} leave={() => setArriving(false)} />;
 }
 
 // словарь языка загружается до первого кадра (из кэша приложения — мгновенно)

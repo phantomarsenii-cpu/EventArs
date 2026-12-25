@@ -25,7 +25,8 @@ export function GoogleLogo() {
   );
 }
 
-export function GoogleButton() {
+/** quiet — спокойный вид, когда главная кнопка на экране другая. */
+export function GoogleButton({ quiet }: { quiet?: boolean }) {
   const { t, lang } = useI18n();
   const [cid, setCid] = useState<string | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
@@ -58,7 +59,7 @@ export function GoogleButton() {
 
   return (
     <div className="gwrap">
-      <button type="button" id="gbtn" className={'gbtn' + (busy ? ' busy' : '')} onClick={go} disabled={cid === null} aria-busy={busy || cid === undefined}>
+      <button type="button" id="gbtn" className={'gbtn' + (quiet ? ' quiet' : '') + (busy ? ' busy' : '')} onClick={go} disabled={cid === null} aria-busy={busy || cid === undefined}>
         <span className="glogo">{busy ? <span className="gspin" /> : <GoogleLogo />}</span>
         <span className="gtxt">{busy ? t('gb_opening') : t('acc_signin')}</span>
         <svg className="garr" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>

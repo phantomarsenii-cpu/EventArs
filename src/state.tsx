@@ -18,6 +18,7 @@ import { billingOnStart, isAdmin, type Billing } from './lib/billing';
 import { extBookings, loadIcal, type IcalState } from './lib/ical';
 import { loadAnns, markAnnsRead, type Ann } from './lib/announce';
 import { dropSteps, pushStep } from './lib/backstack';
+import { guestAsk as askOf, guestPref, setGuestPref, type GuestAsk } from './lib/guest';
 
 export type View = 'cal' | 'stats' | 'venues' | 'clients' | 'settings' | 'account' | 'team' | 'admin';
 export const HASH: Record<View, string> = { cal: 'calendar', stats: 'stats', venues: 'venues', clients: 'clients', settings: 'settings', account: 'account', team: 'team', admin: 'admin' };
@@ -152,6 +153,9 @@ function useApp_() {
   // панели стопкой: панель, открытая из панели, ложится сверху; «Назад» возвращает к предыдущей
   const [sheet, setSheet] = useState<SheetSt>({ node: null, key: '', open: false, stack: [] });
   const canRef = useRef(canOf('owner', PERMS));
+  /** Без входа: почему форма новой брони не открылась (показывает components/Guest.tsx). */
+  const [guestAsk, setGuestAsk] = useState<{ n: number; why: GuestAsk } | null>(null);
+  const guestWhy = useRef<GuestAsk | null>(null);
   const toastRef = useRef<(m: string) => void>(() => {});
   const denyRef = useRef<'noRights' | 'sub_readOnly'>('noRights');
   const sheetRef = useRef(sheet);
@@ -160,6 +164,7 @@ function useApp_() {
     // формы редактирования открываются только при наличии прав
     const c = canRef.current;
     if ((key === 'form-new' && !c.create) || (key === 'form' && !c.edit) || (key === 'venue' && !c.venues)) return toastRef.current(denyRef.current);
+    if (key === 'form-new' && guestWhy.current) { const why = guestWhy.current; return setGuestAsk((p) => ({ n: (p?.n || 0) + 1, why })); }
     afterBack(() => {
       const it = { node, key, id: ++sheetSeq };
       // панель — отдельная запись в истории: «Назад» закрывает её, а не приложение
@@ -202,6 +207,13 @@ function useApp_() {
   const [authKnown, setAuthKnown] = useState(false);
   const [sync, setSync] = useState<SyncState>(syncState());
   const [loginBusy, setLoginBusy] = useState(!!loginOnStart.code);
+  // начало без аккаунта: своя база устройства, полоса «только на этом устройстве» (lib/guest.ts)
+  const [guestOn, setGuestOn] = useState(() => guestPref() && !ACTIVE && !store.demoMode());
+  const [guestFresh, setGuestFresh] = useState(false); // начал в этом запуске: зала ещё нет, но приложение уже открыто
+  const setGuest = useCallback((on: boolean) => { setGuestPref(on); setGuestOn(on); setGuestFresh(on); }, []);
+  const guest = guestOn && !auth;
+  useEffect(() => { if (auth && guestOn) setGuest(false); }, [auth, guestOn, setGuest]);
+  guestWhy.current = guest ? askOf(data.venues.filter((v) => v.on).length, data.bookings.length) : null;
   const [syncAuto, setSyncAutoS] = useState(true);
   useEffect(() => {
     getAuth().then(setAuth, () => {}).finally(() => setAuthKnown(true));
@@ -369,7 +381,7 @@ function useApp_() {
   const [bkSnooze, setBkSnooze] = useState(() => +(prefs.get('bkSnooze') || 0));
   const [lastBackup, setLastBackup] = useState(() => +(prefs.get('lastBackup') || 0));
   const needBk = Date.now() - lastBackup > 7 * 864e5;
-  const bkRem = !auth && !store.demoMode() && needBk && Date.now() - bkSnooze > 7 * 864e5; // с облаком файл-бэкап не обязателен
+  const bkRem = !auth && !guest && !store.demoMode() && needBk && Date.now() - bkSnooze > 7 * 864e5; // с облаком файл-бэкап не обязателен
   const dismiss = useCallback((keys: string[]) => {
     const d = new Set(dismissed);
     const prevSn = bkSnooze;
@@ -483,7 +495,7 @@ function useApp_() {
     view, go, cur, setCur, dir, wk, setWk, mode, setMode, selD, setSelD, sel, setSel, toggleSel,
     sheet, openSheet, closeSheet, sheetBack, toastS, toast, setToast,
     dismissed, dismiss, needBk, bkRem, lastBackup, markBackup, notify, setNotify, pushOn,
-    auth, authKnown, setAuth, sync, syncAuto, setSyncAuto, loginBusy, setLoginBusy, completeLogin, logout, deleteCloud, syncNow,
+    auth, authKnown, setAuth, guest, guestFresh, setGuest, guestAsk, sync, syncAuto, setSyncAuto, loginBusy, setLoginBusy, completeLogin, logout, deleteCloud, syncNow,
     ical, ext, reloadIcal, anns, readAnns,
     companies, refreshCompanies, company, activeCompany: ACTIVE, personal, role, perms, can, openCompany, invite, dropInvite,
     billing, readOnly, admin, deny: () => toast(i18n.t(denyRef.current)),

@@ -4,21 +4,8 @@ import { useI18n } from '../i18n';
 import { Icon } from './Icon';
 import * as store from '../db/db';
 import { step } from '../lib/funnel';
+import { markStart } from '../lib/guest';
 import { carryUrl, chromeIntent, inApp, isAndroid } from '../lib/inapp';
-
-/** Метка «пришёл из демо»: экран входа показывает «Последний шаг» и сразу ведёт к кнопке Google. */
-const FROM_DEMO = 'eventars.fromDemo';
-export const fromDemo = () => { try { return sessionStorage.getItem(FROM_DEMO) === '1'; } catch { return false; } };
-/** В Chrome метка приходит в адресе (?from=demo): у обычного браузера своё хранилище. */
-export function takeFromDemoParam() {
-  try {
-    const u = new URL(location.href);
-    if (u.searchParams.get('from') !== 'demo') return;
-    sessionStorage.setItem(FROM_DEMO, '1');
-    u.searchParams.delete('from');
-    history.replaceState(null, '', u.pathname + u.search + u.hash);
-  } catch { /* нет хранилища */ }
-}
 
 /** «Посмотреть демо»: включает отдельную базу с примерами и перезапускает приложение. */
 export function enterDemo() {
@@ -34,44 +21,15 @@ export function exitDemo(then: () => void = () => location.reload()) {
 }
 
 /**
- * «Начать со своим залом» (полоса сверху или приглашение). Во встроенном браузере соцсети войти через Google нельзя,
- * поэтому на Android это обычная ссылка, открывающая Chrome прямо на кнопке входа: Instagram пропускает переход
- * в Chrome только по прямому нажатию на ссылку, не из кода после ожидания. Базу примеров удаляет следующий запуск
- * (main.tsx), здесь только выключаем демо. На iPhone — подсказка, как открыть Safari.
+ * «Начать со своим залом» (полоса сверху или приглашение): демо закрывается, и сразу открывается окно «Ваш зал» —
+ * без входа, поэтому работает и во встроенном браузере Instagram/TikTok (components/Guest.tsx).
  */
 type StartProps = { id: string; className: string; children: ReactNode };
 function StartButton({ id, className, children }: StartProps) {
-  const app = useApp();
-  const mark = () => { step('dstart'); try { sessionStorage.setItem(FROM_DEMO, '1'); } catch { /* нет хранилища */ } };
-  if (!inApp()) return <button type="button" id={id} className={className} onClick={() => { mark(); exitDemo(); }}>{children}</button>;
-  const u = new URL(carryUrl());
-  u.searchParams.set('from', 'demo');
-  const url = u.toString();
-  if (isAndroid()) {
-    return (
-      <a id={id} className={className} href={chromeIntent(url)}
-        onClick={() => { mark(); store.setDemoMode(false); setTimeout(() => location.reload(), 1500); }}>{children}</a>
-    );
-  }
-  return <button type="button" id={id} className={className} onClick={() => { mark(); app.openSheet(<SafariSheet url={url} />, 'demo-safari'); }}>{children}</button>;
+  return <button type="button" id={id} className={className} onClick={() => { step('dstart'); markStart(); exitDemo(); }}>{children}</button>;
 }
 
-/** iPhone во встроенном браузере: как открыть EventArs в Safari, плюс копирование ссылки. */
-function SafariSheet({ url }: { url: string }) {
-  const { t } = useI18n();
-  const app = useApp();
-  const copy = () => navigator.clipboard?.writeText(url).then(() => app.toast(t('ia_copied')), () => app.toast(url));
-  return (
-    <div id="demo-safari">
-      <h2>{t('ia_t')}</h2>
-      <p className="empty" style={{ whiteSpace: 'normal' }}>{t('ia_s')}</p>
-      <p style={{ fontWeight: 700, whiteSpace: 'normal' }}>{t('ia_ios')}</p>
-      <button type="button" className="btn pri" id="demo-safari-copy" style={{ width: '100%' }} onClick={copy}><Icon n="ext" />{t('ia_copy')}</button>
-    </div>
-  );
-}
-
-/** Полоса сверху в демо: напоминает, что данные примерные, и ведёт ко входу. */
+/** Полоса сверху в демо: напоминает, что данные примерные, и предлагает начать со своим залом. */
 export function DemoBar() {
   const app = useApp();
   const { t } = useI18n();

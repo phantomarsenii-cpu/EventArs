@@ -14,7 +14,7 @@ import { Account } from './views/Account';
 import { Admin, adminTitle } from './views/Admin';
 import { BillingBanner } from './components/Subscription';
 import { JoinSheet, Team } from './views/Team';
-import { clearTransfer, transferOnStart } from './lib/moved';
+import { claimTransfer, clearTransfer } from './lib/moved';
 import { fetchTransfer } from './lib/transfer';
 import { cloudOn } from './lib/api';
 import { BookingForm } from './sheets/BookingForm';
@@ -45,8 +45,9 @@ export function App() {
 
   // брони, перенесённые со старого адреса приложения
   useEffect(() => {
-    if (!app.ready || !transferOnStart) return;
-    fetchTransfer(transferOnStart)
+    const code = app.ready && claimTransfer();
+    if (!code) return;
+    fetchTransfer(code)
       .then((d) => (d ? app.mergeData(d).then((n) => app.toast(t('mv_done', { n }))) : app.toast(t('tf_bad'))))
       .then(clearTransfer, () => app.toast(t('tf_err')));
   }, [app.ready]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -60,7 +61,7 @@ export function App() {
 
   // первый запуск — обучение
   useEffect(() => {
-    if (!app.ready || demoMode() || (prefs.get('tourDone') && prefs.get(NEWS))) return;
+    if (!app.ready || demoMode() || app.guest || (prefs.get('tourDone') && prefs.get(NEWS))) return;
     // обучение уже пройдено — короткое «Что нового»
     const id = setTimeout(() => app.setTourOn(prefs.get('tourDone') ? 'news' : true), motion() ? 650 : 0);
     return () => clearTimeout(id);
@@ -68,7 +69,7 @@ export function App() {
 
   const newB = () => {
     if (!app.can.create) return app.deny();
-    if (!data.venues.some((v) => v.on)) { app.toast(t('needVenue')); app.go('venues'); return; }
+    if (!app.guest && !data.venues.some((v) => v.on)) { app.toast(t('needVenue')); app.go('venues'); return; }
     app.openSheet(<BookingForm />, 'form-new');
   };
   const more = () => app.openSheet(<MoreSheet />, 'more');
