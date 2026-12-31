@@ -47,7 +47,9 @@ export function ClientMsg({ id, kind: k0 = 'confirm' }: { id: string; kind?: Msg
   const app = useApp();
   const { t } = useI18n();
   const b = app.data.bookings.find((x) => x.id === id);
-  const [lang, setLangS] = useState<Lang>(() => (prefs.get('msgLang') as Lang) || app.lang);
+  // язык сообщения — как у приложения; другой выбирается только для этого окна и не запоминается
+  const [picked, setPicked] = useState<Lang | null>(null);
+  const lang = picked ?? app.lang;
   const [L, setL] = useState<I18n>(() => makeI18n(app.lang, app.currency));
   const [kind, setKind] = useState<MsgKind>(k0);
   const [text, setText] = useState('');
@@ -63,7 +65,6 @@ export function ClientMsg({ id, kind: k0 = 'confirm' }: { id: string; kind?: Msg
     return () => { on = false; };
   }, [lang, app.currency]);
   useEffect(() => { if (b) setText(msgText(L, kind, b, venue, seller)); }, [L, kind, b?.updatedAt, venue, seller]); // eslint-disable-line react-hooks/exhaustive-deps
-  const setLang = (l: Lang) => { setLangS(l); prefs.set('msgLang', l); };
 
   const doc = useMemo(() => (b ? <ConfirmDoc L={L} b={b} venue={venue} seller={seller} /> : null), [L, b, venue, seller]);
   if (!b) return <h2>{t('deleted')}</h2>;
@@ -82,7 +83,7 @@ export function ClientMsg({ id, kind: k0 = 'confirm' }: { id: string; kind?: Msg
       )}
       <Fold id="msg-langf" icon="globe" title={t('msg_lang')} sub={(LANGS.find(([c]) => c === lang) || LANGS[0])[1]}>
         <label className="fld"><span>{t('msg_lang')}</span>
-          <select id="msg-lang" value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
+          <select id="msg-lang" value={lang} onChange={(e) => setPicked(e.target.value as Lang)}>
             {LANGS.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
           </select>
         </label>
