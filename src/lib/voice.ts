@@ -3,7 +3,7 @@ import { addD, pd, ymd } from './dates';
 /*
  * Голосовая бронь: телефон превращает речь в текст (Web Speech API), а здесь из текста достаём поля брони.
  * Пример: «Свадьба 15 июня с 16 до 23, Иванов, 80 гостей, стоимость 5000, задаток 2000, телефон +48 600 100 200».
- * Разбор простой, по словам-подсказкам на 12 языках; всё найденное подставляется в форму — человек проверяет и сохраняет.
+ * Разбор простой, по словам-подсказкам на 13 языках; всё найденное подставляется в форму — человек проверяет и сохраняет.
  */
 export interface Heard { date?: string; start?: string; end?: string; client?: string; phone?: string; guests?: string; total?: string; deposit?: string; type?: string; venue?: string }
 export interface VoiceCtx { lang: string; locale: string; today: string; venues: { id: string; name: string }[]; types: Record<string, string> }
@@ -19,6 +19,7 @@ const W: Record<string, { guests: string; total: string; deposit: string; client
   it: { guests: 'ospit|person|invitat', total: 'prezzo|totale|importo|costo', deposit: 'caparra|acconto|anticipo', client: 'cliente|nome|a nome di', phone: 'telefono|numero', from: 'dalle|da', to: 'alle|a', k: 'mila|mille' },
   nl: { guests: 'gast|person|mensen', total: 'prijs|totaal|bedrag|kosten', deposit: 'aanbetaling|voorschot|borg', client: 'klant|naam|op naam van', phone: 'telefoon|nummer', from: 'van|vanaf', to: 'tot', k: 'duizend' },
   pt: { guests: 'convidad|pessoa', total: 'preço|preco|total|valor|custo', deposit: 'sinal|depósito|deposito|adiantamento', client: 'cliente|nome|em nome de', phone: 'telefone|número|numero', from: 'das|de', to: 'às|as|até|ate', k: 'mil\\b' },
+  ro: { guests: '(?:de\\s+)?(?:invita|persoan|oaspe|oameni)', total: 'preț|pret|total|sum|cost', deposit: 'avans(?:ul)? de|avans|arvun|acont', client: 'client|pe numele|nume', phone: 'telefon|număr|numar', from: 'de la|între|intre|din', to: 'până la|pana la|la|și|si', k: 'mii\\b|mie\\b' },
   cs: { guests: 'host|osob|lid', total: 'cena|celkem|částk|castk', deposit: 'záloh|zaloh', client: 'klient|jméno|jmeno|na jméno|příjmení', phone: 'telefon|číslo|cislo', from: 'od', to: 'do', k: 'tisíc|tisic' },
   tr: { guests: 'kişi|kisi|misafir|davetli', total: 'fiyat|toplam|tutar|ücret|ucret', deposit: 'kapora|depozito|ön ödeme|on odeme', client: 'müşteri|musteri|isim|adına|adina', phone: 'telefon|numara', from: '', to: '', k: 'bin' },
 };
@@ -94,7 +95,7 @@ export function parseVoice(text: string, c: VoiceCtx): Heard {
     const a = hm(ampm(+tr[1], tr[3]), +(tr[2] || 0)), b = hm(ampm(+tr[4], tr[6]), +(tr[5] || 0));
     if (a && b) { out.start = a; out.end = b; }
   } else {
-    const one = cut(new RegExp(`(?<!${L})(?:в|о|at|um|à|alle|às|om|o|v|saat|a las)\\s+${T}(?!\\s*(?:${w.guests}))`, 'iu')) || cut(new RegExp(`(?<![\\d])(\\d{1,2}):(\\d{2})()`, 'u'));
+    const one = cut(new RegExp(`(?<!${L})(?:в|о|at|um|à|alle|às|om|o|v|saat|a las|la ora)\\s+${T}(?!\\s*(?:${w.guests}))`, 'iu')) || cut(new RegExp(`(?<![\\d])(\\d{1,2}):(\\d{2})()`, 'u'));
     if (one) { const a = hm(ampm(+one[1], one[3]), +(one[2] || 0)); if (a) out.start = a; }
   }
 

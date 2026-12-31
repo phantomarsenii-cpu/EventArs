@@ -7,7 +7,7 @@ import { endD, span } from '../lib/booking';
 /* Языки интерфейса. Словари (кроме английского — он запасной) загружаются отдельными файлами по мере надобности:
    приложение не тяжелеет от каждого нового языка. Новый язык: файл словаря <код>.ts (все ключи, как в ru.ts),
    строка в LANGS, загрузчик в LOAD, формы слов в plural.ts. */
-export type Lang = 'en' | 'de' | 'es' | 'fr' | 'it' | 'nl' | 'pl' | 'pt' | 'cs' | 'tr' | 'ru' | 'uk';
+export type Lang = 'en' | 'de' | 'es' | 'fr' | 'it' | 'nl' | 'pl' | 'pt' | 'ro' | 'cs' | 'tr' | 'ru' | 'uk';
 export type Dict = Record<Key, string>;
 
 /** [код, название на своём языке, метка на кнопке, локаль по умолчанию]. Порядок — как в списке выбора. */
@@ -20,6 +20,7 @@ export const LANGS: [Lang, string, string, string][] = [
   ['nl', 'Nederlands', 'NL', 'nl-NL'],
   ['pl', 'Polski', 'PL', 'pl-PL'],
   ['pt', 'Português', 'PT', 'pt-PT'],
+  ['ro', 'Română', 'RO', 'ro-RO'],
   ['cs', 'Čeština', 'CS', 'cs-CZ'],
   ['tr', 'Türkçe', 'TR', 'tr-TR'],
   ['ru', 'Русский', 'RU', 'ru-RU'],
@@ -33,13 +34,14 @@ const DICT: Partial<Record<Lang, Partial<Dict>>> = { en };
 export function addDict(l: Lang, d: Partial<Dict>) { DICT[l] = d; }
 export const langLoaded = (l: Lang) => !!DICT[l];
 
-/** Язык устройства: первый из языков браузера, который есть в приложении; белорусский и казахский — русский; иначе английский. */
+/** Язык устройства: первый из языков браузера, который есть в приложении; белорусский и казахский — русский, молдавский — румынский; иначе английский. */
 export function browserLang(): Lang {
   const l = navigator.languages?.length ? navigator.languages : [navigator.language || 'en'];
   for (const x of l) {
     const c = String(x).toLowerCase().split(/[-_]/)[0];
     if (isLang(c)) return c;
     if (c === 'be' || c === 'kk') return 'ru';
+    if (c === 'mo') return 'ro'; // старый код молдавского
   }
   return 'en';
 }

@@ -11,6 +11,7 @@ const LOAD: Record<Lang, () => Promise<Dict>> = {
   nl: () => import('./nl').then((m) => m.nl),
   pl: () => import('./pl').then((m) => m.pl),
   pt: () => import('./pt').then((m) => m.pt),
+  ro: () => import('./ro').then((m) => m.ro),
   cs: () => import('./cs').then((m) => m.cs),
   tr: () => import('./tr').then((m) => m.tr),
   ru: () => import('./ru').then((m) => m.ru),

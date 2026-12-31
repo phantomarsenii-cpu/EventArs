@@ -85,7 +85,7 @@ export async function notifyNewUser(env: Env, u: { id: string; email?: string; n
 
 // ---------- сообщения всем пользователям ----------
 
-const LANGS = ['*', 'en', 'de', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'cs', 'tr', 'ru', 'uk'];
+const LANGS = ['*', 'en', 'de', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'ro', 'cs', 'tr', 'ru', 'uk'];
 type Texts = Record<string, { t: string; b: string }>;
 
 function cleanTexts(x: unknown): Texts | null {

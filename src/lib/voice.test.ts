@@ -11,10 +11,11 @@ import { fr } from '../i18n/fr';
 import { it as it_ } from '../i18n/it';
 import { nl } from '../i18n/nl';
 import { pt } from '../i18n/pt';
+import { ro } from '../i18n/ro';
 import { cs } from '../i18n/cs';
 import { tr } from '../i18n/tr';
 
-const D: Record<Lang, Record<string, string>> = { ru, en, pl, de, uk, es, fr, it: it_, nl, pt, cs, tr } as never;
+const D: Record<Lang, Record<string, string>> = { ru, en, pl, de, uk, es, fr, it: it_, nl, pt, ro, cs, tr } as never;
 const ctx = (lang: Lang, venues: VoiceCtx['venues'] = []): VoiceCtx => ({
   lang, locale: localeOf(lang), today: '2026-12-12', venues,
   types: Object.fromEntries(['wedding', 'birthday', 'corporate', 'anniversary', 'christening', 'prom', 'other'].map((k) => [k, D[lang]['ty_' + k]])),

@@ -15,6 +15,8 @@ export const PLR = {
   it: { guest: two('ospite', 'ospiti'), booking: two('prenotazione', 'prenotazioni'), venue: two('sala', 'sale'), day24: two('giorno', 'giorni') },
   nl: { guest: two('gast', 'gasten'), booking: two('boeking', 'boekingen'), venue: two('zaal', 'zalen'), day24: two('dag', 'dagen') },
   pt: { guest: two('convidado', 'convidados'), booking: two('reserva', 'reservas'), venue: two('espaço', 'espaços'), day24: two('dia', 'dias') },
+  // 20 и больше — с «de»: 5 rezervări, 20 de rezervări
+  ro: { guest: ['invitat', 'invitați', 'de invitați'], booking: ['rezervare', 'rezervări', 'de rezervări'], venue: ['sală', 'săli', 'de săli'], day24: ['zi', 'zile', 'de zile'] },
   tr: { guest: two('misafir', 'misafir'), booking: two('rezervasyon', 'rezervasyon'), venue: two('mekân', 'mekân'), day24: two('gün', 'gün') },
 } satisfies Record<string, Forms>;
 
