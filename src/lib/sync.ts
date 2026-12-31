@@ -49,7 +49,7 @@ export function syncNow(): Promise<void> {
 async function round() {
   const auth = await getAuth();
   if (!auth) return;
-  setState({ status: 'syncing', at: state.at });
+  setState({ ...state, status: 'syncing' }); // роль, права и подписка остаются прежними: иначе кнопки мигали бы на время обмена
   try {
     let cursor = await getMeta<number>(K.cursor, 0);
     let role: string | undefined, perms: string[] | undefined, billing: Billing | undefined;
@@ -97,7 +97,7 @@ async function round() {
     } else if (e instanceof ApiError && e.status === 401) {
       await delMeta('auth');
       setState({ status: 'expired', at: state.at });
-    } else setState({ status: 'offline', at: state.at });
+    } else setState({ ...state, status: 'offline' });
   }
 }
 

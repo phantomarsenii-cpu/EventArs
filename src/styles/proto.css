@@ -146,10 +146,11 @@ main{flex:1;overflow:auto;padding:4px 14px 24px;overscroll-behavior:contain}
 .hd h2{font-size:clamp(26px,6vw,34px);flex:1}
 .hd .btn{width:auto}
 .sec{margin:22px 0 10px;font-size:18px}
-.scrim{position:fixed;inset:0;background:rgba(3,5,14,.66);opacity:0;pointer-events:none;transition:opacity .4s var(--e);z-index:8;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
-.scrim.on{opacity:1;pointer-events:auto}
-.sheet{position:fixed;left:0;right:0;bottom:0;max-height:min(92%,calc(100% - var(--dh,0px) - 8px));overflow:auto;background:#121733;border-top:1px solid var(--line);border-radius:26px 26px 0 0;padding:10px 18px calc(22px + env(safe-area-inset-bottom,0px));transform:translateY(105%);transition:transform .5s var(--e);z-index:9;overscroll-behavior:contain}
-.sheet.on{transform:none}
+.scrim{position:fixed;inset:0;background:rgba(3,5,14,.66);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .4s var(--e),visibility 0s .4s;z-index:8;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+.scrim.on{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .4s var(--e)}
+/* закрытое окно не просто сдвинуто за край, а не рисуется: иначе его край мог мелькнуть снизу, когда браузер прячет адресную строку */
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:min(92%,calc(100% - var(--dh,0px) - 8px));overflow:auto;background:#121733;border-top:1px solid var(--line);border-radius:26px 26px 0 0;padding:10px 18px calc(22px + env(safe-area-inset-bottom,0px));transform:translateY(105%);visibility:hidden;transition:transform .5s var(--e),visibility 0s .5s;z-index:9;overscroll-behavior:contain}
+.sheet.on{transform:none;visibility:visible;transition:transform .5s var(--e)}
 .grab{width:44px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 12px}
 .x-close{position:absolute;top:12px;right:12px;z-index:2;background:rgba(10,14,31,.7)}
 .sheet h2{font-size:23px;margin:0 50px 14px 0}

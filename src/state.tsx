@@ -65,6 +65,8 @@ function startCurrency(): string {
   return cleanCurrency(c?.currency) || cleanCurrency(prefs.get('currency')) || autoCurrency();
 }
 
+const SYNC_SHOW = 1500;
+
 export interface ToastState { msg: string; undo?: () => void; n: number }
 
 function useApp_() {
@@ -221,14 +223,25 @@ function useApp_() {
     store.getMeta(syncKeys.at, 0).then((at) => { if (at) setSync((s) => (s.at ? s : { status: 'ok', at })); });
   }, []);
   const setSyncAuto = useCallback((on: boolean) => { store.setMeta('syncAuto', on); setSyncAutoS(on); }, []);
+  // Фоновый обмен (раз в 30 секунд и после каждой правки) обычно длится доли секунды — «Синхронизация…» мигала бы.
+  // Показываем её сразу только для первого обмена и по кнопке, а фоновый — если затянулся дольше SYNC_SHOW мс.
+  const syncAsked = useRef(false);
+  const syncByHand = useCallback(() => { syncAsked.current = true; return syncNow().finally(() => { syncAsked.current = false; }); }, []);
   useEffect(() => {
+    let slow = 0;
     const f = () => {
       const st = syncState();
+      clearTimeout(slow);
+      if (st.status === 'syncing' && !syncAsked.current) {
+        setSync((s) => (s.at ? s : st));
+        slow = window.setTimeout(() => setSync((s) => (s.status === 'offline' ? s : { ...st, at: st.at || s.at })), SYNC_SHOW);
+        return;
+      }
       setSync(st);
       if (st.status === 'expired') { setAuth(null); toast(i18n.t('acc_expired')); }
     };
     syncEvents.addEventListener('state', f);
-    return () => syncEvents.removeEventListener('state', f);
+    return () => { clearTimeout(slow); syncEvents.removeEventListener('state', f); };
   }, []);
   // Синхронизация: при изменениях на устройстве, раз в 30 секунд, при возвращении в приложение и появлении сети.
   useEffect(() => {
@@ -495,7 +508,7 @@ function useApp_() {
     view, go, cur, setCur, dir, wk, setWk, mode, setMode, selD, setSelD, sel, setSel, toggleSel,
     sheet, openSheet, closeSheet, sheetBack, toastS, toast, setToast,
     dismissed, dismiss, needBk, bkRem, lastBackup, markBackup, notify, setNotify, pushOn,
-    auth, authKnown, setAuth, guest, guestFresh, setGuest, guestAsk, sync, syncAuto, setSyncAuto, loginBusy, setLoginBusy, completeLogin, logout, deleteCloud, syncNow,
+    auth, authKnown, setAuth, guest, guestFresh, setGuest, guestAsk, sync, syncAuto, setSyncAuto, loginBusy, setLoginBusy, completeLogin, logout, deleteCloud, syncNow: syncByHand,
     ical, ext, reloadIcal, anns, readAnns,
     companies, refreshCompanies, company, activeCompany: ACTIVE, personal, role, perms, can, openCompany, invite, dropInvite,
     billing, readOnly, admin, deny: () => toast(i18n.t(denyRef.current)),
