@@ -117,7 +117,8 @@ export function Tour() {
     const h = hole.current, c = card.current;
     if (!h || !c) return;
     const vw = innerWidth, vh = innerHeight, pad = 6, cw = c.offsetWidth, ch = c.offsetHeight, gap = 14;
-    const sa = safeArea(), top = 12 + sa.top, bottom = 12 + sa.bottom;
+    const sa = safeArea(), bar = document.querySelector<HTMLElement>('.demo-bar')?.offsetHeight || 0; // карточка не заезжает под верхнюю полосу
+    const top = 12 + Math.max(sa.top, bar), bottom = 12 + sa.bottom;
     let r: { l: number; t: number; w: number; h: number } | null = null;
     const el = target.current;
     if (shown(el)) {

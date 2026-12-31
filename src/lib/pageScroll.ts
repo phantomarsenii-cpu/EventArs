@@ -12,11 +12,13 @@ export function initPageScroll() {
   try { history.scrollRestoration = 'manual'; } catch { /* старый браузер */ }
 }
 
-/** Высота шапки и полосы демо — для прилипающих блоков; locked — открыто окно, страница под ним стоит. */
+/**
+ * Высота шапки (--th) и верхней полосы (--dh: демо или «Только на этом устройстве», 0 — полосы нет).
+ * По --dh окна и обучение не заезжают под полосу на любом устройстве. locked — открыто окно, страница под ним стоит (Android).
+ */
 export function usePageScroll(locked: boolean) {
   useEffect(() => {
     const root = document.documentElement;
-    if (!root.classList.contains('pg')) return;
     const top = document.querySelector<HTMLElement>('.top'), bar = document.querySelector<HTMLElement>('.demo-bar');
     const set = () => {
       const dh = bar?.offsetHeight || 0;
